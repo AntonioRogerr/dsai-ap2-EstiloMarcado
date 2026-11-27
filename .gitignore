@@ -42,6 +42,7 @@ test-results/
 coverage/
 jscpd-relatorio/
 coverage-python.xml
+.coverage
 
 # Angular / Node.js / TypeScript
 node_modules/
