@@ -1,0 +1,20 @@
+{
+  "path": ["src", "tests", "scripts"],
+  "format": ["java", "typescript", "javascript", "python", "sql", "css", "markup", "bash", "powershell"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/target/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "**/.angular/**",
+    "**/package-lock.json",
+    "**/*.json"
+  ],
+  "minLines": 5,
+  "minTokens": 50,
+  "reporters": ["json"],
+  "output": "jscpd-relatorio",
+  "silent": true,
+  "absolute": false,
+  "gitignore": true
+}

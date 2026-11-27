@@ -32,8 +32,10 @@ push e barrar código sem teste, duplicado ou com segredo.
 ## Pipeline
 
 Arquivo `.github/workflows/ci.yml`, disparado em `push` para `main`, em
-`pull_request` e manualmente (`workflow_dispatch`). Execuções antigas do mesmo
-ramo são canceladas quando chega uma nova. Os nomes dos jobs são fixos para
+`pull_request` e manualmente (`workflow_dispatch`). Na `main`, cada push roda
+até o fim, para todo commit ter um resultado próprio e nenhum build contar como
+cancelado; em pull request, a execução antiga é cancelada quando chega um novo
+push. Os nomes dos jobs são fixos para
 servirem de checagem obrigatória na proteção da `main`.
 
 | Job | O que faz | Falha quando |

@@ -40,6 +40,8 @@ surefire-reports/
 failsafe-reports/
 test-results/
 coverage/
+jscpd-relatorio/
+coverage-python.xml
 
 # Angular / Node.js / TypeScript
 node_modules/
