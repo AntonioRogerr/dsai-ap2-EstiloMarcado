@@ -1,22 +1,11 @@
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const Module = require('node:module');
-const path = require('node:path');
 const test = require('node:test');
-const typescript = require(require.resolve('typescript', { paths: [path.resolve(__dirname, '../../src/frontend')] }));
+const { carregarTs } = require('./carregar-ts.cjs');
 
-const arquivo = path.resolve(__dirname, '../../src/frontend/src/app/estados-interface.ts');
-const compilado = typescript.transpileModule(readFileSync(arquivo, 'utf8'), {
-  compilerOptions: { module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2022 }
-}).outputText;
-const modulo = new Module(arquivo, module);
-modulo.filename = arquivo;
-modulo.paths = module.paths;
-modulo._compile(compilado, arquivo);
 const {
   classificarLista, idUrlValido, selecaoValida, resumoFiltros,
   parametrosFiltrosUrl, orientacaoVazia
-} = modulo.exports;
+} = carregarTs('src/app/estados-interface.ts');
 
 test('falha de carregamento tem precedência e não é tratada como lista vazia', () => {
   assert.equal(classificarLista({ carregando: true, erro: true, total: 0, filtrosAtivos: 0 }), 'erro');

@@ -42,3 +42,40 @@ jobs:
           path: src/backend/target/site/jacoco/jacoco.xml
           if-no-files-found: error
           retention-days: 7
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: src/frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci --no-fund --no-audit
+
+      - name: Build Angular (templates estritos)
+        run: npm run build
+
+      # O helper tests/frontend/carregar-ts.cjs embute source maps, entao o
+      # LCOV aponta para as linhas dos arquivos .ts.
+      - name: Testes com cobertura
+        run: npm run test:cobertura
+
+      - name: Publicar relatorio LCOV
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-frontend
+          path: src/frontend/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7

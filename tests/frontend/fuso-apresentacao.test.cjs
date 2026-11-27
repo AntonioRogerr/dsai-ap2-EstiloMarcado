@@ -1,19 +1,8 @@
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const Module = require('node:module');
-const path = require('node:path');
 const test = require('node:test');
-const typescript = require(require.resolve('typescript', { paths: [path.resolve(__dirname, '../../src/frontend')] }));
+const { carregarTs } = require('./carregar-ts.cjs');
 
-const arquivo = path.resolve(__dirname, '../../src/frontend/src/app/fuso-apresentacao.ts');
-const compilado = typescript.transpileModule(readFileSync(arquivo, 'utf8'), {
-  compilerOptions: { module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2022 }
-}).outputText;
-const modulo = new Module(arquivo, module);
-modulo.filename = arquivo;
-modulo.paths = module.paths;
-modulo._compile(compilado, arquivo);
-const { formatarFuso } = modulo.exports;
+const { formatarFuso } = carregarTs('src/app/fuso-apresentacao.ts');
 
 test('mostra o deslocamento UTC da data local do agendamento', () => {
   assert.equal(formatarFuso('America/Sao_Paulo', '2026-10-06T14:00:00'), 'UTC-3');

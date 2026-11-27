@@ -1,19 +1,8 @@
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const Module = require('node:module');
-const path = require('node:path');
 const test = require('node:test');
-const typescript = require(require.resolve('typescript', { paths: [path.resolve(__dirname, '../../src/frontend')] }));
+const { carregarTs } = require('./carregar-ts.cjs');
 
-const arquivo = path.resolve(__dirname, '../../src/frontend/src/app/periodo-agenda.ts');
-const compilado = typescript.transpileModule(readFileSync(arquivo, 'utf8'), {
-  compilerOptions: { module: typescript.ModuleKind.CommonJS, target: typescript.ScriptTarget.ES2022 }
-}).outputText;
-const modulo = new Module(arquivo, module);
-modulo.filename = arquivo;
-modulo.paths = module.paths;
-modulo._compile(compilado, arquivo);
-const { dividirPeriodoAgenda } = modulo.exports;
+const { dividirPeriodoAgenda } = carregarTs('src/app/periodo-agenda.ts');
 
 test('grade mensal de 42 dias é dividida em consultas aceitas pela API', () => {
   assert.deepEqual(dividirPeriodoAgenda('2026-09-28', '2026-11-08'), [

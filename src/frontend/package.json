@@ -5,7 +5,9 @@
   "scripts": {
     "start": "ng serve --proxy-config proxy.conf.json",
     "build": "ng build",
-    "test": "node --test ../../tests/frontend/*.test.cjs"
+    "test": "node --test ../../tests/frontend/*.test.cjs",
+    "pretest:cobertura": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
+    "test:cobertura":"node --test --enable-source-maps --experimental-test-coverage --test-coverage-include=\"src/**/*.ts\" --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info ../../tests/frontend/*.test.cjs"
   },
   "dependencies": {
     "@angular/common": "^20.3.35",
