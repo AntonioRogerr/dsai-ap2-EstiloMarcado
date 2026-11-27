@@ -1,0 +1,25 @@
+# Configuracao do gitleaks (SPEC/2026-11-27-ci-com-quality-gates.md).
+# Usa as regras padrao e libera so falsos positivos conhecidos dos logs de
+# sessao. Achados historicos revisados ficam em .gitleaksignore.
+title = "Estilo Marcado"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Falsos positivos conhecidos dos logs de sessao do agente"
+regexTarget = "secret"
+regexes = [
+  # Nomes de recursos beta da API gravados nos metadados de cada mensagem,
+  # por exemplo interleaved-thinking-2025-05-14.
+  '''^[a-z0-9]+(?:-[a-z0-9]+)*-20\d{2}-\d{2}-\d{2}$''',
+]
+# SHAs de commits da AP1: o ultimo commit da AP1 (base das metricas) e os que
+# aparecem nas saidas do proprio gitleaks.
+stopwords = [
+  "6d92a3653d682810b50e7c09b03426655491e77f",
+  "ecb73a4289be84062fed9928fdf672a71f620549",
+  "12a8115085795ea184460add1fd67e820ce18f2d",
+  "139c0c5bd806268896e8ad59210f5a5cb8257947",
+  "9e2f50cde784ae1b3614058fafaf0a6d104ad618",
+]
