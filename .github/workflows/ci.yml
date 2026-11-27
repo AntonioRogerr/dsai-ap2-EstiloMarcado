@@ -154,3 +154,32 @@ jobs:
           name: relatorio-jscpd
           path: jscpd-relatorio/jscpd-report.json
           retention-days: 7
+
+  seguranca:
+    name: seguranca
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSAO: 8.24.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Instalar gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSAO}/gitleaks_${GITLEAKS_VERSAO}_linux_x64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" gitleaks
+
+      # Varre todos os commits. Os achados historicos revisados ficam em
+      # .gitleaksignore; qualquer segredo novo falha o job.
+      - name: Segredos no historico completo (gitleaks)
+        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose --exit-code 1 .'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Vulnerabilidades criticas (npm audit)
+        working-directory: src/frontend
+        run: npm audit --audit-level=critical

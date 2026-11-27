@@ -1,0 +1,25 @@
+# Achados historicos do gitleaks revisados em 27/11/2026 (SPEC/2026-11-27-ci-com-quality-gates.md).
+# Sao 48 achados em 20 posicoes, todos em logs de sessao da AP1 (prompts/sessoes/) e o historico nao pode ser reescrito:
+# 23 tokens CSRF de sessao local, 12 hashes hexadecimais de 40 caracteres,
+# 12 UUIDs gravados como "password:" e 1 chave web do Firebase (publica no frontend).
+# Qualquer achado novo, fora desta lista, falha o job seguranca da CI.
+12a8115085795ea184460add1fd67e820ce18f2d:prompts/sessoes/2026-10-01-00-27-deepseek-v4.json:generic-api-key:12872
+12a8115085795ea184460add1fd67e820ce18f2d:prompts/sessoes/2026-10-01-00-27-deepseek-v4.json:generic-api-key:12948
+12a8115085795ea184460add1fd67e820ce18f2d:prompts/sessoes/2026-10-01-00-27-deepseek-v4.json:generic-api-key:13024
+139c0c5bd806268896e8ad59210f5a5cb8257947:prompts/sessoes/2026-10-06-08-38-deepseek-flash.json:gcp-api-key:13497
+418aa0bf5a322f0fc832f09caa7191d34d0a8998:prompts/sessoes/2026-10-01-06-41-codex-gpt-6-sol-redacted.jsonl:generic-api-key:581
+418aa0bf5a322f0fc832f09caa7191d34d0a8998:prompts/sessoes/2026-10-01-06-41-codex-gpt-6-sol-redacted.jsonl:generic-api-key:607
+418aa0bf5a322f0fc832f09caa7191d34d0a8998:prompts/sessoes/2026-10-01-06-41-codex-gpt-6-sol-redacted.jsonl:generic-api-key:635
+418aa0bf5a322f0fc832f09caa7191d34d0a8998:prompts/sessoes/2026-10-01-06-41-codex-gpt-6-sol-redacted.jsonl:generic-api-key:876
+418aa0bf5a322f0fc832f09caa7191d34d0a8998:prompts/sessoes/2026-10-01-06-41-codex-gpt-6-sol-redacted.jsonl:generic-api-key:877
+9e2f50cde784ae1b3614058fafaf0a6d104ad618:prompts/sessoes/2026-10-01-10-45-codex-gpt-6-sol.jsonl:generic-api-key:764
+9e2f50cde784ae1b3614058fafaf0a6d104ad618:prompts/sessoes/2026-10-01-10-45-codex-gpt-6-sol.jsonl:generic-api-key:869
+9e2f50cde784ae1b3614058fafaf0a6d104ad618:prompts/sessoes/2026-10-01-10-45-codex-gpt-6-sol.jsonl:generic-api-key:893
+9e2f50cde784ae1b3614058fafaf0a6d104ad618:prompts/sessoes/2026-10-01-10-45-codex-gpt-6-sol.jsonl:generic-api-key:945
+b3d8756933f2162bc59c211394f9c5256eff7537:prompts/sessoes/2026-10-05-06-03-codex-gpt-6-sol.jsonl:sourcegraph-access-token:1
+b3d8756933f2162bc59c211394f9c5256eff7537:prompts/sessoes/2026-10-05-06-03-codex-gpt-6-sol.jsonl:sourcegraph-access-token:7
+b3d8756933f2162bc59c211394f9c5256eff7537:prompts/sessoes/2026-10-05-06-03-codex-gpt-6-sol.jsonl:sourcegraph-access-token:837
+ecb73a4289be84062fed9928fdf672a71f620549:prompts/sessoes/2026-09-30-22-25-codex-gpt-5.6-sol.jsonl:generic-api-key:65
+ecb73a4289be84062fed9928fdf672a71f620549:prompts/sessoes/2026-09-30-22-25-codex-gpt-5.6-sol.jsonl:generic-api-key:66
+ecb73a4289be84062fed9928fdf672a71f620549:prompts/sessoes/2026-09-30-22-25-codex-gpt-5.6-sol.jsonl:sourcegraph-access-token:1
+ecb73a4289be84062fed9928fdf672a71f620549:prompts/sessoes/2026-09-30-22-25-codex-gpt-5.6-sol.jsonl:sourcegraph-access-token:8
