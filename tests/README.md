@@ -4,9 +4,8 @@
 
 Os testes JUnit ficam em `tests/backend/` e são compilados pelo projeto Maven
 em `src/backend/`. A suíte inclui testes unitários e de integração com
-PostgreSQL via Testcontainers. Os arquivos anteriores em
-`src/backend/src/test/java/` permanecem no projeto; o Maven executa as cópias
-em `tests/backend/`. Para rodar todos a partir da raiz:
+PostgreSQL via Testcontainers. `tests/backend/` é a única fonte de testes do
+backend (`testSourceDirectory` no `pom.xml`). Para rodar todos a partir da raiz:
 
 ```powershell
 mvn -f src/backend/pom.xml test
@@ -22,9 +21,10 @@ mvn -f src/backend/pom.xml -Dtest=OperacaoIntegrationTest test
 ## Frontend
 
 Os testes Node ficam em `tests/frontend/` e usam o TypeScript instalado em
-`src/frontend/node_modules`. Os arquivos anteriores em `src/frontend/tests/`
-também permanecem no projeto; `npm test` executa as cópias em
-`tests/frontend/`. Instale as dependências e execute:
+`src/frontend/node_modules`. Cada teste carrega o arquivo `.ts` com
+`carregarTs` de `tests/frontend/carregar-ts.cjs`, que transpila com source map
+para a cobertura apontar para as linhas originais. Instale as dependências e
+execute (`npm run test:cobertura` gera `coverage/lcov.info`):
 
 ```powershell
 npm --prefix src/frontend ci
