@@ -44,10 +44,20 @@ def caminho_no_repositorio(caminho: str) -> str:
     return f"{PREFIXO_FRONTEND}/{caminho}"
 
 
+def sem_numero_de_linha(linha: str) -> bool:
+    """`FN:`, `DA:` e `BRDA:` sem numero valido, gravados quando o source map nao tem a posicao."""
+    for prefixo in ("FN:", "DA:", "BRDA:"):
+        if linha.startswith(prefixo):
+            return not linha[len(prefixo):].split(",", 1)[0].isdigit()
+    return False
+
+
 def reescrever_caminhos(lcov: str) -> tuple[str, set[str]]:
     """Devolve o LCOV com `SF:` relativos a raiz e o conjunto de arquivos citados."""
     saida, arquivos = [], set()
     for linha in lcov.splitlines():
+        if sem_numero_de_linha(linha):
+            continue
         if linha.startswith("SF:"):
             caminho = caminho_no_repositorio(linha[3:])
             arquivos.add(caminho)

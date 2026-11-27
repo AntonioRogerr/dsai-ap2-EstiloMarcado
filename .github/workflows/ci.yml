@@ -183,3 +183,52 @@ jobs:
       - name: Vulnerabilidades criticas (npm audit)
         working-directory: src/frontend
         run: npm audit --audit-level=critical
+
+  cobertura-diff:
+    name: cobertura-diff
+    needs: [backend, frontend, mcp]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Baixar relatorios de cobertura
+        uses: actions/download-artifact@v4
+        with:
+          pattern: cobertura-*
+          path: relatorios
+
+      - name: Instalar diff-cover
+        run: pip install diff-cover==9.2.4 lcov_cobertura==2.1.1
+
+      # O diff-cover nao mistura LCOV com XML: o LCOV do frontend vira
+      # Cobertura XML depois de incluir os .ts novos que nenhum teste carregou.
+      - name: Preparar cobertura do frontend
+        run: |
+          python scripts/ci/preparar_lcov.py --lcov relatorios/cobertura-frontend/lcov.info \
+            --base "$BASE_AP1" --saida relatorios/lcov-frontend.info
+          lcov_cobertura relatorios/lcov-frontend.info --base-dir "$GITHUB_WORKSPACE" \
+            --output relatorios/coverage-frontend.xml
+
+      - name: Cobertura das linhas novas (minimo 70%)
+        run: >-
+          diff-cover
+          relatorios/cobertura-backend/jacoco.xml
+          relatorios/cobertura-python/coverage-python.xml
+          relatorios/coverage-frontend.xml
+          --compare-branch="$BASE_AP1" --ignore-staged --ignore-unstaged
+          --src-roots src/backend/src/main/java
+          --fail-under=70 --markdown-report diff-cover.md
+
+      - name: Resumo da cobertura
+        if: always()
+        run: |
+          if [ -f diff-cover.md ]; then
+            cat diff-cover.md >> "$GITHUB_STEP_SUMMARY"
+          fi

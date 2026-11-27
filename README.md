@@ -1,5 +1,7 @@
 # Estilo Marcado
 
+[![CI](https://github.com/AntonioRogerr/dsai-ap2-EstiloMarcado/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AntonioRogerr/dsai-ap2-EstiloMarcado/actions/workflows/ci.yml)
+
 > Agendamentos simples para clientes e uma rotina organizada para salões de beleza e barbearias.
 
 - **Aplicação em produção:** <https://estilomarcado.samuelsantos.qzz.io>

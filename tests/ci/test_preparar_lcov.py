@@ -56,6 +56,15 @@ def test_reescreve_caminhos_relativos_ao_frontend():
                        "/home/runner/work/repo/src/frontend/src/app/x.ts"}
 
 
+def test_descarta_registros_sem_numero_de_linha_do_source_map():
+    entrada = ("SF:src/app/a.ts\nFN:undefined,calcular\nFN:3,somar\nFNDA:1,somar\n"
+               "BRDA:undefined,1,0,18\nBRDA:4,0,0,1\nDA:undefined,1\nDA:4,1\nend_of_record\n")
+    texto, _ = lcov.reescrever_caminhos(entrada)
+    assert "undefined" not in texto
+    assert texto == ("SF:src/frontend/src/app/a.ts\nFN:3,somar\nFNDA:1,somar\n"
+                     "BRDA:4,0,0,1\nDA:4,1\nend_of_record\n")
+
+
 def test_caminho_ja_relativo_a_raiz_nao_e_prefixado_de_novo():
     assert lcov.caminho_no_repositorio("src/frontend/src/a.ts") == "src/frontend/src/a.ts"
     assert lcov.caminho_no_repositorio(".\\src\\app\\a.ts") == "src/frontend/src/app/a.ts"
