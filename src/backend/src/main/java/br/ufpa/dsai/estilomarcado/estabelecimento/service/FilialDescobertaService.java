@@ -30,8 +30,9 @@ public class FilialDescobertaService {
         int tamanhoPagina = inteiro(tamanho, "tamanho", 1, 24);
         long total = repository.contar(termo, codigos);
         var filiais = repository.listar(termo, codigos, numeroPagina, tamanhoPagina);
-        Map<Long, List<ServicoBasico>> servicos = repository.servicos(
-                filiais.stream().map(FilialDescobertaRepository.FilialBasica::id).toList());
+        List<Long> ids = filiais.stream().map(FilialDescobertaRepository.FilialBasica::id).toList();
+        Map<Long, List<ServicoBasico>> servicos = repository.servicos(ids);
+        Map<Long, List<String>> correspondencias = repository.correspondencias(ids, termo);
         List<FilialResumo> itens = filiais.stream().map(filial -> {
             List<ServicoBasico> disponiveis = servicos.getOrDefault(filial.id(), List.of());
             BigDecimal minimo = disponiveis.stream().map(ServicoBasico::precoMinimo)
@@ -40,7 +41,8 @@ public class FilialDescobertaService {
                     .max(BigDecimal::compareTo).orElse(null);
             return new FilialResumo(filial.id(), filial.nome(), filial.estabelecimento(),
                     filial.endereco(), minimo, maximo, disponiveis.stream()
-                        .map(s -> new ServicoResumo(s.codigo(), s.nome(), s.precoMinimo())).toList());
+                        .map(s -> new ServicoResumo(s.codigo(), s.nome(), s.precoMinimo())).toList(),
+                    correspondencias.getOrDefault(filial.id(), List.of()));
         }).toList();
         int totalPaginas = (int) ((total + tamanhoPagina - 1) / tamanhoPagina);
         return new FiliaisPublicasResponse(itens, total, numeroPagina, tamanhoPagina, totalPaginas);

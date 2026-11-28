@@ -91,6 +91,36 @@ public class FilialDescobertaRepository {
         return porUnidade;
     }
 
+    /**
+     * Itens do catalogo que casaram com a busca, por filial: a categoria
+     * ("Cabelo"), o servico ("Corte") ou a variacao ("Corte · Degradê"),
+     * sem repeticao e em ordem alfabetica. Sem termo, nao ha correspondencias.
+     */
+    public Map<Long, List<String>> correspondencias(List<Long> unidades, String busca) {
+        Map<Long, List<String>> porUnidade = new LinkedHashMap<>();
+        if (unidades.isEmpty() || busca.isEmpty()) { return porUnidade; }
+        var parametros = new MapSqlParameterSource("unidades", unidades).addValue("busca", busca);
+        jdbc.query(("""
+                select unidade_id, texto from (
+                    select distinct s.unidade_id, rotulo.texto
+                      from servico s
+                      left join categoria_servico c on c.id = s.categoria_id and c.ativa = true
+                      left join variacao_servico v on v.servico_id = s.id and v.ativa = true
+                     cross join lateral (values
+                           (case when strpos(unaccent(lower(c.nome)), :busca) > 0 then c.nome end),
+                           (case when strpos(unaccent(lower(s.nome)), :busca) > 0 then s.nome end),
+                           (case when strpos(unaccent(lower(v.nome)), :busca) > 0
+                                 then s.nome || ' · ' || v.nome end)) as rotulo(texto)
+                     where s.unidade_id in (:unidades) and s.ativo = true and %s
+                       and rotulo.texto is not null) itens
+                 order by unidade_id, unaccent(lower(texto)), texto
+                """).formatted(SERVICO_AGENDAVEL), parametros, rs -> {
+                    porUnidade.computeIfAbsent(rs.getLong("unidade_id"), ignorado -> new ArrayList<>())
+                            .add(rs.getString("texto"));
+                });
+        return porUnidade;
+    }
+
     public List<ServicoOpcao> opcoes() {
         return jdbc.query(("""
                 select %s as codigo, min(s.nome) as nome

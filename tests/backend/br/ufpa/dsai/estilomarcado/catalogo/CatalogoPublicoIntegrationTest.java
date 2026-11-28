@@ -146,8 +146,30 @@ class CatalogoPublicoIntegrationTest extends ApiDoCatalogoTeste {
     }
 
     @Test
-    void descobertaPeloNomeDaFilialContinuaFuncionando() throws Exception {
-        filiais("unidade centro").andExpect(jsonPath("$.itens[*].id", hasItem(centro.getId().intValue())));
+    void descobertaPeloNomeDaFilialContinuaFuncionandoSemCorrespondenciaNoCatalogo() throws Exception {
+        filiais("unidade centro")
+                .andExpect(jsonPath("$.itens[*].id", hasItem(centro.getId().intValue())))
+                .andExpect(jsonPath(correspondenciasDo(centro.getId())).value(empty()));
+    }
+
+    @Test
+    void descobertaDizQualItemDoCatalogoCasouComABusca() throws Exception {
+        filiais("degrade").andExpect(jsonPath(correspondenciasDo(centro.getId())).value(contains("Corte · Degradê")));
+        filiais("cabelo").andExpect(jsonPath(correspondenciasDo(centro.getId())).value(contains("Cabelo")));
+        filiais("cort").andExpect(jsonPath(correspondenciasDo(centro.getId())).value(contains("Corte")));
+        filiais("barba").andExpect(jsonPath(correspondenciasDo(centro.getId()))
+                .value(contains("Barba", "Barba completa")));
+    }
+
+    @Test
+    void semBuscaNenhumaFilialTrazCorrespondencias() throws Exception {
+        mvc.perform(get("/api/filiais/publicas"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(correspondenciasDo(centro.getId())).value(empty()));
+    }
+
+    private static String correspondenciasDo(Long filialId) {
+        return "$.itens[?(@.id == " + filialId + ")].correspondencias[*]";
     }
 
     private ResultActions filiais(String busca) throws Exception {
