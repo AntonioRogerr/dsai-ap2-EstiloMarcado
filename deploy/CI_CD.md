@@ -53,8 +53,28 @@ ssh-keygen -t ed25519 -C github-actions-estilo-marcado-ap2 -f ./estilo-marcado-a
 ```
 
 Instale a chave **pública** (`estilo-marcado-actions.pub`) em
-`~/.ssh/authorized_keys` do usuário de deploy no servidor. A chave privada
-será o secret `DEPLOY_SSH_KEY`; não a adicione ao repositório.
+`~/.ssh/authorized_keys` do usuário de deploy no servidor, presa ao comando
+forçado do repositório. Troque `/opt/estilo-marcado-ap2` pela pasta do clone:
+
+```text
+command="/opt/estilo-marcado-ap2/scripts/deploy/comando_ssh.sh",restrict ssh-ed25519 AAAA... github-actions-estilo-marcado-ap2
+```
+
+Com isso, a chave do Actions não abre shell nem túnel: o workflow só pode
+enviar `deploy <sha>`, e `comando_ssh.sh` recusa qualquer outro pedido. A
+pasta do clone vem da localização do próprio script, então o GitHub não
+guarda o caminho do servidor. O clone precisa já ter o
+`scripts/deploy/comando_ssh.sh`; numa instalação anterior a ele, faça uma vez
+`git fetch origin main && git checkout --detach origin/main` no clone.
+
+Para conferir sem o Actions, da máquina confiável:
+
+```bash
+ssh -i ./estilo-marcado-actions USUARIO@SEU_HOST "deploy $(git rev-parse origin/main)"
+```
+
+A chave privada será o secret `DEPLOY_SSH_KEY`; não a adicione ao
+repositório.
 
 Para verificar a identidade do host, consulte no console confiável do servidor:
 
@@ -94,7 +114,6 @@ Cadastre os **Environment secrets**:
 | `DEPLOY_USER` | Usuário SSH com acesso ao clone e ao Docker. |
 | `DEPLOY_SSH_KEY` | Conteúdo completo da chave privada, sem senha. |
 | `DEPLOY_KNOWN_HOSTS` | Linha da chave do host, verificada na etapa anterior. |
-| `DEPLOY_PATH` | Caminho absoluto do clone, por exemplo `/opt/estilo-marcado-ap2`, sem espaços. |
 
 Cadastre as **Environment variables**:
 
@@ -139,7 +158,9 @@ de liberar o deploy.
   test consulta a URL pública a cada 15 segundos, por até dez minutos,
   exigindo que `commit` seja exatamente o SHA aprovado pelo CI.
 - Falhas de SSH, build, backup, saúde ou smoke test deixam o job vermelho.
-  Consulte o log do Actions e `docker compose ... logs` no servidor.
+  Consulte o log do Actions e `docker compose ... logs` no servidor. A
+  mensagem `Comando recusado` vem do `comando_ssh.sh`: o comando enviado pelo
+  workflow não é `deploy` seguido de um SHA completo.
 - Há uma janela de indisponibilidade durante a recriação dos serviços. O
   deploy não faz rollback automático de imagens nem de migrations. Para
   corrigir a versão, envie um novo commit ou um revert revisado para `main`.
