@@ -46,6 +46,9 @@ services:
     build:
       context: ./src/backend
       dockerfile: Dockerfile
+      args:
+        # SHA exportado pelo workflow de deploy; aparece em /api/versao.
+        GIT_SHA: ${GIT_SHA:-desconhecido}
     image: estilo-marcado-backend:prod
     container_name: estilo-marcado-backend
     restart: unless-stopped

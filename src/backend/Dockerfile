@@ -22,6 +22,12 @@ RUN addgroup -S app && adduser -S app -G app
 WORKDIR /app
 COPY --from=build /build/target/*.jar /app/app.jar
 
+# Commit publicado em /api/versao. O deploy informa o SHA aprovado pela CI;
+# no build local fica "desconhecido". Declarado depois do COPY para nao
+# invalidar o cache das camadas anteriores.
+ARG GIT_SHA=desconhecido
+ENV GIT_SHA=${GIT_SHA}
+
 USER app
 EXPOSE 8080
 
