@@ -114,6 +114,7 @@ public class SegurancaConfig {
                         .accessDeniedHandler(negado))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/versao").permitAll()
                         .requestMatchers("/.well-known/oauth-authorization-server",
                                 "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource", "/oauth/jwks",
                                 "/oauth/register", "/oauth/token").permitAll()
