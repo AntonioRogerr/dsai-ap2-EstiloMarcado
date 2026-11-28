@@ -200,6 +200,29 @@ def test_guia_prende_a_chave_ao_comando_forcado_versionado():
     assert (RAIZ / comando.group(1)).is_file()
 
 
+URL_AP1 = "https://estilomarcado.samuelsantos.qzz.io"
+
+
+def url_de_producao_do_guia() -> str:
+    linha = next(linha for linha in ler("deploy/CI_CD.md").splitlines() if linha.startswith("| `AP2_URL` |"))
+    return re.search(r"`(https://[^`]+)`", linha.split("|")[2]).group(1)
+
+
+def test_readme_publica_no_topo_a_url_que_o_deploy_verifica():
+    topo = next(linha for linha in ler("README.md").splitlines() if linha.startswith("- **Aplicação em produção:**"))
+    assert f"<{url_de_producao_do_guia()}>" in topo
+    assert URL_AP1 not in topo
+
+
+def test_readme_nao_aponta_mais_a_producao_para_a_url_da_ap1():
+    readme = ler("README.md")
+    implantacao = readme.split("## 14. Implantação em produção", 1)[1].split("\n## ", 1)[0]
+    assert f"<{url_de_producao_do_guia()}>" in implantacao
+    assert URL_AP1 not in readme
+    assert "GET /api/versao" in implantacao
+    assert "GIT_SHA=$(git rev-parse HEAD)" in implantacao
+
+
 @pytest.mark.parametrize("nome,valor", [
     ("DEPLOY_HOST", "-oProxyCommand=sh"),
     ("DEPLOY_USER", "usuario;comando"),

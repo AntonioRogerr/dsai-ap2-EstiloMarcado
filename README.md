@@ -4,7 +4,8 @@
 
 > Agendamentos simples para clientes e uma rotina organizada para salões de beleza e barbearias.
 
-- **Aplicação em produção:** <https://estilomarcado.samuelsantos.qzz.io>
+- **Aplicação em produção:** <https://estilomarcado-ap2.samuelsantos.qzz.io>
+  (versão publicada em [`/api/versao`](https://estilomarcado-ap2.samuelsantos.qzz.io/api/versao))
 - **Repositório:** <https://github.com/samuel06santos/dsai-ap1-EstiloMarcado>
 
 **Equipe**
@@ -602,20 +603,37 @@ Contas mock criadas (senha única: `Estilo@2026`):
 
 ## 14. Implantação em produção
 
-A aplicação está publicada em <https://estilomarcado.samuelsantos.qzz.io> com
-Docker Compose, nginx do host (TLS + segurança) e fail2ban. O guia operacional
-completo, incluindo DNS, certificado, fail2ban, firewall, verificação, backup e
-atualização, está em [`deploy/README.md`](deploy/README.md).
+A aplicação está publicada em <https://estilomarcado-ap2.samuelsantos.qzz.io>
+com Docker Compose, nginx do host (TLS + segurança) e fail2ban. O guia
+operacional completo, incluindo DNS, certificado, fail2ban, firewall,
+verificação, backup e atualização, está em [`deploy/README.md`](deploy/README.md).
 
 O [guia de CI/CD](deploy/CI_CD.md) configura a publicação automática após
 merge na `main`, com testes aprovados, backup do banco, healthchecks e
 verificação do commit pela API pública.
 
-Resumo:
+Subida manual, gravando o commit na imagem:
 
 ```bash
-docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --build
+GIT_SHA=$(git rev-parse HEAD)   docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --build
 ```
+
+### Versão publicada
+
+`GET /api/versao` é público e informa o que está no ar:
+
+```json
+{ "commit": "<SHA completo>", "dataBuild": "2026-11-28T16:23:41.575Z", "versaoSchema": "18" }
+```
+
+- `commit` vem do build arg `GIT_SHA` da imagem do backend. Sem ele, como no
+  ambiente local ou numa subida manual sem a variável, aparece `desconhecido`.
+- `dataBuild` é o instante (UTC) em que o Maven empacotou o JAR.
+- `versaoSchema` é a maior migration do Flyway aplicada com sucesso.
+
+O rodapé do frontend mostra o SHA curto (`versão 4ae2432`). Ao passar o mouse,
+aparecem o SHA completo, a data do build e o schema. Depois de cada deploy, o
+workflow só fica verde quando `/api/versao` devolve o SHA da `main`.
 
 ## 15. Estrutura do repositório
 
