@@ -53,6 +53,10 @@ public class Servico {
     @Column(nullable = false)
     private boolean ativo = true;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "categoria_id")
+    private CategoriaServico categoria;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "servico_profissional",
@@ -126,6 +130,15 @@ public class Servico {
 
     public void setAtivo(boolean ativo) {
         this.ativo = ativo;
+    }
+
+    /** Categoria do servico, ou {@code null} quando ele nao esta agrupado. */
+    public CategoriaServico getCategoria() {
+        return categoria;
+    }
+
+    public void setCategoria(CategoriaServico categoria) {
+        this.categoria = categoria;
     }
 
     public Set<Profissional> getProfissionais() {
