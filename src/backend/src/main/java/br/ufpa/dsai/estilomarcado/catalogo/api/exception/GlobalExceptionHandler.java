@@ -80,7 +80,9 @@ public class GlobalExceptionHandler {
             "uk_servico_unidade_nome_normalizado",
             new String[] {"SERVICO_DUPLICADO", "nome de servico ja utilizado nesta filial"},
             "uk_categoria_servico_unidade_nome_normalizado",
-            new String[] {"CATEGORIA_DUPLICADA", "nome de categoria ja utilizado nesta filial"});
+            new String[] {"CATEGORIA_DUPLICADA", "nome de categoria ja utilizado nesta filial"},
+            "uk_variacao_servico_servico_nome_normalizado",
+            new String[] {"VARIACAO_DUPLICADA", "nome de variacao ja utilizado neste servico"});
 
     public record ErroAgendamentoResponse(int status, String codigo, String mensagem, Instant timestamp) {}
 
