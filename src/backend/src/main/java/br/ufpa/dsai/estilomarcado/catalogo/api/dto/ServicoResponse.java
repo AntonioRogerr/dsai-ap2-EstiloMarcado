@@ -20,6 +20,8 @@ public class ServicoResponse {
     private BigDecimal preco;
     private Integer intervaloMinutos;
     private boolean ativo;
+    private Long categoriaId;
+    private String categoriaNome;
     private List<ProfissionalResumo> profissionais;
 
     public static ServicoResponse from(Servico servico) {
@@ -33,6 +35,10 @@ public class ServicoResponse {
         response.preco = servico.getPreco();
         response.intervaloMinutos = servico.getIntervaloMinutos();
         response.ativo = servico.isAtivo();
+        if (servico.getCategoria() != null) {
+            response.categoriaId = servico.getCategoria().getId();
+            response.categoriaNome = servico.getCategoria().getNome();
+        }
         response.profissionais = servico.getProfissionais().stream()
                 .map(p -> new ProfissionalResumo(p.getId(), p.getNome(), p.isAtivo()))
                 .sorted(Comparator.comparing(ProfissionalResumo::nome))
@@ -82,6 +88,14 @@ public class ServicoResponse {
 
     public boolean isAtivo() {
         return ativo;
+    }
+
+    public Long getCategoriaId() {
+        return categoriaId;
+    }
+
+    public String getCategoriaNome() {
+        return categoriaNome;
     }
 
     public List<ProfissionalResumo> getProfissionais() {

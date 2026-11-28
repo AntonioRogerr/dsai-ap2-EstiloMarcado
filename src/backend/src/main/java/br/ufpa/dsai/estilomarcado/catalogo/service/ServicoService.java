@@ -26,13 +26,16 @@ public class ServicoService {
     private final ServicoRepository servicoRepository;
     private final UnidadeRepository unidadeRepository;
     private final ProfissionalRepository profissionalRepository;
+    private final CategoriaServicoService categoriaService;
 
     public ServicoService(ServicoRepository servicoRepository,
                           UnidadeRepository unidadeRepository,
-                          ProfissionalRepository profissionalRepository) {
+                          ProfissionalRepository profissionalRepository,
+                          CategoriaServicoService categoriaService) {
         this.servicoRepository = servicoRepository;
         this.unidadeRepository = unidadeRepository;
         this.profissionalRepository = profissionalRepository;
+        this.categoriaService = categoriaService;
     }
 
     @Transactional
@@ -141,6 +144,7 @@ public class ServicoService {
         servico.setDuracaoMinutos(request.getDuracaoMinutos());
         servico.setPreco(request.getPreco());
         servico.setIntervaloMinutos(request.getIntervaloMinutos());
+        servico.setCategoria(categoriaService.paraServico(servico.getUnidade().getId(), request.getCategoriaId()));
     }
 
     private void garantirNomeUnico(Long unidadeId, String nome, Long idIgnorado) {
