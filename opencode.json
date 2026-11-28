@@ -3,7 +3,7 @@
   "mcp": {
     "estilo_marcado": {
       "type": "remote",
-      "url": "https://estilomarcado.samuelsantos.qzz.io/mcp",
+      "url": "https://estilomarcado-ap2.samuelsantos.qzz.io/mcp",
       "protocol": "auto",
       "enabled": true
     }

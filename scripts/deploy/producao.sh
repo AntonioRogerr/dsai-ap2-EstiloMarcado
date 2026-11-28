@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Executado por scripts/deploy/comando_ssh.sh, o comando forcado da chave de
-# deploy, com a pasta do clone e o SHA aprovado pela CI.
+# Rotina de deploy; instalada como copia controlada pelo administrador.
 set -Eeuo pipefail
 umask 077
 

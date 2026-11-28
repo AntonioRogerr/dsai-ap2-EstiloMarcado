@@ -30,6 +30,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -113,7 +114,8 @@ public class SegurancaConfig {
                         .authenticationEntryPoint(entrada)
                         .accessDeniedHandler(negado))
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/readiness", "/actuator/info").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/versao").permitAll()
                         .requestMatchers("/.well-known/oauth-authorization-server",
                                 "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource", "/oauth/jwks",

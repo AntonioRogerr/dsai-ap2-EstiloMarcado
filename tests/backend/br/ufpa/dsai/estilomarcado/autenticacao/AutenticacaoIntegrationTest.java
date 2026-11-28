@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -32,6 +33,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mail.MailSendException;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -135,6 +139,39 @@ class AutenticacaoIntegrationTest {
         mockMvc.perform(get("/api/autenticacao/sessao").cookie(sessao))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email", is("cliente@example.com")));
+    }
+
+    @Test
+    void falhaNoEmailDeCadastroRetorna503EDesfazACriacaoDaConta() throws Exception {
+        doThrow(new MailSendException("smtp.exemplo.invalid: detalhe interno"))
+                .when(emailGateway).enviarAtivacao(anyString(), anyString(), anyString());
+
+        mockMvc.perform(post("/api/autenticacao/cadastros")
+                        .with(csrf()).with(this::novaOrigem)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nome":"Cliente Teste","email":"cliente@example.com",
+                                 "senha":"Senha123","confirmacaoSenha":"Senha123"}
+                                """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.mensagem", is("Envio de e-mail indisponivel. Tente novamente mais tarde.")))
+                .andExpect(jsonPath("$.status", is(503)));
+
+        assertEquals(0, usuarioRepository.count());
+        assertEquals(0L, jdbcTemplate.queryForObject("select count(*) from token_usuario", Long.class));
+    }
+
+    @Test
+    void despachoInternoDeErroPreserva500SemLiberarAcessoDireto() throws Exception {
+        mockMvc.perform(get("/error")
+                        .with(request -> { request.setDispatcherType(DispatcherType.ERROR); return request; })
+                        .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 500)
+                        .requestAttr(RequestDispatcher.ERROR_REQUEST_URI, "/api/autenticacao/cadastros"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status", is(500)));
+
+        mockMvc.perform(get("/error")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/usuarios/me")).andExpect(status().isUnauthorized());
     }
 
     @Test

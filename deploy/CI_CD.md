@@ -12,11 +12,12 @@ Siga [o guia de produção](README.md) para preparar Docker, nginx, TLS,
 Firebase e MCP. O deploy automatiza a atualização dos containers; DNS,
 certificados, nginx do host e fail2ban continuam sendo configurados pelo guia.
 
-O usuário SSH de deploy precisa ter:
+O usuário que já opera a aplicação no servidor (por exemplo, `ubuntu`)
+precisa ter:
 
 - Bash, Git, `flock` (pacote `util-linux`), `gzip`, Docker e Docker Compose
   com suporte a `up --wait` e múltiplos serviços saudáveis;
-- acesso ao daemon Docker sem `sudo` e permissão de escrita no clone;
+- acesso ao daemon Docker e permissão de escrita no clone;
 - acesso de leitura ao repositório no GitHub, inclusive quando privado;
 - os arquivos `deploy/.env.production`, `deploy/mcp/private.pem` e, quando
   Firebase estiver habilitado, `deploy/firebase/service-account.json`.
@@ -46,35 +47,44 @@ em `HEAD` destacado no commit publicado.
 
 ## 2. Configurar a conexão SSH
 
-Crie uma chave exclusiva para o Actions em uma máquina confiável:
+O Actions usa o usuário exclusivo `deploy-estilo-ap2`, sem grupo `docker` e
+sem sudo genérico. Sua chave permite somente `check` e `deploy <SHA>`; shell,
+SFTP, PTY, encaminhamento de portas, agent forwarding e X11 são bloqueados.
+O diretório e o `authorized_keys` pertencem a root, impedindo que essa conta
+remova as restrições da própria chave.
+
+Crie uma chave exclusiva em uma máquina confiável:
 
 ```bash
 ssh-keygen -t ed25519 -C github-actions-estilo-marcado-ap2 -f ./estilo-marcado-actions -N ''
 ```
 
-Instale a chave **pública** (`estilo-marcado-actions.pub`) em
-`~/.ssh/authorized_keys` do usuário de deploy no servidor, presa ao comando
-forçado do repositório. Troque `/opt/estilo-marcado-ap2` pela pasta do clone:
-
-```text
-command="/opt/estilo-marcado-ap2/scripts/deploy/comando_ssh.sh",restrict ssh-ed25519 AAAA... github-actions-estilo-marcado-ap2
-```
-
-Com isso, a chave do Actions não abre shell nem túnel: o workflow só pode
-enviar `deploy <sha>`, e `comando_ssh.sh` recusa qualquer outro pedido. A
-pasta do clone vem da localização do próprio script, então o GitHub não
-guarda o caminho do servidor. O clone precisa já ter o
-`scripts/deploy/comando_ssh.sh`; numa instalação anterior a ele, faça uma vez
-`git fetch origin main && git checkout --detach origin/main` no clone.
-
-Para conferir sem o Actions, da máquina confiável:
+No servidor, um administrador instala o acesso restrito com a chave pública:
 
 ```bash
-ssh -i ./estilo-marcado-actions USUARIO@SEU_HOST "deploy $(git rev-parse origin/main)"
+sudo bash scripts/deploy/instalar_acesso_restrito.sh \
+  /opt/estilo-marcado-ap2 ubuntu ./estilo-marcado-actions.pub
 ```
 
+Substitua o caminho pelo clone real e `ubuntu` pelo usuário que já opera a
+aplicação. O instalador cria a conta e uma única regra sudo: chamar a rotina
+fixa de deploy como esse usuário. Ele instala cópias de `acesso_ssh.py`,
+`executar_restrito.py` e `producao.sh` em
+`/usr/local/libexec/estilo-marcado-ap2/`, protegidas por root. O caminho do
+clone e o usuário executor ficam em `/etc/estilo-marcado-ap2-deploy.json`,
+também controlado por root. O cliente SSH não pode escolher outro caminho,
+outro script ou outro usuário executor.
+
 A chave privada será o secret `DEPLOY_SSH_KEY`; não a adicione ao
-repositório.
+repositório. O workflow solicita `deploy <SHA>` e não envia scripts por SSH.
+Se a rotina de deploy mudar, o administrador deve executar novamente o
+instalador para atualizar as cópias protegidas no servidor.
+
+No servidor atual, esse acesso foi instalado para o clone
+`/mnt/projetos/dsai-ap2-estiloMarcado`, executando a rotina como `ubuntu`.
+A chave privada está em `/home/ubuntu/.ssh/estilo-marcado-ap2-actions`;
+a identificação verificada do host está em
+`/home/ubuntu/.ssh/estilo-marcado-ap2-actions.known_hosts`.
 
 Para verificar a identidade do host, consulte no console confiável do servidor:
 
@@ -97,7 +107,13 @@ na primeira conexão.
 
 A autenticação do servidor para fazer `git fetch` no GitHub é separada da
 chave do Actions para entrar no servidor. Em repositório privado, configure
-no servidor uma deploy key com acesso somente de leitura ao repositório.
+no usuário executor uma deploy key com acesso somente de leitura ao
+repositório.
+
+O alcance permitido é publicar a `main` deste projeto. A rotina ainda usa o
+Docker do host; mudanças aprovadas em Dockerfile e Compose podem exercer
+esses privilégios e precisam de revisão. O acesso restrito não representa
+isolamento do daemon Docker. [Privilégios do Docker](https://docs.docker.com/engine/install/linux-postinstall/).
 
 ## 3. Cadastrar configuração no GitHub
 
@@ -111,9 +127,12 @@ Cadastre os **Environment secrets**:
 | Secret | Valor |
 | --- | --- |
 | `DEPLOY_HOST` | Hostname ou IPv4 do servidor, sem protocolo. |
-| `DEPLOY_USER` | Usuário SSH com acesso ao clone e ao Docker. |
+| `DEPLOY_USER` | `deploy-estilo-ap2`. |
 | `DEPLOY_SSH_KEY` | Conteúdo completo da chave privada, sem senha. |
 | `DEPLOY_KNOWN_HOSTS` | Linha da chave do host, verificada na etapa anterior. |
+
+`DEPLOY_PATH` não é mais usado pelo workflow: o caminho fica fixado no
+servidor pelo administrador.
 
 Cadastre as **Environment variables**:
 
@@ -158,9 +177,7 @@ de liberar o deploy.
   test consulta a URL pública a cada 15 segundos, por até dez minutos,
   exigindo que `commit` seja exatamente o SHA aprovado pelo CI.
 - Falhas de SSH, build, backup, saúde ou smoke test deixam o job vermelho.
-  Consulte o log do Actions e `docker compose ... logs` no servidor. A
-  mensagem `Comando recusado` vem do `comando_ssh.sh`: o comando enviado pelo
-  workflow não é `deploy` seguido de um SHA completo.
+  Consulte o log do Actions e `docker compose ... logs` no servidor.
 - Há uma janela de indisponibilidade durante a recriação dos serviços. O
   deploy não faz rollback automático de imagens nem de migrations. Para
   corrigir a versão, envie um novo commit ou um revert revisado para `main`.

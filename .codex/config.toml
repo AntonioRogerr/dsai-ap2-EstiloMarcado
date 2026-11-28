@@ -1,5 +1,5 @@
 [mcp_servers.estilo_marcado]
-url = "https://estilomarcado.samuelsantos.qzz.io/mcp"
+url = "https://estilomarcado-ap2.samuelsantos.qzz.io/mcp"
 auth = "oauth"
 default_tools_approval_mode = "prompt"
 

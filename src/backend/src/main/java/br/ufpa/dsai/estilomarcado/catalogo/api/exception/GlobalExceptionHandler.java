@@ -5,6 +5,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -28,6 +31,15 @@ import org.springframework.dao.DataIntegrityViolationException;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(MailException.class)
+    public ResponseEntity<ErroResponse> handleEmail(MailException ex) {
+        log.error("Falha no envio de e-mail", ex);
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErroResponse(503, "Envio de e-mail indisponivel. Tente novamente mais tarde."));
+    }
 
     @ExceptionHandler(ConsultaFiliaisInvalidaException.class)
     public ResponseEntity<ErroResponse> handleConsultaFiliais(ConsultaFiliaisInvalidaException ex) {

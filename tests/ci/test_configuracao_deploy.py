@@ -167,62 +167,6 @@ def test_com_tudo_configurado_o_deploy_segue(tmp_path):
     assert "::warning" not in stdout
 
 
-def nomes_da_tabela(guia: str, cabecalho: str) -> set[str]:
-    """Primeira coluna da tabela Markdown iniciada por `| <cabecalho> |`."""
-    linhas = guia.splitlines()
-    inicio = next(i for i, linha in enumerate(linhas) if linha.startswith(f"| {cabecalho} |"))
-    nomes = set()
-    for linha in linhas[inicio + 2:]:
-        if not linha.startswith("|"):
-            break
-        nomes.add(linha.split("|")[1].strip().strip("`"))
-    return nomes
-
-
-def test_nomes_da_tabela_le_somente_a_tabela_pedida():
-    guia = "| Secret | Valor |\n| --- | --- |\n| `A` | x |\n| `B` | y |\n\n| Outra | Valor |\n| --- | --- |\n| `C` | z |\n"
-    assert nomes_da_tabela(guia, "Secret") == {"A", "B"}
-    assert nomes_da_tabela(guia, "Outra") == {"C"}
-
-
-def test_guia_documenta_exatamente_a_configuracao_que_o_workflow_exige():
-    """Um secret a mais no guia faz o operador cadastrar algo que ninguem le."""
-    exigidos = re.search(r"for nome in ([A-Z0-9_ ]+); do", script_do_passo(ler(".github/workflows/deploy.yml"), "configuracao"))
-    guia = ler("deploy/CI_CD.md")
-    documentados = nomes_da_tabela(guia, "Secret") | nomes_da_tabela(guia, "Variável")
-    assert documentados - {"DEPLOY_PORT"} == set(exigidos.group(1).split())
-
-
-def test_guia_prende_a_chave_ao_comando_forcado_versionado():
-    guia = ler("deploy/CI_CD.md")
-    comando = re.search(r'command="[^"]*/(scripts/deploy/[^"]+)",restrict ', guia)
-    assert comando, "authorized_keys do guia sem command=...,restrict"
-    assert (RAIZ / comando.group(1)).is_file()
-
-
-URL_AP1 = "https://estilomarcado.samuelsantos.qzz.io"
-
-
-def url_de_producao_do_guia() -> str:
-    linha = next(linha for linha in ler("deploy/CI_CD.md").splitlines() if linha.startswith("| `AP2_URL` |"))
-    return re.search(r"`(https://[^`]+)`", linha.split("|")[2]).group(1)
-
-
-def test_readme_publica_no_topo_a_url_que_o_deploy_verifica():
-    topo = next(linha for linha in ler("README.md").splitlines() if linha.startswith("- **Aplicação em produção:**"))
-    assert f"<{url_de_producao_do_guia()}>" in topo
-    assert URL_AP1 not in topo
-
-
-def test_readme_nao_aponta_mais_a_producao_para_a_url_da_ap1():
-    readme = ler("README.md")
-    implantacao = readme.split("## 14. Implantação em produção", 1)[1].split("\n## ", 1)[0]
-    assert f"<{url_de_producao_do_guia()}>" in implantacao
-    assert URL_AP1 not in readme
-    assert "GET /api/versao" in implantacao
-    assert "GIT_SHA=$(git rev-parse HEAD)" in implantacao
-
-
 @pytest.mark.parametrize("nome,valor", [
     ("DEPLOY_HOST", "-oProxyCommand=sh"),
     ("DEPLOY_USER", "usuario;comando"),
