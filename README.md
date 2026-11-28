@@ -4,7 +4,7 @@
 
 > Agendamentos simples para clientes e uma rotina organizada para salões de beleza e barbearias.
 
-- **Aplicação em produção:** <https://estilomarcado.samuelsantos.qzz.io>
+- **Aplicação em produção:** <https://estilomarcado-ap2.samuelsantos.qzz.io>
 - **Repositório:** <https://github.com/samuel06santos/dsai-ap1-EstiloMarcado>
 
 **Equipe**
@@ -602,7 +602,7 @@ Contas mock criadas (senha única: `Estilo@2026`):
 
 ## 14. Implantação em produção
 
-A aplicação está publicada em <https://estilomarcado.samuelsantos.qzz.io> com
+A aplicação está publicada em <https://estilomarcado-ap2.samuelsantos.qzz.io> com
 Docker Compose, nginx do host (TLS + segurança) e fail2ban. O guia operacional
 completo, incluindo DNS, certificado, fail2ban, firewall, verificação, backup e
 atualização, está em [`deploy/README.md`](deploy/README.md).

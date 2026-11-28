@@ -180,3 +180,25 @@ def test_configuracao_invalida_impede_o_deploy(tmp_path, nome, valor):
     with pytest.raises(subprocess.CalledProcessError):
         conferir_configuracao(tmp_path, {**CONFIGURACAO, nome: valor})
 
+
+# --- README -----------------------------------------------------------------
+
+URL_AP1 = "https://estilomarcado.samuelsantos.qzz.io"
+
+
+def url_de_producao_do_guia() -> str:
+    linha = next(linha for linha in ler("deploy/CI_CD.md").splitlines() if linha.startswith("| `AP2_URL` |"))
+    return re.search(r"`(https://[^`]+)`", linha.split("|")[2]).group(1)
+
+
+def test_readme_publica_a_url_que_o_deploy_verifica():
+    readme = ler("README.md")
+    topo = next(linha for linha in readme.splitlines() if linha.startswith("- **Aplicação em produção:**"))
+    implantacao = readme.split("## 14. Implantação em produção", 1)[1].split("\n## ", 1)[0]
+    assert f"<{url_de_producao_do_guia()}>" in topo
+    assert f"<{url_de_producao_do_guia()}>" in implantacao
+
+
+def test_readme_nao_aponta_a_producao_para_a_url_da_ap1():
+    assert URL_AP1 not in ler("README.md")
+
