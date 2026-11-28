@@ -7,6 +7,7 @@ import { AuthService, Perfil } from './auth.service';
 import { EstabelecimentoService } from './estabelecimento.service';
 import { NotificacoesEstadoService } from './notificacoes-estado.service';
 import { IconName, UiIconComponent } from './ui-icon.component';
+import { VersaoRodapeComponent } from './versao-rodape.component';
 
 interface NavItem {
   texto: string;
@@ -18,7 +19,7 @@ interface NavItem {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterLink, RouterOutlet, UiIconComponent],
+  imports: [RouterLink, RouterOutlet, UiIconComponent, VersaoRodapeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="app-header">
@@ -88,7 +89,7 @@ interface NavItem {
               </a>
             }
           </nav>
-          <div class="sidebar-footer"><span class="sidebar-dot"></span> Estilo Marcado</div>
+          <div class="sidebar-footer"><span class="sidebar-dot"></span> Estilo Marcado <app-versao-rodape /></div>
         </aside>
         <main class="app-main"><router-outlet /></main>
       </div>
@@ -113,7 +114,7 @@ interface NavItem {
           </nav>
         </div>
         <div class="public-footer-bottom">
-          <span>Estilo Marcado</span>
+          <span>Estilo Marcado · <app-versao-rodape /></span>
           <a href="https://github.com/samuel06santos/dsai-ap1-EstiloMarcado"
             target="_blank" rel="noopener noreferrer" aria-label="Created by Samuel e Renan, abre o repositório no GitHub em nova aba">Created by Samuel e Renan</a>
         </div>

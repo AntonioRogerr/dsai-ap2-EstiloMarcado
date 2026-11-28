@@ -93,6 +93,8 @@ app-icon { display: inline-flex; align-items: center; flex: 0 0 auto; }
 .sidebar-nav a:hover { background: var(--soft); color: var(--wine); box-shadow: 0 6px 16px rgb(75 29 43 / 8%); }
 .sidebar-nav a.is-active { background: var(--blush); color: var(--wine-dark); box-shadow: inset 3px 0 var(--wine); }
 .sidebar-footer { margin-top: auto; padding: 1.1rem .85rem .2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .76rem; }
+.sidebar-footer .versao-rodape { display: block; margin-top: .3rem; padding-left: 1.2rem; }
+.versao-rodape { font-variant-numeric: tabular-nums; }
 .sidebar-dot { display: inline-block; width: 7px; height: 7px; margin-right: .45rem; background: var(--wine); border-radius: 50%; }
 .sidebar-scrim { display: none; }
 .app-main { min-width: 0; padding: clamp(1.5rem, 3.4vw, 3.5rem); background: radial-gradient(circle at 100% 0, #f5e6e3, transparent 27%), var(--cream); }
