@@ -90,6 +90,21 @@ sem diferenciar acentos e maiúsculas, como a busca de filiais (V16).
   `semCategoria`.
 - Filial inexistente ou inativa responde 404.
 
+### Busca de filiais pelo catálogo
+
+- `GET /api/filiais/publicas?busca=<termo>` (descoberta de filiais) passa a
+  encontrar a filial também quando o termo casa com o nome de uma categoria
+  ativa, de um serviço agendável ou de uma variação ativa da filial, além do
+  nome do estabelecimento e da filial. A regra de comparação é a mesma da busca
+  do catálogo, definida num único trecho de SQL usado pelas duas consultas.
+- Cada filial da resposta traz `correspondencias`: os itens do catálogo que
+  casaram com o termo, como `Cabelo` (categoria), `Corte` (serviço) ou
+  `Corte · Degradê` (variação), sem repetição e em ordem alfabética. Sem
+  termo, ou quando só o nome da filial casou, a lista vem vazia.
+- O cartão da filial no frontend mostra "Encontrado em:" com até três
+  correspondências e "e mais N" para o restante. O campo de busca passa a
+  citar serviços ("Buscar filial, salão ou serviço").
+
 ## Modelo de dados
 
 Migrations da faixa V200:
@@ -120,6 +135,7 @@ Migrations da faixa V200:
 | `PUT /api/variacoes/{id}` | admin da filial | edita |
 | `PATCH /api/variacoes/{id}/ativar` · `/desativar` | admin da filial | muda `ativa` |
 | `GET /api/unidades/{id}/catalogo?busca=` | público | catálogo agrupado e busca |
+| `GET /api/filiais/publicas?busca=` | público | já existia; passa a buscar no catálogo e devolve `correspondencias` |
 
 `ServicoResponse` ganha `categoriaId` e `categoriaNome` (nulos sem categoria).
 
@@ -129,7 +145,8 @@ duplicado e 422 para categoria de outra filial.
 
 ## Telas
 
-Nenhuma nesta entrega. A vitrine do cliente é a #14 e a gestão pelo
+Só o cartão da descoberta de filiais muda (correspondências da busca). A
+vitrine do cliente é a #14 e a gestão pelo
 administrador é a #15; ambas consomem esta API.
 
 ## O que não pode quebrar
