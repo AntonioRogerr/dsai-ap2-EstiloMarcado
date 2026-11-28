@@ -1,18 +1,8 @@
 package br.ufpa.dsai.estilomarcado.catalogo;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 import java.util.Optional;
 
@@ -27,15 +17,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 
-import br.ufpa.dsai.estilomarcado.catalogo.api.dto.CategoriaServicoRequest;
-import br.ufpa.dsai.estilomarcado.catalogo.api.dto.CategoriaServicoResponse;
-import br.ufpa.dsai.estilomarcado.catalogo.api.exception.ConflitoException;
-import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoException;
-import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RegraDeNegocioException;
-import br.ufpa.dsai.estilomarcado.catalogo.model.CategoriaServico;
-import br.ufpa.dsai.estilomarcado.catalogo.model.Unidade;
-import br.ufpa.dsai.estilomarcado.catalogo.repository.CategoriaServicoRepository;
-import br.ufpa.dsai.estilomarcado.catalogo.repository.UnidadeRepository;
+import br.ufpa.dsai.estilomarcado.catalogo.api.dto.*;
+import br.ufpa.dsai.estilomarcado.catalogo.api.exception.*;
+import br.ufpa.dsai.estilomarcado.catalogo.model.*;
+import br.ufpa.dsai.estilomarcado.catalogo.repository.*;
 import br.ufpa.dsai.estilomarcado.catalogo.service.CategoriaServicoService;
 
 @ExtendWith(MockitoExtension.class)
