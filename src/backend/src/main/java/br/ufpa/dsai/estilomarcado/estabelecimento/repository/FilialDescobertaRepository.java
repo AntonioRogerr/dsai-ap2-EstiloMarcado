@@ -15,7 +15,8 @@ import org.springframework.stereotype.Repository;
 public class FilialDescobertaRepository {
     private static final String CODIGO_SERVICO =
             "trim(both '-' from regexp_replace(unaccent(lower(s.nome)), '[^a-z0-9]+', '-', 'g'))";
-    private static final String SERVICO_AGENDAVEL = """
+    /** Condicao SQL (alias {@code s}) de servico com profissional ativo da mesma filial. */
+    public static final String SERVICO_AGENDAVEL = """
             exists (select 1 from servico_profissional sp
                      join profissional p on p.id = sp.profissional_id
                     where sp.servico_id = s.id and p.ativo = true

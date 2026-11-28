@@ -1,0 +1,56 @@
+package br.ufpa.dsai.estilomarcado.catalogo.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import br.ufpa.dsai.estilomarcado.catalogo.api.dto.CatalogoPublicoResponse;
+import br.ufpa.dsai.estilomarcado.catalogo.api.dto.CatalogoPublicoResponse.Servico;
+import br.ufpa.dsai.estilomarcado.catalogo.repository.CatalogoPublicoRepository.Linha;
+
+/** Agrupamento das linhas da consulta, sem banco. */
+class CatalogoPublicoAgrupamentoTest {
+
+    private static Linha linha(Long categoria, long servico, Long variacao) {
+        return new Linha(categoria, categoria == null ? null : "Categoria " + categoria, null,
+                servico, "Servico " + servico, null, BigDecimal.TEN, 30,
+                variacao, variacao == null ? null : "Variacao " + variacao, null,
+                variacao == null ? null : BigDecimal.ONE, variacao == null ? null : 15);
+    }
+
+    @Test
+    void semLinhasDevolveCatalogoVazio() {
+        CatalogoPublicoResponse vazio = CatalogoPublicoService.agrupar(1L, List.of());
+
+        assertEquals(1L, vazio.unidadeId());
+        assertTrue(vazio.categorias().isEmpty());
+        assertTrue(vazio.semCategoria().isEmpty());
+    }
+
+    @Test
+    void juntaAsVariacoesDoServicoEOsServicosDaCategoriaNaOrdemDasLinhas() {
+        CatalogoPublicoResponse catalogo = CatalogoPublicoService.agrupar(1L, List.of(
+                linha(2L, 20, 201L), linha(2L, 20, 202L), linha(2L, 21, null),
+                linha(1L, 10, 101L), linha(null, 30, null), linha(null, 31, 311L)));
+
+        assertEquals(List.of(2L, 1L), catalogo.categorias().stream().map(c -> c.id()).toList());
+        List<Servico> daPrimeira = catalogo.categorias().get(0).servicos();
+        assertEquals(List.of(20L, 21L), daPrimeira.stream().map(Servico::id).toList());
+        assertEquals(List.of(201L, 202L), daPrimeira.get(0).variacoes().stream().map(v -> v.id()).toList());
+        assertTrue(daPrimeira.get(1).variacoes().isEmpty());
+        assertEquals(List.of(30L, 31L), catalogo.semCategoria().stream().map(Servico::id).toList());
+        assertEquals(15, catalogo.semCategoria().get(1).variacoes().get(0).duracaoMinutos());
+    }
+
+    @Test
+    void servicoComVariacaoNulaNaoGanhaVariacaoVazia() {
+        CatalogoPublicoResponse catalogo = CatalogoPublicoService.agrupar(1L, List.of(linha(null, 40, null)));
+
+        assertEquals(0, catalogo.semCategoria().get(0).variacoes().size());
+        assertEquals(0, BigDecimal.TEN.compareTo(catalogo.semCategoria().get(0).preco()));
+    }
+}
