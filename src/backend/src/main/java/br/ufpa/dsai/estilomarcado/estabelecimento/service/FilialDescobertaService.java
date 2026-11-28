@@ -1,9 +1,7 @@
 package br.ufpa.dsai.estilomarcado.estabelecimento.service;
 
 import java.math.BigDecimal;
-import java.text.Normalizer;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
@@ -26,7 +24,7 @@ public class FilialDescobertaService {
 
     @Transactional(readOnly = true)
     public FiliaisPublicasResponse listar(String busca, List<String> servico, String pagina, String tamanho) {
-        String termo = validarBusca(busca);
+        String termo = TermoDeBusca.normalizar(busca);
         List<String> codigos = validarServicos(servico);
         int numeroPagina = inteiro(pagina, "pagina", 1, 10_000);
         int tamanhoPagina = inteiro(tamanho, "tamanho", 1, 24);
@@ -52,16 +50,6 @@ public class FilialDescobertaService {
     public List<ServicoOpcao> servicos() {
         return repository.opcoes().stream()
                 .map(opcao -> new ServicoOpcao(opcao.codigo(), opcao.nome())).toList();
-    }
-
-    private String validarBusca(String busca) {
-        String limpa = busca == null ? "" : busca.trim();
-        if (!limpa.isEmpty() && (limpa.length() < 2 || limpa.length() > 80
-                || limpa.codePoints().anyMatch(Character::isISOControl))) {
-            throw new ConsultaFiliaisInvalidaException("busca", "informe de 2 a 80 caracteres");
-        }
-        return Normalizer.normalize(limpa, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
     }
 
     private List<String> validarServicos(List<String> servicos) {
