@@ -98,7 +98,7 @@ public class ServicoService {
     @Transactional(readOnly = true)
     public ServicoResponse buscarPublico(Long id) {
         Servico servico = buscarEntidade(id);
-        if (!agendavel(servico)) {
+        if (!servico.isAgendavel()) {
             throw new RecursoNaoEncontradoException("servico nao encontrado");
         }
         return ServicoResponse.fromPublico(servico);
@@ -158,11 +158,6 @@ public class ServicoService {
             throw new IllegalArgumentException("nome deve ter entre 2 e 120 caracteres");
         }
         return nome.trim();
-    }
-
-    private boolean agendavel(Servico servico) {
-        return servico.isAtivo() && servico.getUnidade().isAtiva()
-                && servico.getProfissionais().stream().anyMatch(Profissional::isAtivo);
     }
 
     private Set<Profissional> resolverProfissionais(Long unidadeId, Set<Long> profissionalIds) {

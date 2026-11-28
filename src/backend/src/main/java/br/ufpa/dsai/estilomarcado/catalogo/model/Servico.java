@@ -145,6 +145,14 @@ public class Servico {
         return profissionais;
     }
 
+    /**
+     * Ativo, de filial ativa e com ao menos um profissional ativo habilitado:
+     * so assim o servico aparece ao publico e gera horarios.
+     */
+    public boolean isAgendavel() {
+        return ativo && unidade.isAtiva() && profissionais.stream().anyMatch(Profissional::isAtivo);
+    }
+
     public void substituirProfissionais(Set<Profissional> novos) {
         this.profissionais.clear();
         this.profissionais.addAll(novos);
