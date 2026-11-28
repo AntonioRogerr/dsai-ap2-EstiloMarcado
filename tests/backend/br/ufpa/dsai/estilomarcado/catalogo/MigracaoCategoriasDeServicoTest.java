@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -12,7 +14,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
 /**
- * A V200 cria categorias sem mudar o significado dos servicos que ja existiam.
+ * A V200 cria categorias e a V201 cria variacoes sem mudar o significado dos
+ * servicos e atendimentos que ja existiam.
  */
 @Testcontainers
 class MigracaoCategoriasDeServicoTest {
@@ -22,7 +25,7 @@ class MigracaoCategoriasDeServicoTest {
 
     static JdbcTemplate jdbc;
 
-    /** Banco no estado anterior a V200, com um servico ja cadastrado. */
+    /** Banco no estado anterior as migrations do catalogo da AP2, com um servico ja cadastrado. */
     @BeforeAll
     static void migrarComServicoLegado() {
         migrarAte(MigrationVersion.fromVersion("18"));
@@ -84,5 +87,40 @@ class MigracaoCategoriasDeServicoTest {
     void servicoNaoApontaParaCategoriaInexistente() {
         assertThrows(DataIntegrityViolationException.class, () ->
                 jdbc.execute("UPDATE servico SET categoria_id = 999 WHERE id = 1"));
+    }
+
+    @Test
+    void variacaoNovaComecaAtivaSemIntervaloNaOrdemZeroENaoMudaOServico() {
+        jdbc.execute("INSERT INTO variacao_servico(id, servico_id, nome, preco, duracao_minutos) "
+                + "VALUES (30, 1, 'Degrade', 60, 50)");
+        var variacao = jdbc.queryForMap("SELECT ativa, ordem, intervalo_minutos FROM variacao_servico WHERE id = 30");
+        assertEquals(Boolean.TRUE, variacao.get("ativa"));
+        assertEquals(0, variacao.get("ordem"));
+        assertNull(variacao.get("intervalo_minutos"));
+        assertEquals(45, jdbc.queryForObject("SELECT duracao_minutos FROM servico WHERE id = 1", Integer.class));
+    }
+
+    @Test
+    void nomeDeVariacaoEUnicoNoServicoSemDiferenciarMaiusculas() {
+        jdbc.execute("INSERT INTO servico(id, unidade_id, nome, duracao_minutos, preco) VALUES (2, 1, 'Barba', 20, 30)");
+        jdbc.execute("INSERT INTO variacao_servico(servico_id, nome, preco, duracao_minutos) VALUES (1, 'Social', 40, 30)");
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.execute(
+                "INSERT INTO variacao_servico(servico_id, nome, preco, duracao_minutos) VALUES (1, ' SOCIAL', 40, 30)"));
+        jdbc.execute("INSERT INTO variacao_servico(servico_id, nome, preco, duracao_minutos) VALUES (2, 'Social', 25, 20)");
+    }
+
+    /** Cada linha viola uma regra: nome curto, preco negativo, duracao zero, intervalo negativo, ordem, servico. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "1, ' x ', 10, 30, NULL, 0",
+            "1, 'Tesoura', -0.01, 30, NULL, 0",
+            "1, 'Tesoura', 10, 0, NULL, 0",
+            "1, 'Tesoura', 10, 30, -5, 0",
+            "1, 'Tesoura', 10, 30, NULL, 1000",
+            "999, 'Tesoura', 10, 30, NULL, 0"})
+    void bancoRecusaVariacaoInvalida(String valores) {
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.execute(
+                "INSERT INTO variacao_servico(servico_id, nome, preco, duracao_minutos, intervalo_minutos, ordem) "
+                        + "VALUES (" + valores + ")"));
     }
 }
