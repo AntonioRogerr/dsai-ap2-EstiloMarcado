@@ -61,12 +61,26 @@ public class GlobalExceptionHandler {
                     .body(new ErroAgendamentoResponse(409, "HORARIO_INDISPONIVEL", "horario indisponivel", Instant.now()));
         }
         if (causa instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())
-                && causa.getMessage() != null && causa.getMessage().contains("uk_servico_unidade_nome_normalizado")) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(new ErroAgendamentoResponse(409, "SERVICO_DUPLICADO", "nome de servico ja utilizado nesta filial", Instant.now()));
+                && causa.getMessage() != null) {
+            for (Map.Entry<String, String[]> nome : NOMES_UNICOS_DO_CATALOGO.entrySet()) {
+                if (causa.getMessage().contains(nome.getKey())) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErroAgendamentoResponse(
+                            409, nome.getValue()[0], nome.getValue()[1], Instant.now()));
+                }
+            }
         }
         throw ex;
     }
+
+    /**
+     * Indices unicos de nome do catalogo: a validacao da aplicacao cobre o caso
+     * comum, e estes cobrem dois cadastros simultaneos com o mesmo nome.
+     */
+    private static final Map<String, String[]> NOMES_UNICOS_DO_CATALOGO = Map.of(
+            "uk_servico_unidade_nome_normalizado",
+            new String[] {"SERVICO_DUPLICADO", "nome de servico ja utilizado nesta filial"},
+            "uk_categoria_servico_unidade_nome_normalizado",
+            new String[] {"CATEGORIA_DUPLICADA", "nome de categoria ja utilizado nesta filial"});
 
     public record ErroAgendamentoResponse(int status, String codigo, String mensagem, Instant timestamp) {}
 
