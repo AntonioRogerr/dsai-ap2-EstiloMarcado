@@ -81,7 +81,6 @@ A nova URL pública é <https://estilomarcado-ap2.samuelsantos.qzz.io>.
   | `DEPLOY_USER` | secret | usuário SSH com acesso ao Docker |
   | `DEPLOY_SSH_KEY` | secret | chave privada SSH desse usuário |
   | `DEPLOY_KNOWN_HOSTS` | secret | linha do `known_hosts` da VM (sem confiar no primeiro acesso) |
-  | `DEPLOY_PATH` | secret | pasta do clone na VM |
   | `AP2_URL` | variável | URL pública, sem barra no fim |
 
 - Se algum desses valores não existir, o job termina com um aviso
@@ -89,6 +88,18 @@ A nova URL pública é <https://estilomarcado-ap2.samuelsantos.qzz.io>.
   enquanto o servidor não está configurado.
 - O job usa o environment `production`, com os secrets e variáveis acima.
   `DEPLOY_PORT` é uma variável opcional, com padrão `22`.
+- **Comando forçado no servidor:** a chave do Actions entra no
+  `authorized_keys` do usuário de deploy com
+  `command="<clone>/scripts/deploy/comando_ssh.sh",restrict`. O workflow só
+  envia `deploy <sha>`. O `comando_ssh.sh` aceita somente esse formato, com o
+  SHA de 40 caracteres hexadecimais minúsculos, e recusa qualquer outro
+  comando, inclusive uma sessão interativa. A pasta do clone é a do próprio
+  script, então o GitHub não guarda o caminho do servidor. Mesmo que a chave
+  vaze, ela não abre um shell: só pede o deploy de um commit, e o script só
+  publica o commit que for o topo da `main`.
+- O `comando_ssh.sh` carrega o `producao.sh` inteiro na memória antes de
+  executá-lo, porque o `git checkout` do novo commit reescreve o arquivo
+  enquanto o deploy está em andamento.
 - Passos na VM, por SSH: recusar alterações locais em arquivos rastreados,
   `git fetch` da `main`, conferir o SHA, `git checkout --detach` no SHA exato
   aprovado pela CI e compilar as três imagens com `GIT_SHA=<sha>`. Antes de
@@ -135,7 +146,9 @@ A nova URL pública é <https://estilomarcado-ap2.samuelsantos.qzz.io>.
 
 ## Critérios de aceite
 
-- URL pública no README.
+- URL pública no README: o topo e a seção de implantação apontam para
+  <https://estilomarcado-ap2.samuelsantos.qzz.io>, a mesma URL de `AP2_URL`
+  no guia de CI/CD, e não para a URL da AP1.
 - Smoke test verde na CI: o workflow de deploy compara o SHA publicado em
   `/api/versao` com o da `main`.
 
