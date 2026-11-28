@@ -25,6 +25,16 @@ public class CatalogoPublicoRepository {
     private static final String CASA_CATEGORIA =
             "(c.id is not null and strpos(unaccent(lower(c.nome)), :busca) > 0)";
     private static final String CASA_SERVICO = "strpos(unaccent(lower(s.nome)), :busca) > 0";
+    private static final String CASA_VARIACAO = "strpos(unaccent(lower(v.nome)), :busca) > 0";
+
+    /**
+     * Servico (alias {@code s}, com a categoria ativa em {@code c}) cuja
+     * categoria, nome ou alguma variacao ativa casa com {@code :busca}. Usado
+     * aqui e na descoberta de filiais, para as duas buscas seguirem a mesma regra.
+     */
+    public static final String SERVICO_CASA_BUSCA = "(" + CASA_CATEGORIA + " or " + CASA_SERVICO
+            + " or exists (select 1 from variacao_servico vb where vb.servico_id = s.id and vb.ativa = true"
+            + " and strpos(unaccent(lower(vb.nome)), :busca) > 0))";
 
     private static final String CONSULTA = """
             select c.id as categoria_id, c.nome as categoria_nome, c.descricao as categoria_descricao,
@@ -35,15 +45,13 @@ public class CatalogoPublicoRepository {
               from servico s
               left join categoria_servico c on c.id = s.categoria_id and c.ativa = true
               left join variacao_servico v on v.servico_id = s.id and v.ativa = true
-                   and (:busca = '' or %1$s or %2$s or strpos(unaccent(lower(v.nome)), :busca) > 0)
-             where s.unidade_id = :unidade and s.ativo = true and %3$s
-               and (:busca = '' or %1$s or %2$s
-                    or exists (select 1 from variacao_servico vb
-                                where vb.servico_id = s.id and vb.ativa = true
-                                  and strpos(unaccent(lower(vb.nome)), :busca) > 0))
+                   and (:busca = '' or %1$s or %2$s or %3$s)
+             where s.unidade_id = :unidade and s.ativo = true and %4$s
+               and (:busca = '' or %5$s)
              order by c.ordem, unaccent(lower(c.nome)), c.id, unaccent(lower(s.nome)), s.id,
                       v.ordem, unaccent(lower(v.nome)), v.id
-            """.formatted(CASA_CATEGORIA, CASA_SERVICO, FilialDescobertaRepository.SERVICO_AGENDAVEL);
+            """.formatted(CASA_CATEGORIA, CASA_SERVICO, CASA_VARIACAO,
+            FilialDescobertaRepository.SERVICO_AGENDAVEL, SERVICO_CASA_BUSCA);
 
     private final NamedParameterJdbcTemplate jdbc;
 

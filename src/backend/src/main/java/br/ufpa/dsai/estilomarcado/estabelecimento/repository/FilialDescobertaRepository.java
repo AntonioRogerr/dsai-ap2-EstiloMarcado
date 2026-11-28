@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import br.ufpa.dsai.estilomarcado.catalogo.repository.CatalogoPublicoRepository;
+
 @Repository
 public class FilialDescobertaRepository {
     private static final String CODIGO_SERVICO =
@@ -22,6 +24,12 @@ public class FilialDescobertaRepository {
                     where sp.servico_id = s.id and p.ativo = true
                       and p.unidade_id = s.unidade_id)
             """;
+    /** Servico agendavel da filial {@code u} cuja categoria, nome ou variacao casa com a busca. */
+    private static final String ITEM_DO_CATALOGO_CASA = """
+            select 1 from servico s
+              left join categoria_servico c on c.id = s.categoria_id and c.ativa = true
+             where s.unidade_id = u.id and s.ativo = true and %s and %s
+            """.formatted(SERVICO_AGENDAVEL, CatalogoPublicoRepository.SERVICO_CASA_BUSCA);
     private static final String FILTRO = ("""
             from unidade u
             join estabelecimento e on e.id = u.estabelecimento_id
@@ -30,12 +38,13 @@ public class FilialDescobertaRepository {
                            where s.unidade_id = u.id and s.ativo = true
                              and %s)
               and (:busca = '' or strpos(unaccent(lower(e.nome)), :busca) > 0
-                                or strpos(unaccent(lower(u.nome)), :busca) > 0)
+                                or strpos(unaccent(lower(u.nome)), :busca) > 0
+                                or exists (%s))
               and (:semServicos or exists
                     (select 1 from servico s
                       where s.unidade_id = u.id and s.ativo = true
                         and %s and %s in (:servicos)))
-            """).formatted(SERVICO_AGENDAVEL, SERVICO_AGENDAVEL, CODIGO_SERVICO);
+            """).formatted(SERVICO_AGENDAVEL, ITEM_DO_CATALOGO_CASA, SERVICO_AGENDAVEL, CODIGO_SERVICO);
 
     private final NamedParameterJdbcTemplate jdbc;
 
