@@ -16,6 +16,8 @@ export interface FilialDescoberta {
   precoMinimo: number | null;
   precoMaximo: number | null;
   servicos: ServicoDescoberta[];
+  /** Itens do catálogo que casaram com a busca, como "Corte · Degradê". */
+  correspondencias: string[];
 }
 
 export interface PaginaFiliais {

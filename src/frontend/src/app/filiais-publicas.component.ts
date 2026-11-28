@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, debounceTime, map, merge, of, Subject, switchMap, tap } from 'rxjs';
+import { textoCorrespondencias } from './descoberta-apresentacao';
 import { FilialDescobertaService, FiltrosFiliais, PaginaFiliais, ServicoOpcao } from './filial-descoberta.service';
 import { UiIconComponent } from './ui-icon.component';
 
@@ -22,10 +23,10 @@ import { UiIconComponent } from './ui-icon.component';
       <section class="directory-search" aria-label="Buscar filiais e serviços">
         <form (ngSubmit)="aplicarFiltros()">
           <div class="directory-search-field">
-            <label for="busca-filial">Buscar filial ou estabelecimento</label>
+            <label for="busca-filial">Buscar filial, salão ou serviço</label>
             <input id="busca-filial" name="busca" type="search" maxlength="80" autocomplete="off"
               [(ngModel)]="buscaDigitada" (ngModelChange)="aoDigitar()"
-              placeholder="Nome da filial ou do salão" aria-describedby="ajuda-busca">
+              placeholder="Ex.: Centro, Barbearia Silva ou degradê" aria-describedby="ajuda-busca">
             <small id="ajuda-busca">Digite ao menos 2 caracteres ou deixe vazio para ver todas.</small>
           </div>
           <div class="directory-service-filter" role="group" aria-label="Filtrar por serviço">
@@ -89,6 +90,9 @@ import { UiIconComponent } from './ui-icon.component';
                   <p class="directory-establishment">{{ filial.estabelecimento }}</p>
                   <h3>{{ filial.nome }}</h3>
                   @if (filial.endereco) { <p class="directory-address">{{ filial.endereco }}</p> }
+                  @if (textoCorrespondencias(filial.correspondencias); as encontrado) {
+                    <p class="directory-match">{{ encontrado }}</p>
+                  }
                   <div class="directory-services" aria-label="Serviços disponíveis">
                     @for (servico of filial.servicos.slice(0, 3); track servico.codigo) {
                       <span>{{ servico.nome }}</span>
@@ -138,6 +142,7 @@ export class FiliaisPublicasComponent implements OnInit {
   private readonly buscaAlterada = new Subject<void>();
   private readonly recarregar = new Subject<void>();
 
+  readonly textoCorrespondencias = textoCorrespondencias;
   readonly opcoes = signal<ServicoOpcao[]>([]);
   readonly erroOpcoes = signal(false);
   readonly resultado = signal<PaginaFiliais | null>(null);
