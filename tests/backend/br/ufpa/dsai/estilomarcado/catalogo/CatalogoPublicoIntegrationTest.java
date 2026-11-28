@@ -110,6 +110,13 @@ class CatalogoPublicoIntegrationTest extends ApiDoCatalogoTeste {
     }
 
     @Test
+    void visitanteSemLoginConsultaOCatalogo() throws Exception {
+        mvc.perform(get("/api/unidades/{id}/catalogo", centro.getId()).param("busca", "social"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categorias[0].servicos[0].variacoes[*].nome").value(contains("Social")));
+    }
+
+    @Test
     void termoInvalidoResponde400EFilialInexistenteOuInativaResponde404() throws Exception {
         consultar("x").andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos.busca").exists());
         mvc.perform(get("/api/unidades/{id}/catalogo", 999_999).with(cliente())).andExpect(status().isNotFound());
