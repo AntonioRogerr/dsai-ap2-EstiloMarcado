@@ -28,9 +28,9 @@ A nova URL pública é <https://estilomarcado-ap2.samuelsantos.qzz.io>.
 - O backend expõe apenas `/actuator/health` e `/actuator/info`, sem conteúdo
   de versão. O JAR não guarda o SHA do commit nem a data do build.
 - O Flyway aplica V1–V18 e roda sem `out-of-order`. As próximas migrations são
-  criadas em paralelo por duas pessoas em faixas separadas (V100–V199 e
-  V200–V299); sem `out-of-order`, uma migration de número menor que chegue
-  depois de uma maior seria rejeitada no banco de produção.
+  criadas em paralelo e podem chegar à `main` fora da ordem numérica; sem
+  `out-of-order`, uma migration de número menor que chegue depois de uma maior
+  seria rejeitada no banco de produção.
 - O rodapé público (`app.component.ts`) e o rodapé da barra lateral da área
   logada não mostram versão.
 - A CI (`.github/workflows/ci.yml`, workflow `CI`) roda em todo push para a
