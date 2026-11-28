@@ -26,21 +26,27 @@ class MigracaoCategoriasDeServicoTest {
 
     static JdbcTemplate jdbc;
 
+    /** Banco no estado anterior a V200, com um servico ja cadastrado. */
     @BeforeAll
     static void migrarComServicoLegado() {
-        Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                .locations("classpath:db/migration").target(MigrationVersion.fromVersion("18"))
-                .load().migrate();
+        migrarAte(MigrationVersion.fromVersion("18"));
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
-        jdbc.execute("INSERT INTO estabelecimento(id, nome) VALUES (1, 'Salao')");
-        jdbc.execute("INSERT INTO unidade(id, nome, nome_normalizado, estabelecimento_id, principal) "
-                + "VALUES (1, 'Centro', 'centro', 1, true), (2, 'Bairro', 'bairro', 1, false)");
-        jdbc.execute("INSERT INTO servico(id, unidade_id, nome, duracao_minutos, preco) "
-                + "VALUES (1, 1, 'Corte', 45, 50)");
+        jdbc.batchUpdate(
+                "INSERT INTO estabelecimento(id, nome) VALUES (1, 'Salao')",
+                "INSERT INTO unidade(id, nome, nome_normalizado, estabelecimento_id, principal) "
+                        + "VALUES (1, 'Centro', 'centro', 1, true), (2, 'Bairro', 'bairro', 1, false)",
+                "INSERT INTO servico(id, unidade_id, nome, duracao_minutos, preco) VALUES (1, 1, 'Corte', 45, 50)");
+        migrarAte(MigrationVersion.LATEST);
+    }
 
-        Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                .locations("classpath:db/migration").load().migrate();
+    private static void migrarAte(MigrationVersion alvo) {
+        Flyway.configure()
+                .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .locations("classpath:db/migration")
+                .target(alvo)
+                .load()
+                .migrate();
     }
 
     @Test

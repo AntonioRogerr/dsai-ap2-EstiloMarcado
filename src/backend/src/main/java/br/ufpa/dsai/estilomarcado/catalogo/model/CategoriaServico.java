@@ -15,21 +15,21 @@ import jakarta.persistence.Table;
  *
  * <p>A categoria nao participa da agenda: desativa-la nao desativa os
  * servicos dela, que apenas deixam de aparecer agrupados no catalogo
- * publico.</p>
+ * publico. A filial e fixada na criacao.</p>
  */
 @Entity
 @Table(name = "categoria_servico")
 public class CategoriaServico {
 
-    public static final int ORDEM_MAXIMA = 999;
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "unidade_id", nullable = false, updatable = false)
-    private Unidade unidade;
+    @Column(nullable = false)
+    private boolean ativa = true;
+
+    @Column(nullable = false)
+    private int ordem;
 
     @Column(nullable = false, length = 80)
     private String nome;
@@ -37,11 +37,9 @@ public class CategoriaServico {
     @Column(length = 500)
     private String descricao;
 
-    @Column(nullable = false)
-    private int ordem;
-
-    @Column(nullable = false)
-    private boolean ativa = true;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "unidade_id", nullable = false, updatable = false)
+    private Unidade unidade;
 
     protected CategoriaServico() {
         // Construtor protegido exigido pelo JPA.
@@ -52,43 +50,24 @@ public class CategoriaServico {
         this.nome = nome;
     }
 
-    public Long getId() {
-        return id;
+    /** Troca os dados exibidos; nome e descricao chegam ja normalizados. */
+    public void atualizar(String novoNome, String novaDescricao, int novaOrdem) {
+        this.nome = novoNome;
+        this.descricao = novaDescricao;
+        this.ordem = novaOrdem;
     }
 
-    public Unidade getUnidade() {
-        return unidade;
-    }
+    public void setAtiva(boolean ativa) { this.ativa = ativa; }
 
-    public String getNome() {
-        return nome;
-    }
+    public boolean isAtiva() { return ativa; }
 
-    public void setNome(String nome) {
-        this.nome = nome;
-    }
+    public int getOrdem() { return ordem; }
 
-    public String getDescricao() {
-        return descricao;
-    }
+    public String getNome() { return nome; }
 
-    public void setDescricao(String descricao) {
-        this.descricao = descricao;
-    }
+    public String getDescricao() { return descricao; }
 
-    public int getOrdem() {
-        return ordem;
-    }
+    public Unidade getUnidade() { return unidade; }
 
-    public void setOrdem(int ordem) {
-        this.ordem = ordem;
-    }
-
-    public boolean isAtiva() {
-        return ativa;
-    }
-
-    public void setAtiva(boolean ativa) {
-        this.ativa = ativa;
-    }
+    public Long getId() { return id; }
 }
