@@ -5,6 +5,8 @@ import importlib.util
 import io
 import json
 import os
+import re
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -163,3 +165,81 @@ def test_deploy_nao_declara_sucesso_quando_containers_falham(servidor_simulado):
     resultado, _, _ = servidor_simulado(HEALTH_EXIT="1")
     assert resultado.returncode != 0
     assert "DEPLOY_RESULT=published" not in resultado.stdout
+
+
+# --- Comando forcado da chave SSH ------------------------------------------
+
+# Simula o checkout do novo commit, que reescreve o producao.sh no meio do
+# deploy. O preenchimento passa do buffer de leitura do bash: executando o
+# arquivo direto, ele leria o restante ja reescrito e nunca chegaria ao FIM.
+PRODUCAO_FALSO = (
+    'echo "ARGS $1 $2"\n'
+    "echo 'echo CORROMPIDO' > \"$1/scripts/deploy/producao.sh\"\n"
+    + "# preenchimento\n" * 8000
+    + "echo FIM\n"
+)
+
+
+@pytest.fixture
+def comando_forcado(tmp_path):
+    """Executa o comando_ssh.sh real num clone com um producao.sh falso."""
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("bash indisponivel")
+    clone = tmp_path / "clone"
+    (clone / "scripts/deploy").mkdir(parents=True)
+    shutil.copy(RAIZ / "scripts/deploy/comando_ssh.sh", clone / "scripts/deploy/comando_ssh.sh")
+
+    def executar(pedido):
+        (clone / "scripts/deploy/producao.sh").write_text(PRODUCAO_FALSO, newline="\n")
+        env = {k: v for k, v in os.environ.items() if k != "SSH_ORIGINAL_COMMAND"}
+        if pedido is not None:
+            env["SSH_ORIGINAL_COMMAND"] = pedido
+        return subprocess.run([bash, (clone / "scripts/deploy/comando_ssh.sh").as_posix()],
+                              env=env, text=True, capture_output=True, timeout=10)
+
+    return executar
+
+
+def test_comando_forcado_repassa_o_clone_e_o_sha_ao_deploy(comando_forcado):
+    resultado = comando_forcado(f"deploy {SHA}")
+    assert resultado.returncode == 0, resultado.stderr
+    argumentos = resultado.stdout.splitlines()[0].split()
+    assert argumentos[0] == "ARGS"
+    assert Path(argumentos[1]).name == "clone"
+    assert argumentos[2] == SHA
+
+
+def test_comando_forcado_termina_o_deploy_mesmo_com_o_script_reescrito(comando_forcado):
+    resultado = comando_forcado(f"deploy {SHA}")
+    assert resultado.stdout.splitlines()[-1] == "FIM"
+    assert "CORROMPIDO" not in resultado.stdout
+
+
+@pytest.mark.parametrize("pedido", [
+    None,
+    "",
+    "deploy main",
+    f"deploy {SHA[:12]}",
+    f"deploy {SHA.upper()}",
+    f"deploy {SHA} extra",
+    f"deploy {SHA}; rm -rf /",
+    f"deploy {SHA}\nbash",
+    f" deploy {SHA}",
+    "bash -s -- /opt/estilo-marcado-ap2 " + SHA,
+])
+def test_comando_forcado_recusa_tudo_que_nao_e_deploy_de_um_sha(comando_forcado, pedido):
+    resultado = comando_forcado(pedido)
+    assert resultado.returncode != 0
+    assert "Comando recusado" in resultado.stderr
+    assert "ARGS" not in resultado.stdout
+
+
+def test_workflow_envia_o_comando_que_o_servidor_aceita(comando_forcado):
+    """Se o workflow e o comando forcado divergirem, todo deploy falha no SSH."""
+    publicar = (RAIZ / ".github/workflows/deploy.yml").read_text(encoding="utf-8")
+    enviados = re.findall(r'"\$DEPLOY_USER@\$DEPLOY_HOST" "([^"]+)"', publicar)
+    assert len(enviados) == 1
+    resultado = comando_forcado(enviados[0].replace("$DEPLOY_SHA", SHA))
+    assert resultado.returncode == 0, resultado.stderr
+    assert "ARGS" in resultado.stdout
