@@ -3,43 +3,36 @@ package br.ufpa.dsai.estilomarcado.catalogo;
 import static br.ufpa.dsai.estilomarcado.catalogo.AcessoDeTeste.administradorDa;
 import static br.ufpa.dsai.estilomarcado.catalogo.AcessoDeTeste.cliente;
 import static org.hamcrest.Matchers.nullValue;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.*;
+import org.springframework.test.web.servlet.request.*;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.junit.jupiter.*;
 
 import br.ufpa.dsai.estilomarcado.catalogo.model.CategoriaServico;
+import br.ufpa.dsai.estilomarcado.catalogo.model.Profissional;
 import br.ufpa.dsai.estilomarcado.catalogo.model.Unidade;
 import br.ufpa.dsai.estilomarcado.catalogo.repository.CategoriaServicoRepository;
+import br.ufpa.dsai.estilomarcado.catalogo.repository.ProfissionalRepository;
 import br.ufpa.dsai.estilomarcado.catalogo.repository.UnidadeRepository;
 
 /**
- * API e repositorio de categorias contra um PostgreSQL real.
+ * API e repositorio de categorias, e o servico agrupado nelas, contra um
+ * PostgreSQL real.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -54,6 +47,7 @@ class CategoriaServicoIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UnidadeRepository unidades;
     @Autowired CategoriaServicoRepository categorias;
+    @Autowired ProfissionalRepository profissionais;
 
     Unidade centro;
     Unidade norte;
@@ -177,6 +171,62 @@ class CategoriaServicoIntegrationTest {
         assertTrue(categorias.existsByUnidadeIdAndNomeIgnoreCase(centro.getId(), "cAbElO"));
         assertFalse(categorias.existsByUnidadeIdAndNomeIgnoreCase(norte.getId(), "Cabelo"));
         assertFalse(categorias.existsByUnidadeIdAndNomeIgnoreCaseAndIdNot(centro.getId(), "cabelo", cabelo.getId()));
+    }
+
+    @Test
+    void servicoCriadoNaCategoriaDevolveIdENomeDelaEContinuaAgendavel() throws Exception {
+        long cabelo = salvar(centro, "Cabelo", 0, true).getId();
+        long ana = profissionais.save(new Profissional("Ana", centro)).getId();
+
+        enviar(post("/api/unidades/{id}/servicos", centro.getId()), administradorDa(centro.getId()),
+                servico("Corte", cabelo, ana))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoriaId").value(cabelo))
+                .andExpect(jsonPath("$.categoriaNome").value("Cabelo"));
+
+        mvc.perform(get("/api/unidades/{id}/servicos", centro.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nome").value("Corte"))
+                .andExpect(jsonPath("$[0].categoriaNome").value("Cabelo"));
+    }
+
+    @Test
+    void edicaoSemCategoriaTiraOServicoDelaEDesativarACategoriaNaoDesativaOServico() throws Exception {
+        long cabelo = salvar(centro, "Cabelo", 0, true).getId();
+        long ana = profissionais.save(new Profissional("Ana", centro)).getId();
+        long corte = idDe(enviar(post("/api/unidades/{id}/servicos", centro.getId()),
+                administradorDa(centro.getId()), servico("Corte", cabelo, ana))
+                .andReturn().getResponse().getContentAsString());
+
+        mvc.perform(patch("/api/categorias/{id}/desativar", cabelo).with(administradorDa(centro.getId())).with(csrf()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/servicos/{id}", corte))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ativo").value(true));
+
+        enviar(put("/api/servicos/{id}", corte), administradorDa(centro.getId()), servico("Corte", null, ana))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoriaId").value(nullValue()))
+                .andExpect(jsonPath("$.categoriaNome").value(nullValue()));
+    }
+
+    @Test
+    void servicoNaoUsaCategoriaDeOutraFilialNemInexistente() throws Exception {
+        long daNorte = salvar(norte, "Barba", 0, true).getId();
+
+        enviar(post("/api/unidades/{id}/servicos", centro.getId()), administradorDa(centro.getId()),
+                servico("Barba completa", daNorte, null))
+                .andExpect(status().isUnprocessableEntity());
+        enviar(post("/api/unidades/{id}/servicos", centro.getId()), administradorDa(centro.getId()),
+                servico("Barba completa", 999_999L, null))
+                .andExpect(status().isNotFound());
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM servico WHERE unidade_id = ?", Integer.class, centro.getId()));
+    }
+
+    private String servico(String nome, Long categoriaId, Long profissionalId) {
+        return "{\"nome\":\"" + nome + "\",\"duracaoMinutos\":30,\"preco\":40.00"
+                + (categoriaId == null ? "" : ",\"categoriaId\":" + categoriaId)
+                + (profissionalId == null ? "" : ",\"profissionalIds\":[" + profissionalId + "]") + "}";
     }
 
     private CategoriaServico salvar(Unidade unidade, String nome, int ordem, boolean ativa) {

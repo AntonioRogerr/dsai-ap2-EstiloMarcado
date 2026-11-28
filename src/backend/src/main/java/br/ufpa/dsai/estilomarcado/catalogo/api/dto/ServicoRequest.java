@@ -38,6 +38,9 @@ public class ServicoRequest {
 
     private Set<@NotNull Long> profissionalIds = new LinkedHashSet<>();
 
+    /** Categoria da mesma filial; ausente deixa o servico sem categoria. */
+    private Long categoriaId;
+
     public String getNome() {
         return nome;
     }
@@ -84,5 +87,13 @@ public class ServicoRequest {
 
     public void setProfissionalIds(Set<Long> profissionalIds) {
         this.profissionalIds = profissionalIds;
+    }
+
+    public Long getCategoriaId() {
+        return categoriaId;
+    }
+
+    public void setCategoriaId(Long categoriaId) {
+        this.categoriaId = categoriaId;
     }
 }
