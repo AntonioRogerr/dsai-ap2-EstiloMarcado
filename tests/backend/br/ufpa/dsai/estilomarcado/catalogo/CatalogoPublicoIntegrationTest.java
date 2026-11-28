@@ -2,8 +2,7 @@ package br.ufpa.dsai.estilomarcado.catalogo;
 
 import static br.ufpa.dsai.estilomarcado.catalogo.AcessoDeTeste.administradorDa;
 import static br.ufpa.dsai.estilomarcado.catalogo.AcessoDeTeste.cliente;
-import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -22,8 +21,8 @@ import br.ufpa.dsai.estilomarcado.catalogo.model.*;
 import br.ufpa.dsai.estilomarcado.catalogo.repository.*;
 
 /**
- * Busca publica do catalogo de uma filial contra um PostgreSQL real, com a
- * extensao unaccent da V16.
+ * Busca publica do catalogo de uma filial, e a descoberta de filiais pelo
+ * catalogo, contra um PostgreSQL real com a extensao unaccent da V16.
  */
 @Testcontainers
 class CatalogoPublicoIntegrationTest extends ApiDoCatalogoTeste {
@@ -44,6 +43,8 @@ class CatalogoPublicoIntegrationTest extends ApiDoCatalogoTeste {
      */
     @BeforeEach
     void catalogo() throws Exception {
+        // Filiais de testes anteriores saem da descoberta, que lista todas as ativas.
+        jdbc.update("UPDATE unidade SET ativa = false WHERE id NOT IN (?, ?)", centro.getId(), norte.getId());
         long cabelo = categoria(centro, "Cabelo", 1, true);
         long barba = categoria(centro, "Barba", 0, true);
         long estetica = categoria(centro, "Estética", 2, false);
@@ -124,6 +125,34 @@ class CatalogoPublicoIntegrationTest extends ApiDoCatalogoTeste {
         centro.setAtiva(false);
         unidades.save(centro);
         consultar(null).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void descobertaEncontraAFilialPelaVariacaoCategoriaOuServicoSemAcento() throws Exception {
+        for (String termo : new String[] {"degrade", "CABELO", "barba compl"}) {
+            filiais(termo)
+                    .andExpect(jsonPath("$.itens[*].id", hasItem(centro.getId().intValue())))
+                    .andExpect(jsonPath("$.itens[*].id", not(hasItem(norte.getId().intValue()))));
+        }
+        filiais("cort").andExpect(jsonPath("$.itens[*].id",
+                hasItems(centro.getId().intValue(), norte.getId().intValue())));
+    }
+
+    @Test
+    void descobertaNaoUsaItemInativoNemServicoForaDoCatalogoAgendavel() throws Exception {
+        for (String termo : new String[] {"infantil", "massagem", "pintura", "estetica"}) {
+            filiais(termo).andExpect(jsonPath("$.itens[*].id", not(hasItem(centro.getId().intValue()))));
+        }
+    }
+
+    @Test
+    void descobertaPeloNomeDaFilialContinuaFuncionando() throws Exception {
+        filiais("unidade centro").andExpect(jsonPath("$.itens[*].id", hasItem(centro.getId().intValue())));
+    }
+
+    private ResultActions filiais(String busca) throws Exception {
+        return mvc.perform(get("/api/filiais/publicas").param("busca", busca).param("tamanho", "24"))
+                .andExpect(status().isOk());
     }
 
     private ResultActions consultar(String busca) throws Exception {
