@@ -1,14 +1,14 @@
 # Implantacao em producao — Estilo Marcado
 
 Guia operacional para publicar a aplicacao em
-`https://estilomarcado.samuelsantos.qzz.io` usando o **nginx** e o **fail2ban**
+`https://estilomarcado-ap2.samuelsantos.qzz.io` usando o **nginx** e o **fail2ban**
 ja instalados no servidor, com a aplicacao empacotada em Docker.
 
 Pressupostos:
 
 - Servidor Linux (Ubuntu/Debian) com `docker`, `nginx`, `fail2ban` e
   `certbot` instalados.
-- O repositorio foi clonado em, por exemplo, `/opt/estilo-marcado`.
+- O repositorio foi clonado em, por exemplo, `/opt/estilo-marcado-ap2`.
 - As portas 80 e 443 estao liberadas; as demais permanecem fechadas.
 
 ---
@@ -18,13 +18,13 @@ Pressupostos:
 Crie um registro **A** para o subdominio apontando para o IP publico do servidor:
 
 ```text
-estilomarcado.samuelsantos.qzz.io.  A  <IP-DO-SERVIDOR>
+estilomarcado-ap2.samuelsantos.qzz.io.  A  <IP-DO-SERVIDOR>
 ```
 
 Confirme a propagacao antes de emitir o certificado:
 
 ```bash
-dig +short estilomarcado.samuelsantos.qzz.io
+dig +short estilomarcado-ap2.samuelsantos.qzz.io
 ```
 
 ---
@@ -51,6 +51,12 @@ openssl rand -base64 32
 
 ## 3. Subir os containers de producao
 
+Antes de executar o Compose, prepare a chave RSA `deploy/mcp/private.pem`
+e suas permissoes conforme [MCP remoto](#mcp-remoto). Essa chave e obrigatoria
+para iniciar o backend em producao. Sem ela, o processo reinicia com
+`NoSuchFileException: /run/mcp/private.pem` e o container fica `unhealthy`,
+impedindo a subida do frontend e do MCP. Preserve a chave entre deploys.
+
 ```bash
 docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --build
 docker compose --env-file deploy/.env.production -f docker-compose.prod.yml ps
@@ -60,15 +66,23 @@ Conferencias:
 
 ```bash
 # O frontend deve responder no loopback.
-curl -fsS http://127.0.0.1:8081/healthz
+curl -fsS http://127.0.0.1:8083/healthz
 
-# O backend deve reportar UP (via rede interna do Compose).
+# O backend e o banco devem estar prontos (via rede interna do Compose).
 docker compose --env-file deploy/.env.production -f docker-compose.prod.yml \
-  exec backend wget -qO- http://127.0.0.1:8080/actuator/health
+  exec backend wget -qO- http://127.0.0.1:8080/actuator/health/readiness
 ```
 
-Ajuste `FRONTEND_BIND` no arquivo `.env.production` se a porta 8081 ja estiver
+Ajuste `FRONTEND_BIND` no arquivo `.env.production` se a porta 8083 ja estiver
 em uso no servidor.
+
+O healthcheck do Docker usa `/actuator/health/readiness`, que verifica a
+prontidao da aplicacao e a conexao com o banco. Uma falha no SMTP continua
+aparecendo em `/actuator/health`, mas nao bloqueia a subida dos servicos.
+Configure um `MAIL_HOST` real no `.env.production` para enviar e-mails;
+`smtp.seudominio.com` e apenas um exemplo. Sem SMTP valido, convites e
+recuperacao de senha por e-mail falham, inclusive o convite do administrador
+inicial quando esse provisionamento esta habilitado.
 
 ### Administrador configurado pelo ambiente
 
@@ -102,6 +116,12 @@ docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -
 
 ## 4. Nginx do host
 
+O vhost AP2 usa o frontend em `127.0.0.1:8083` e o MCP em
+`127.0.0.1:8084`. Mantenha `FRONTEND_BIND` e `MCP_BIND` alinhados com
+esses upstreams. Os arquivos da AP1 permanecem separados. As zonas
+`em_*` e o arquivo de cabecalhos de proxy sao compartilhados; se ja
+estiverem instalados pela AP1, reutilize-os sem sobrescrever.
+
 Instale os arquivos de configuracao (as zones de rate limit ficam no contexto
 `http`, em `conf.d`):
 
@@ -113,9 +133,9 @@ sudo cp deploy/nginx/conf.d/estilomarcado-limits.conf \
 sudo cp deploy/nginx/proxy_params_estilomarcado.conf \
         /etc/nginx/proxy_params_estilomarcado.conf
 
-sudo cp deploy/nginx/sites-available/estilomarcado.samuelsantos.qzz.io.conf \
+sudo cp deploy/nginx/sites-available/estilomarcado-ap2.samuelsantos.qzz.io.conf \
         /etc/nginx/sites-available/
-sudo cp deploy/nginx/sites-available/estilomarcado-bootstrap-http.conf \
+sudo cp deploy/nginx/sites-available/estilomarcado-ap2-bootstrap-http.conf \
         /etc/nginx/sites-available/
 ```
 
@@ -136,22 +156,23 @@ sudo nginx -t
 
 ```bash
 # Habilita somente o vhost HTTP temporario.
-sudo ln -s /etc/nginx/sites-available/estilomarcado-bootstrap-http.conf \
+sudo ln -s /etc/nginx/sites-available/estilomarcado-ap2-bootstrap-http.conf \
            /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 
 # Emite o certificado (nao instala vhost; apenas cria os arquivos).
 sudo certbot certonly --webroot -w /var/www/certbot \
-  -d estilomarcado.samuelsantos.qzz.io \
-  --email <SEU-EMAIL> --agree-tos --no-eff-email
+  -d estilomarcado-ap2.samuelsantos.qzz.io \
+  --email <SEU-EMAIL> --agree-tos --no-eff-email \
+  --deploy-hook '/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx'
 ```
 
 ### 4.2 Ativar o site definitivo
 
 ```bash
 # Remove o temporario e habilita o site com TLS + seguranca.
-sudo rm -f /etc/nginx/sites-enabled/estilomarcado-bootstrap-http.conf
-sudo ln -s /etc/nginx/sites-available/estilomarcado.samuelsantos.qzz.io.conf \
+sudo rm -f /etc/nginx/sites-enabled/estilomarcado-ap2-bootstrap-http.conf
+sudo ln -s /etc/nginx/sites-available/estilomarcado-ap2.samuelsantos.qzz.io.conf \
            /etc/nginx/sites-enabled/
 
 sudo nginx -t && sudo systemctl reload nginx
@@ -224,13 +245,13 @@ sudo ufw status verbose
 
 ```bash
 # Redirecionamento HTTP -> HTTPS.
-curl -sI http://estilomarcado.samuelsantos.qzz.io | head -n1
+curl -sI http://estilomarcado-ap2.samuelsantos.qzz.io | head -n1
 
 # Cabecalhos de seguranca.
-curl -sI https://estilomarcado.samuelsantos.qzz.io | grep -iE 'strict-transport|x-content-type|x-frame|content-security'
+curl -sI https://estilomarcado-ap2.samuelsantos.qzz.io | grep -iE 'strict-transport|x-content-type|x-frame|content-security'
 
 # Bloqueio de scanner (deve encerrar sem resposta / status 444).
-curl -s -o /dev/null -w '%{http_code}\n' https://estilomarcado.samuelsantos.qzz.io/.env
+curl -s -o /dev/null -w '%{http_code}\n' https://estilomarcado-ap2.samuelsantos.qzz.io/.env
 
 # Portas internas NAO respondem pela Internet.
 curl -s --max-time 5 http://<IP-DO-SERVIDOR>:8080 || echo "backend inacessivel (correto)"
@@ -242,7 +263,7 @@ Teste do jail de login (cuidado: bane o IP de teste):
 ```bash
 for i in $(seq 1 6); do
   curl -s -o /dev/null -w '%{http_code}\n' \
-    -X POST https://estilomarcado.samuelsantos.qzz.io/api/autenticacao/sessoes \
+    -X POST https://estilomarcado-ap2.samuelsantos.qzz.io/api/autenticacao/sessoes \
     -H 'Content-Type: application/json' \
     -d '{"email":"nao-existe@exemplo.com","senha":"errada123"}'
 done
@@ -252,6 +273,11 @@ sudo fail2ban-client status estilomarcado-auth
 ---
 
 ## 8. Atualizacao (novas versoes)
+
+O deploy automatico apos merge na `main`, condicionado a aprovacao da CI,
+esta em [CI/CD de producao](CI_CD.md). Configure os secrets do environment
+`production` conforme esse guia. Os comandos abaixo continuam disponiveis
+para manutencao manual.
 
 ```bash
 cd /opt/estilo-marcado
@@ -264,7 +290,7 @@ sudo cp deploy/nginx/conf.d/estilomarcado-limits.conf \
         /etc/nginx/conf.d/estilomarcado-limits.conf
 sudo cp deploy/nginx/proxy_params_estilomarcado.conf \
         /etc/nginx/proxy_params_estilomarcado.conf
-sudo cp deploy/nginx/sites-available/estilomarcado.samuelsantos.qzz.io.conf \
+sudo cp deploy/nginx/sites-available/estilomarcado-ap2.samuelsantos.qzz.io.conf \
         /etc/nginx/sites-available/
 sudo nginx -t && sudo systemctl reload nginx
 
@@ -314,13 +340,13 @@ docker compose --env-file deploy/.env.production -f docker-compose.prod.yml down
   acessar as APIs de identidade e abrir o iframe de
   `estilomarcado.firebaseapp.com`. Depois de copiar o vhost, execute
   `sudo nginx -t && sudo systemctl reload nginx` e confira o header CSP em
-  `curl -sI https://estilomarcado.samuelsantos.qzz.io/entrar`.
+  `curl -sI https://estilomarcado-ap2.samuelsantos.qzz.io/entrar`.
 - **A foto da conta Google (`lh3.googleusercontent.com`) nao carrega e o console
   mostra `violates ... "img-src 'self' data: blob:"`:** o vhost do host ainda
   esta com a CSP antiga, sem `https://lh3.googleusercontent.com`. O `img-src`
   correto esta neste repositorio (o campo `fotoPerfilUrl` so aponta para esse
   host). Recopie o vhost, rode `sudo nginx -t && sudo systemctl reload nginx` e
-  confirme com `curl -sI https://estilomarcado.samuelsantos.qzz.io/ | grep -i
+  confirme com `curl -sI https://estilomarcado-ap2.samuelsantos.qzz.io/ | grep -i
   content-security`. Reconstruir apenas o frontend **nao** altera esse header.
 - **Headers duplicados (`X-Frame-Options`, `X-Content-Type-Options`):** normais;
   o Spring Security adiciona os mesmos headers nas respostas da API.
@@ -329,8 +355,10 @@ docker compose --env-file deploy/.env.production -f docker-compose.prod.yml down
 
 ### MCP remoto
 
-O serviço `mcp` expõe somente `127.0.0.1:8082` no host; o nginx publica
-`https://estilomarcado.samuelsantos.qzz.io/mcp`. O backend e o MCP usam a
+O serviço `mcp` da AP2 expõe somente `127.0.0.1:8084` no host por padrao
+(configuravel com `MCP_BIND`), permitindo coexistir com a AP1 na porta 8082.
+No vhost da AP2, ajuste o upstream de `/mcp` para a mesma porta; o nginx publica
+`https://estilomarcado-ap2.samuelsantos.qzz.io/mcp`. O backend e o MCP usam a
 mesma `MCP_SERVICE_KEY`; a chave RSA de assinatura fica somente no backend
 em `deploy/mcp/private.pem`. Preencha `MCP_CHECKOUT_KEY` e `MCP_SERVICE_KEY`
 com 32 bytes aleatórios codificados em base64 antes do deploy. Copie o vhost

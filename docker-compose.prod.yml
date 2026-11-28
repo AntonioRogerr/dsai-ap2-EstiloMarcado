@@ -8,12 +8,12 @@
 #   - O frontend publica apenas em loopback (127.0.0.1) para o nginx do host.
 #   - pgAdmin e Mailpit existem somente no ambiente de desenvolvimento.
 
-name: estilo-marcado-prod
+name: estilo-marcado-ap2-prod
 
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: estilo-marcado-postgres
+    container_name: estilo-marcado-ap2-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
@@ -47,10 +47,9 @@ services:
       context: ./src/backend
       dockerfile: Dockerfile
       args:
-        # SHA exportado pelo workflow de deploy; aparece em /api/versao.
         GIT_SHA: ${GIT_SHA:-desconhecido}
-    image: estilo-marcado-backend:prod
-    container_name: estilo-marcado-backend
+    image: estilo-marcado-ap2-backend:prod
+    container_name: estilo-marcado-ap2-backend
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
@@ -85,7 +84,7 @@ services:
 
       MAIL_HOST: ${MAIL_HOST}
       MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_FROM: ${MAIL_FROM:-nao-responda@estilomarcado.local}
+      MAIL_FROM: ${MAIL_FROM:-nao-responda@estilomarcado-ap2.local}
       SPRING_MAIL_USERNAME: ${MAIL_USERNAME:-}
       SPRING_MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
@@ -102,7 +101,7 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness | grep -q '\"status\":\"UP\"'"]
       interval: 15s
       timeout: 5s
       retries: 10
@@ -126,8 +125,8 @@ services:
     build:
       context: ./src/frontend
       dockerfile: Dockerfile
-    image: estilo-marcado-frontend:prod
-    container_name: estilo-marcado-frontend
+    image: estilo-marcado-ap2-frontend:prod
+    container_name: estilo-marcado-ap2-frontend
     restart: unless-stopped
     ports:
       # Publica apenas no loopback: o unico acesso externo passa pelo nginx do host.
@@ -158,7 +157,7 @@ services:
 
   mcp:
     build: ./src/mcp
-    image: estilo-marcado-mcp:prod
+    image: estilo-marcado-ap2-mcp:prod
     restart: unless-stopped
     environment:
       MCP_BACKEND_URL: http://backend:8080
@@ -166,7 +165,7 @@ services:
       MCP_AUDIENCE: ${FRONTEND_URL}/mcp
       MCP_SERVICE_KEY: ${MCP_SERVICE_KEY:?MCP_SERVICE_KEY obrigatoria}
     ports:
-      - "127.0.0.1:8082:8000"
+      - "${MCP_BIND:-127.0.0.1:8084}:8000"
     depends_on:
       backend:
         condition: service_healthy

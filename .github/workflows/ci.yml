@@ -107,7 +107,7 @@ jobs:
       - name: Testes com cobertura
         run: >-
           pytest tests/mcp tests/ci
-          --cov=src/mcp --cov=scripts/ci
+          --cov=src/mcp --cov=scripts/ci --cov=scripts/deploy
           --cov-report=term --cov-report=xml:coverage-python.xml
 
       - name: Publicar relatorio de cobertura

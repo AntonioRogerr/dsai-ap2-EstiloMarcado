@@ -1,100 +1,115 @@
-# Deploy continuo do Estilo Marcado.
 # Especificacao: SPEC/2026-11-28-deploy-proprio-e-endpoint-de-versao.md
-#
-# Publica na VM cada commit da main aprovado pela CI e confere, por
-# /api/versao, que a URL publica serve exatamente esse commit.
-name: Deploy
+name: Deploy producao
 
 on:
   workflow_run:
     workflows: [CI]
-    types: [completed]
     branches: [main]
+    types: [completed]
 
 permissions:
   contents: read
 
-# Um deploy por vez: se outro commit for aprovado, o deploy antigo e cancelado.
+# Nao interrompe um Compose em andamento. O proximo job verifica se seu SHA
+# ainda e o mais recente da main antes de alterar o servidor.
 concurrency:
   group: deploy-producao
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: deploy
-    # Somente CI verde de push (ou execucao manual) na main deste repositorio;
-    # uma pull request de fork com branch "main" nao publica nada.
     if: >-
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event)
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    environment:
+      name: production
+      url: ${{ vars.AP2_URL }}
     env:
-      GIT_SHA: ${{ github.event.workflow_run.head_sha }}
-      AP2_URL: ${{ vars.AP2_URL }}
+      DEPLOY_SHA: ${{ github.event.workflow_run.head_sha }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+      AP2_URL: ${{ vars.AP2_URL }}
     steps:
-      # Sem servidor configurado, o job avisa e termina verde.
-      - name: Conferir configuracao do deploy
+      - name: Conferir configuracao de producao
         id: configuracao
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        shell: bash
         run: |
-          faltando=()
+          faltando=0
           for nome in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_PATH AP2_URL; do
-            if [ -z "${!nome:-}" ]; then faltando+=("$nome"); fi
+            if [ -z "${!nome}" ]; then
+              echo "::warning::Configure $nome no environment production. Deploy nao executado."
+              faltando=1
+            fi
           done
-          if [ "${#faltando[@]}" -gt 0 ]; then
-            echo "::warning title=Deploy nao executado::Configure no GitHub: ${faltando[*]}."
-            echo "pronto=false" >> "$GITHUB_OUTPUT"
+          if [ "$faltando" = 1 ]; then
+            echo 'ready=false' >> "$GITHUB_OUTPUT"
+            echo 'Deploy nao executado: configuracao de producao incompleta.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$DEPLOY_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9_./-]+$ && "$DEPLOY_PATH" != / ]]
+          [[ "$DEPLOY_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$DEPLOY_PORT" =~ ^[0-9]+$ ]] && (( DEPLOY_PORT > 0 && DEPLOY_PORT < 65536 ))
+          [[ "$AP2_URL" =~ ^https://[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]+)?/?$ ]]
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+
+      # Nunca executar codigo de PR/fork com as credenciais de producao.
+      - uses: actions/checkout@v4
+        if: steps.configuracao.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - name: Preparar SSH com identidade do servidor verificada
+        if: steps.configuracao.outputs.ready == 'true'
+        shell: bash
+        run: |
+          umask 077
+          mkdir -p "$RUNNER_TEMP/deploy-ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/deploy-ssh/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/deploy-ssh/known_hosts"
+
+      - name: Publicar commit aprovado pela CI
+        id: publicar
+        if: steps.configuracao.outputs.ready == 'true'
+        shell: bash
+        run: |
+          printf -v comando 'bash -s -- %q %q' "$DEPLOY_PATH" "$DEPLOY_SHA"
+          ssh -T -p "$DEPLOY_PORT" \
+            -i "$RUNNER_TEMP/deploy-ssh/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$RUNNER_TEMP/deploy-ssh/known_hosts" \
+            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$comando" \
+            < scripts/deploy/producao.sh | tee "$RUNNER_TEMP/deploy-result.txt"
+          if grep -qx 'DEPLOY_RESULT=published' "$RUNNER_TEMP/deploy-result.txt"; then
+            echo 'published=true' >> "$GITHUB_OUTPUT"
+          elif grep -qx 'DEPLOY_RESULT=skipped' "$RUNNER_TEMP/deploy-result.txt"; then
+            echo 'published=false' >> "$GITHUB_OUTPUT"
+            echo 'Deploy ignorado: a main ja possui um commit mais recente.' >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "pronto=true" >> "$GITHUB_OUTPUT"
+            echo '::error::O servidor nao confirmou o resultado do deploy.'
+            exit 1
           fi
 
-      # known_hosts vem de secret: a chave do servidor nunca e aceita no escuro.
-      - name: Preparar acesso SSH
-        if: steps.configuracao.outputs.pronto == 'true'
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
-          chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
+      - name: Confirmar commit pela API publica
+        if: steps.publicar.outputs.published == 'true'
+        run: python3 scripts/deploy/verificar_versao.py --url "$AP2_URL" --sha "$DEPLOY_SHA"
 
-      - name: Publicar o commit aprovado
-        if: steps.configuracao.outputs.pronto == 'true'
+      - name: Registrar versao publicada
+        if: success() && steps.publicar.outputs.published == 'true'
         run: |
-          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            bash -s -- "$(printf '%q' "$DEPLOY_PATH")" "$GIT_SHA" <<'REMOTO'
-          set -euo pipefail
-          cd "$1"
-          git fetch --prune origin main
-          git checkout --detach "$2"
-          GIT_SHA="$2" docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --build
-          REMOTO
+          printf 'Producao verificada: %s em %s\n' "$DEPLOY_SHA" "$AP2_URL" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Smoke test da versao publicada
-        if: steps.configuracao.outputs.pronto == 'true'
-        run: |
-          url="${AP2_URL%/}/api/versao"
-          publicado=""
-          limite=$((SECONDS + 600))
-          while [ "$SECONDS" -lt "$limite" ]; do
-            publicado=$(curl -fsS --max-time 10 "$url" | jq -r '.commit // empty' 2>/dev/null || true)
-            if [ "$publicado" = "$GIT_SHA" ]; then
-              echo "### Deploy concluido: $AP2_URL serve \`$GIT_SHA\`" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            sleep 15
-          done
-          echo "::error title=Smoke test falhou::$url publica '${publicado:-sem resposta}'; esperado $GIT_SHA."
-          exit 1
+      - name: Remover chave SSH do runner
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/deploy-ssh"

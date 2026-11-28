@@ -28,9 +28,9 @@ A nova URL pública é <https://estilomarcado-ap2.samuelsantos.qzz.io>.
 - O backend expõe apenas `/actuator/health` e `/actuator/info`, sem conteúdo
   de versão. O JAR não guarda o SHA do commit nem a data do build.
 - O Flyway aplica V1–V18 e roda sem `out-of-order`. As próximas migrations são
-  criadas em paralelo e podem chegar à `main` fora da ordem numérica; sem
-  `out-of-order`, uma migration de número menor que chegue depois de uma maior
-  seria rejeitada no banco de produção.
+  criadas em paralelo por duas pessoas em faixas separadas (V100–V199 e
+  V200–V299); sem `out-of-order`, uma migration de número menor que chegue
+  depois de uma maior seria rejeitada no banco de produção.
 - O rodapé público (`app.component.ts`) e o rodapé da barra lateral da área
   logada não mostram versão.
 - A CI (`.github/workflows/ci.yml`, workflow `CI`) roda em todo push para a
@@ -68,8 +68,11 @@ A nova URL pública é <https://estilomarcado-ap2.samuelsantos.qzz.io>.
 - Roda somente quando a CI terminou com sucesso num `push` (ou execução manual)
   da `main` deste repositório. Uma pull request vinda de um fork com um branch
   chamado `main` não dispara deploy.
-- `concurrency` com `cancel-in-progress`: se outro commit for aprovado durante
-  um deploy, o deploy antigo é cancelado e o novo segue.
+- `concurrency` com `cancel-in-progress: false`: o deploy em andamento termina
+  antes de outro começar, para não interromper builds ou migrations. Um lock
+  `flock` no clone também serializa comandos SSH. Após obter o lock, o script
+  confere se o SHA aprovado ainda é o topo remoto da `main`; commits superados
+  são ignorados sem alterar os containers.
 - Configuração no GitHub:
 
   | Nome | Tipo | Conteúdo |
@@ -84,9 +87,16 @@ A nova URL pública é <https://estilomarcado-ap2.samuelsantos.qzz.io>.
 - Se algum desses valores não existir, o job termina com um aviso
   (`::warning::`) e sucesso, sem tentar o deploy. Isso mantém os builds verdes
   enquanto o servidor não está configurado.
-- Passos na VM, por SSH: `git fetch` da `main`, `git checkout --detach` no SHA
-  exato aprovado pela CI e
-  `GIT_SHA=<sha> docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --build`.
+- O job usa o environment `production`, com os secrets e variáveis acima.
+  `DEPLOY_PORT` é uma variável opcional, com padrão `22`.
+- Passos na VM, por SSH: recusar alterações locais em arquivos rastreados,
+  `git fetch` da `main`, conferir o SHA, `git checkout --detach` no SHA exato
+  aprovado pela CI e compilar as três imagens com `GIT_SHA=<sha>`. Antes de
+  recriar a aplicação, iniciar/verificar o PostgreSQL e salvar um `pg_dump`
+  comprimido em `deploy/backups/`, com acesso somente ao usuário de deploy.
+  Backup ou build com falha impedem a atualização da aplicação.
+- Subir com `docker compose ... up -d --no-build --wait --wait-timeout 300`.
+  O job só avança quando todos os serviços estiverem saudáveis.
 - **Smoke test:** depois do `up`, o job consulta `$AP2_URL/api/versao` em
   intervalos de 15 segundos, por até 10 minutos, até o campo `commit` ser
   igual ao SHA aprovado. Se o tempo acabar, o job falha e mostra o último SHA

@@ -104,6 +104,7 @@ temp/
 # Rascunhos de especificações (nunca versionar)
 /SPEC/temp/
 /deploy/firebase/
+/deploy/backups/
 /deploy/mcp/private.pem
 /tests/mcp/.e2e-tmp/
 

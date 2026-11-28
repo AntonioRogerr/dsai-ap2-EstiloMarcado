@@ -4,8 +4,7 @@
 
 > Agendamentos simples para clientes e uma rotina organizada para salões de beleza e barbearias.
 
-- **Aplicação em produção:** <https://estilomarcado-ap2.samuelsantos.qzz.io>
-  (versão publicada em [`/api/versao`](https://estilomarcado-ap2.samuelsantos.qzz.io/api/versao))
+- **Aplicação em produção:** <https://estilomarcado.samuelsantos.qzz.io>
 - **Repositório:** <https://github.com/samuel06santos/dsai-ap1-EstiloMarcado>
 
 **Equipe**
@@ -603,62 +602,20 @@ Contas mock criadas (senha única: `Estilo@2026`):
 
 ## 14. Implantação em produção
 
-A aplicação está publicada em <https://estilomarcado-ap2.samuelsantos.qzz.io>
-com Docker Compose, nginx do host (TLS + segurança) e fail2ban. O guia
-operacional completo, incluindo DNS, certificado, fail2ban, firewall,
-verificação, backup e atualização manual, está em
-[`deploy/README.md`](deploy/README.md).
+A aplicação está publicada em <https://estilomarcado.samuelsantos.qzz.io> com
+Docker Compose, nginx do host (TLS + segurança) e fail2ban. O guia operacional
+completo, incluindo DNS, certificado, fail2ban, firewall, verificação, backup e
+atualização, está em [`deploy/README.md`](deploy/README.md).
 
-Subida manual:
+O [guia de CI/CD](deploy/CI_CD.md) configura a publicação automática após
+merge na `main`, com testes aprovados, backup do banco, healthchecks e
+verificação do commit pela API pública.
+
+Resumo:
 
 ```bash
-GIT_SHA=$(git rev-parse HEAD) \
-  docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --build
+docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --build
 ```
-
-### Versão publicada
-
-`GET /api/versao` é público e informa o que está no ar:
-
-```json
-{ "commit": "<SHA completo>", "dataBuild": "2026-11-28T16:23:41.575Z", "versaoSchema": "18" }
-```
-
-- `commit` vem do build arg `GIT_SHA` da imagem do backend. Sem ele, como no
-  ambiente local, aparece `desconhecido`.
-- `dataBuild` é o instante (UTC) em que o Maven empacotou o JAR.
-- `versaoSchema` é a maior migration do Flyway aplicada com sucesso.
-
-O rodapé do frontend mostra o SHA curto (`versão 4ae2432`). Ao passar o mouse,
-aparecem o SHA completo, a data do build e o schema.
-
-### Deploy contínuo
-
-O workflow [`deploy.yml`](.github/workflows/deploy.yml) roda sempre que a CI
-termina verde num push da `main`:
-
-1. entra na VM por SSH, faz `git fetch` e `git checkout --detach` no SHA exato
-   aprovado pela CI;
-2. executa `GIT_SHA=<sha> docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --build`;
-3. **smoke test:** consulta `$AP2_URL/api/versao` a cada 15 segundos, por até
-   10 minutos, até o `commit` publicado ser igual ao SHA da `main`. Se o tempo
-   acabar, o job falha e mostra o SHA que estava no ar.
-
-Se outro commit for aprovado durante um deploy, o deploy antigo é cancelado e
-o mais novo segue. Configuração em *Settings → Secrets and variables →
-Actions*:
-
-| Nome | Tipo | Conteúdo |
-| --- | --- | --- |
-| `DEPLOY_HOST` | secret | endereço da VM |
-| `DEPLOY_USER` | secret | usuário SSH com acesso ao Docker |
-| `DEPLOY_SSH_KEY` | secret | chave privada SSH desse usuário |
-| `DEPLOY_KNOWN_HOSTS` | secret | saída de `ssh-keyscan <host>`, conferida com a VM |
-| `DEPLOY_PATH` | secret | pasta do clone na VM (ex.: `/opt/estilo-marcado`) |
-| `AP2_URL` | variável | `https://estilomarcado-ap2.samuelsantos.qzz.io` |
-
-Enquanto algum desses valores não existir, o workflow termina com um aviso, sem
-falhar e sem tentar o deploy. O `deploy/.env.production` continua só na VM.
 
 ## 15. Estrutura do repositório
 
