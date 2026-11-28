@@ -12,6 +12,9 @@ spring:
   sql:
     init:
       mode: never
+  # Migrations criadas em paralelo podem chegar a main fora da ordem numerica.
+  flyway:
+    out-of-order: true
   session:
     jdbc:
       initialize-schema: never

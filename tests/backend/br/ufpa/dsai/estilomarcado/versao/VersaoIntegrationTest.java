@@ -1,10 +1,12 @@
 package br.ufpa.dsai.estilomarcado.versao;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,6 +29,7 @@ class VersaoIntegrationTest {
 
     @Autowired MockMvc mockMvc;
     @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired Flyway flyway;
 
     @Test
     void visitanteSemSessaoConsultaAVersaoComOSchemaDoBanco() throws Exception {
@@ -39,5 +42,10 @@ class VersaoIntegrationTest {
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.commit").value("desconhecido"))
                 .andExpect(jsonPath("$.versaoSchema").value(maiorMigration));
+    }
+
+    @Test
+    void flywayAceitaMigrationQueChegaForaDaOrdemNumerica() {
+        assertTrue(flyway.getConfiguration().isOutOfOrder());
     }
 }
