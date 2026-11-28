@@ -10,16 +10,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
-import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.web.servlet.*;
-import org.springframework.test.web.servlet.request.*;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
@@ -27,37 +23,24 @@ import br.ufpa.dsai.estilomarcado.catalogo.model.CategoriaServico;
 import br.ufpa.dsai.estilomarcado.catalogo.model.Profissional;
 import br.ufpa.dsai.estilomarcado.catalogo.model.Unidade;
 import br.ufpa.dsai.estilomarcado.catalogo.repository.CategoriaServicoRepository;
-import br.ufpa.dsai.estilomarcado.catalogo.repository.ProfissionalRepository;
-import br.ufpa.dsai.estilomarcado.catalogo.repository.UnidadeRepository;
 
 /**
  * API e repositorio de categorias, e o servico agrupado nelas, contra um
  * PostgreSQL real.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
 @Testcontainers
-class CategoriaServicoIntegrationTest {
+class CategoriaServicoIntegrationTest extends ApiDoCatalogoTeste {
 
     @Container
     @ServiceConnection
     static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
 
-    @Autowired MockMvc mvc;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired UnidadeRepository unidades;
     @Autowired CategoriaServicoRepository categorias;
-    @Autowired ProfissionalRepository profissionais;
-
-    Unidade centro;
-    Unidade norte;
 
     @BeforeEach
-    void filiais() {
+    void semCategorias() {
         jdbc.execute("UPDATE servico SET categoria_id = NULL");
         jdbc.execute("DELETE FROM categoria_servico");
-        centro = unidades.save(new Unidade("Unidade Centro"));
-        norte = unidades.save(new Unidade("Unidade Norte"));
     }
 
     @Test
@@ -223,12 +206,6 @@ class CategoriaServicoIntegrationTest {
                 "SELECT count(*) FROM servico WHERE unidade_id = ?", Integer.class, centro.getId()));
     }
 
-    private String servico(String nome, Long categoriaId, Long profissionalId) {
-        return "{\"nome\":\"" + nome + "\",\"duracaoMinutos\":30,\"preco\":40.00"
-                + (categoriaId == null ? "" : ",\"categoriaId\":" + categoriaId)
-                + (profissionalId == null ? "" : ",\"profissionalIds\":[" + profissionalId + "]") + "}";
-    }
-
     private CategoriaServico salvar(Unidade unidade, String nome, int ordem, boolean ativa) {
         CategoriaServico categoria = new CategoriaServico(unidade, nome);
         categoria.atualizar(nome, null, ordem);
@@ -238,14 +215,5 @@ class CategoriaServicoIntegrationTest {
 
     private ResultActions criar(Unidade unidade, String corpo) throws Exception {
         return enviar(post("/api/unidades/{id}/categorias", unidade.getId()), administradorDa(unidade.getId()), corpo);
-    }
-
-    private ResultActions enviar(MockHttpServletRequestBuilder requisicao, RequestPostProcessor quem,
-                                 String corpo) throws Exception {
-        return mvc.perform(requisicao.with(quem).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(corpo));
-    }
-
-    private long idDe(String json) {
-        return ((Number) JsonPath.read(json, "$.id")).longValue();
     }
 }
