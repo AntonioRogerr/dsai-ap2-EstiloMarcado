@@ -23,3 +23,16 @@ stopwords = [
   "139c0c5bd806268896e8ad59210f5a5cb8257947",
   "9e2f50cde784ae1b3614058fafaf0a6d104ad618",
 ]
+
+# Identificador de turno (UUID) que o Claude Code grava nos logs de sessao; a
+# regra generic-api-key o confunde com chave pelo sufixo "Key" do campo. Vale
+# so para esse campo com valor no formato UUID, e so na regra generic-api-key.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "turnAttributionKey dos logs de sessao do Claude Code"
+regexTarget = "match"
+regexes = [
+  '''^turnAttributionKey"\s*:\s*"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"?$''',
+]
