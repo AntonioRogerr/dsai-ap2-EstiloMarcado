@@ -144,6 +144,17 @@ class VariacaoServicoIntegrationTest extends ApiDoCatalogoTeste {
     }
 
     @Test
+    void visitanteSemLoginVeSoAListaPublica() throws Exception {
+        long corte = servicoAgendavel(centro, "Corte", null);
+        criar(corte, variacao("Social", 0)).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/servicos/{id}/variacoes", corte))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[*].nome").value(contains("Social")));
+        mvc.perform(get("/api/servicos/{id}/variacoes", corte).param("somenteAtivas", "false"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void servicoOuVariacaoInexistenteResponde404() throws Exception {
         enviar(post("/api/servicos/{id}/variacoes", 999_999), administradorDa(centro.getId()), variacao("Social", 0))
                 .andExpect(status().isNotFound());
