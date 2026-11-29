@@ -8,6 +8,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.ufpa.dsai.estilomarcado.catalogo.api.dto.CapaResponse;
 import br.ufpa.dsai.estilomarcado.catalogo.api.dto.CatalogoPublicoResponse;
 import br.ufpa.dsai.estilomarcado.catalogo.api.dto.CatalogoPublicoResponse.Categoria;
 import br.ufpa.dsai.estilomarcado.catalogo.api.dto.CatalogoPublicoResponse.Servico;
@@ -56,8 +57,7 @@ public class CatalogoPublicoService {
             Servico servico = new Servico(primeira.servicoId(), primeira.servicoNome(), primeira.servicoDescricao(),
                     primeira.servicoPreco(), primeira.servicoDuracao(), doServico.stream()
                     .filter(linha -> linha.variacaoId() != null)
-                    .map(linha -> new Variacao(linha.variacaoId(), linha.variacaoNome(), linha.variacaoDescricao(),
-                            linha.variacaoPreco(), linha.variacaoDuracao()))
+                    .map(CatalogoPublicoService::variacao)
                     .toList());
             if (primeira.categoriaId() == null) {
                 semCategoria.add(servico);
@@ -67,5 +67,13 @@ public class CatalogoPublicoService {
             }
         }
         return new CatalogoPublicoResponse(unidadeId, List.copyOf(categorias.values()), semCategoria);
+    }
+
+    private static Variacao variacao(Linha linha) {
+        CapaResponse capa = linha.capaId() == null ? null
+                : CapaResponse.daFoto(linha.capaId(), linha.capaTextoAlternativo());
+        return new Variacao(linha.variacaoId(), linha.variacaoNome(), linha.variacaoDescricao(),
+                linha.variacaoPreco(), linha.variacaoDuracao(), linha.variacaoIndicadoPara(),
+                linha.variacaoManutencao(), capa);
     }
 }

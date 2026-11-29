@@ -41,11 +41,14 @@ public class CatalogoPublicoRepository {
                    s.id as servico_id, s.nome as servico_nome, s.descricao as servico_descricao,
                    s.preco as servico_preco, s.duracao_minutos as servico_duracao,
                    v.id as variacao_id, v.nome as variacao_nome, v.descricao as variacao_descricao,
-                   v.preco as variacao_preco, v.duracao_minutos as variacao_duracao
+                   v.preco as variacao_preco, v.duracao_minutos as variacao_duracao,
+                   v.indicado_para as variacao_indicado_para, v.manutencao as variacao_manutencao,
+                   fv.id as capa_id, fv.texto_alternativo as capa_texto
               from servico s
               left join categoria_servico c on c.id = s.categoria_id and c.ativa = true
               left join variacao_servico v on v.servico_id = s.id and v.ativa = true
                    and (:busca = '' or %1$s or %2$s or %3$s)
+              left join foto_variacao fv on fv.variacao_id = v.id and fv.capa = true
              where s.unidade_id = :unidade and s.ativo = true and %4$s
                and (:busca = '' or %5$s)
              order by c.ordem, unaccent(lower(c.nome)), c.id, unaccent(lower(s.nome)), s.id,
@@ -69,13 +72,17 @@ public class CatalogoPublicoRepository {
                 rs.getBigDecimal("servico_preco"), rs.getInt("servico_duracao"),
                 rs.getObject("variacao_id", Long.class), rs.getString("variacao_nome"),
                 rs.getString("variacao_descricao"), rs.getBigDecimal("variacao_preco"),
-                rs.getObject("variacao_duracao", Integer.class)));
+                rs.getObject("variacao_duracao", Integer.class), rs.getString("variacao_indicado_para"),
+                rs.getString("variacao_manutencao"), rs.getObject("capa_id", Long.class),
+                rs.getString("capa_texto")));
     }
 
     public record Linha(Long categoriaId, String categoriaNome, String categoriaDescricao,
                         long servicoId, String servicoNome, String servicoDescricao,
                         BigDecimal servicoPreco, int servicoDuracao,
                         Long variacaoId, String variacaoNome, String variacaoDescricao,
-                        BigDecimal variacaoPreco, Integer variacaoDuracao) {
+                        BigDecimal variacaoPreco, Integer variacaoDuracao,
+                        String variacaoIndicadoPara, String variacaoManutencao,
+                        Long capaId, String capaTextoAlternativo) {
     }
 }
