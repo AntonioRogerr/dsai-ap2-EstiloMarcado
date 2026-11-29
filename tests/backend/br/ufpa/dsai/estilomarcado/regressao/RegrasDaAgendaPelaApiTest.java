@@ -2,6 +2,7 @@ package br.ufpa.dsai.estilomarcado.regressao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -123,6 +124,25 @@ class RegrasDaAgendaPelaApiTest extends CenarioDeAgenda {
     @CsvSource({"-1, 400", "0, 200", "60, 200", "61, 400"})
     void consultaPublicaRespeitaOHorizonte(int dias, int esperado) throws Exception {
         horarios(centro, centro.corte(), HOJE.plusDays(dias), null).andExpect(status().is(esperado));
+    }
+
+    @ParameterizedTest(name = "consulta com {0} responde {1}")
+    @CsvSource(delimiter = ';', value = {
+            "data=05/10/2026; 400",
+            "data=2026-10-05&profissionalId=abc; 400",
+            "profissionalId=1; 400",
+            "data=2026-10-05&profissionalId=999999; 404"
+    })
+    void consultaPublicaComParametroInvalido(String parametros, int esperado) throws Exception {
+        mvc.perform(get("/api/unidades/{u}/servicos/{s}/horarios?" + parametros, centro.unidade().getId(),
+                centro.corte().getId())).andExpect(status().is(esperado));
+    }
+
+    @Test
+    void profissionalDeOutraFilialNaoEntraNaConsulta() throws Exception {
+        Equipe norte = equipe("Norte");
+        horarios(centro, centro.corte(), SEGUNDA, norte.ana()).andExpect(status().isNotFound());
+        horarios(centro, norte.corte(), SEGUNDA, null).andExpect(status().isNotFound());
     }
 
     @Test
