@@ -75,6 +75,27 @@ public interface AtendimentoRepository extends JpaRepository<Atendimento, Long> 
             """)
     List<Unidade> filiaisDoCliente(@Param("usuarioId") Long usuarioId);
 
+    /**
+     * Atendimentos em aberto (agendados ou confirmados) com inicio no
+     * intervalo semiaberto, ja com filial, servico e cliente carregados. Quem
+     * chama decide, pelo relogio e pelo fuso da reserva, quais ja comecaram.
+     */
+    @Query("""
+            select a from Atendimento a
+              join fetch a.profissional p
+              join fetch p.unidade u
+              join fetch a.servico
+              join fetch a.cliente
+             where a.status in ('AGENDADO', 'CONFIRMADO')
+               and a.inicio >= :inicio and a.inicio < :fim
+               and (:unidadeId is null or u.id = :unidadeId)
+               and (:profissionalId is null or p.id = :profissionalId)
+             order by a.inicio, a.id
+            """)
+    List<Atendimento> buscarEmAberto(@Param("unidadeId") Long unidadeId,
+            @Param("profissionalId") Long profissionalId,
+            @Param("inicio") LocalDateTime inicio, @Param("fim") LocalDateTime fim);
+
     @Query("""
             select a from Atendimento a where a.profissional.unidade.id = :unidadeId
             and a.inicio >= :inicio and a.inicio < :fim

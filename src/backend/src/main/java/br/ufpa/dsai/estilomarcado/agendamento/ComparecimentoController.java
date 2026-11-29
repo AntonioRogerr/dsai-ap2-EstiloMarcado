@@ -1,11 +1,17 @@
 package br.ufpa.dsai.estilomarcado.agendamento;
 
+import java.time.LocalDate;
+import java.util.List;
+
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.ufpa.dsai.estilomarcado.agendamento.AgendamentoService.Resposta;
@@ -34,5 +40,22 @@ public class ComparecimentoController {
     public ResponseEntity<Resposta> corrigir(@PathVariable Long id, @RequestBody Correcao pedido) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(service.corrigir(id, pedido.resultado(), pedido.motivo()));
+    }
+
+    @GetMapping("/api/unidades/{unidadeId}/comparecimentos/pendentes")
+    public ResponseEntity<List<Resposta>> pendentesDaUnidade(@PathVariable Long unidadeId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @RequestParam(required = false) Long profissionalId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.pendentesDaUnidade(unidadeId, de, ate, profissionalId));
+    }
+
+    @GetMapping("/api/painel/comparecimentos/pendentes")
+    public ResponseEntity<List<Resposta>> pendentesDoProfissional(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.pendentesDoProfissional(de, ate));
     }
 }
