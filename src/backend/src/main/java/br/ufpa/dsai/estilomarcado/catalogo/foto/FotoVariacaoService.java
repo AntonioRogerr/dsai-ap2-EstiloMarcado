@@ -62,6 +62,12 @@ public class FotoVariacaoService {
 
         FotoVariacao foto = new FotoVariacao(variacao, nome, imagem, texto, fotos.maiorOrdem(variacaoId) + 1,
                 clock.instant());
+        GeradorDeMiniatura.gerar(imagem).ifPresent(miniatura -> {
+            String nomeDaMiniatura = ArmazenamentoDeFotos.novoNome();
+            armazenamento.gravar(nomeDaMiniatura, miniatura.bytes());
+            depoisDaTransacao(() -> { }, () -> armazenamento.apagar(nomeDaMiniatura));
+            foto.comMiniatura(nomeDaMiniatura, miniatura);
+        });
         foto.marcarCapa(existentes == 0);
         return FotoVariacaoResponse.from(fotos.save(foto));
     }
@@ -102,6 +108,7 @@ public class FotoVariacaoService {
         FotoVariacao foto = travarFoto(fotoId);
         Long variacaoId = foto.getVariacao().getId();
         String arquivo = foto.getArquivo();
+        String miniatura = foto.temMiniaturaPropria() ? foto.getArquivoDaMiniatura() : null;
         boolean eraCapa = foto.isCapa();
         fotos.delete(foto);
         fotos.flush();
@@ -109,7 +116,12 @@ public class FotoVariacaoService {
             fotos.findByVariacaoIdOrderByOrdemAscIdAsc(variacaoId).stream().findFirst()
                     .ifPresent(proxima -> proxima.marcarCapa(true));
         }
-        depoisDaTransacao(() -> armazenamento.apagar(arquivo), () -> { });
+        depoisDaTransacao(() -> {
+            armazenamento.apagar(arquivo);
+            if (miniatura != null) {
+                armazenamento.apagar(miniatura);
+            }
+        }, () -> { });
     }
 
     /**
@@ -119,14 +131,25 @@ public class FotoVariacaoService {
      */
     @Transactional(readOnly = true)
     public ConteudoDeFoto conteudo(Long fotoId, boolean administraAFilial) {
+        return servir(fotoId, administraAFilial, false);
+    }
+
+    /** Como {@link #conteudo}, mas com a miniatura (ou a original, se ela ja e pequena). */
+    @Transactional(readOnly = true)
+    public ConteudoDeFoto miniatura(Long fotoId, boolean administraAFilial) {
+        return servir(fotoId, administraAFilial, true);
+    }
+
+    private ConteudoDeFoto servir(Long fotoId, boolean administraAFilial, boolean miniatura) {
         FotoVariacao foto = buscarFoto(fotoId);
         boolean publica = visivelAoPublico(foto.getVariacao());
         if (!publica && !administraAFilial) {
             throw new RecursoNaoEncontradoException("foto " + fotoId + " nao encontrada");
         }
-        byte[] bytes = armazenamento.ler(foto.getArquivo())
+        String arquivo = miniatura ? foto.getArquivoDaMiniatura() : foto.getArquivo();
+        byte[] bytes = armazenamento.ler(arquivo)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("foto " + fotoId + " nao encontrada"));
-        return new ConteudoDeFoto(bytes, foto.getTipoConteudo(), "\"" + foto.getArquivo() + "\"", publica);
+        return new ConteudoDeFoto(bytes, foto.getTipoConteudo(), "\"" + arquivo + "\"", publica);
     }
 
     /**
