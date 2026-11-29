@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -148,6 +149,24 @@ class DisputaPelaAgendaTest extends CenarioDeAgenda {
             int atendimentos = contar("select count(*) from atendimento where inicio=?", inicio);
             int bloqueios = contar("select count(*) from bloqueio_agenda where data=?", inicio.toLocalDate());
             assertEquals(1, atendimentos + bloqueios, "rodada " + rodada);
+        }
+    }
+
+    @Test
+    void feriadoEReservasSimultaneosNaoConvivemNoMesmoDia() throws Exception {
+        for (int rodada = 0; rodada < 3; rodada++) {
+            LocalDate dia = SEGUNDA.plusWeeks(rodada + 1);
+            List<Integer> respostas = Largada.disputar(3, i -> i == 0
+                    ? como(centro.admin(), post("/api/unidades/{u}/feriados", centro.unidade().getId()),
+                            "{\"data\":\"" + dia + "\",\"nome\":\"Feriado " + i + "\"}").andReturn().getResponse()
+                            .getStatus()
+                    : reservar(i == 1 ? joana : pedro, centro, i == 1 ? centro.ana() : centro.bruno(),
+                            dia.atTime(9, 0)).andReturn().getResponse().getStatus());
+            int feriados = contar("select count(*) from feriado where data=?", dia);
+            int atendimentos = contar("select count(*) from atendimento where inicio::date=?", dia);
+            assertTrue(feriados == 0 || atendimentos == 0, "rodada " + rodada + ": " + respostas);
+            assertEquals(feriados == 1 ? 201 : 409, respostas.getFirst(), respostas.toString());
+            assertEquals(feriados == 1 ? 0 : 2, atendimentos, respostas.toString());
         }
     }
 
