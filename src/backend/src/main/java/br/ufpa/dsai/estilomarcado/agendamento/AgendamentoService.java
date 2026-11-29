@@ -89,7 +89,8 @@ public class AgendamentoService {
                            java.math.BigDecimal precoAcordado, Long profissionalId, String profissionalNome,
                            LocalDateTime inicio, LocalDateTime fim,
                            String fusoHorario, AtendimentoStatus status, Instant criadoEm,
-                           Instant atualizadoEm, Instant canceladoEm, String motivoCancelamento) {}
+                           Instant atualizadoEm, Instant canceladoEm, String motivoCancelamento,
+                           Instant registradoEm, String observacao, boolean pendenteRegistro) {}
 
     public record ClienteResumo(String nome, String telefoneContato) {}
     public record ResumoPainel(long proximosAtivos, long realizados, long cancelados) {}
@@ -344,7 +345,8 @@ public class AgendamentoService {
         }
     }
 
-    private Atendimento travarAtendimento(Long id) {
+    /** Trava o profissional e depois o atendimento, na ordem usada por todas as mudancas da agenda. */
+    Atendimento travarAtendimento(Long id) {
         Atendimento preliminar = atendimentos.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("agendamento nao encontrado"));
         profissionais.bloquear(preliminar.getProfissional().getId()).orElseThrow();
@@ -467,18 +469,24 @@ public class AgendamentoService {
 
     private void evento(Atendimento a, Usuario autor, String tipo, AtendimentoStatus estadoAnterior,
                         LocalDateTime inicioAnterior) {
-        Long eventoId = jdbc.queryForObject("""
-                insert into agendamento_evento(atendimento_id,autor_id,tipo,ocorrido_em,
-                    estado_anterior,estado_novo,inicio_anterior,inicio_novo)
-                values (?,?,?,?,?,?,?,?)
-                returning id
-                """, Long.class, a.getId(), autor.getId(), tipo, java.sql.Timestamp.from(clock.instant()),
-                estadoAnterior == null ? null : estadoAnterior.name(), a.getStatus().name(),
-                inicioAnterior, a.getInicio());
+        Long eventoId = gravarEvento(a, autor, tipo, estadoAnterior, inicioAnterior, null);
         notificacoes.registrarAgendamento(eventoId, a, tipo);
     }
 
-    private Resposta resposta(Atendimento a, UsuarioPrincipal sessao) {
+    /** Grava a mudanca em {@code agendamento_evento}, sem notificar, e devolve o id do evento. */
+    Long gravarEvento(Atendimento a, Usuario autor, String tipo, AtendimentoStatus estadoAnterior,
+                      LocalDateTime inicioAnterior, String motivo) {
+        return jdbc.queryForObject("""
+                insert into agendamento_evento(atendimento_id,autor_id,tipo,ocorrido_em,
+                    estado_anterior,estado_novo,inicio_anterior,inicio_novo,motivo)
+                values (?,?,?,?,?,?,?,?,?)
+                returning id
+                """, Long.class, a.getId(), autor.getId(), tipo, java.sql.Timestamp.from(clock.instant()),
+                estadoAnterior == null ? null : estadoAnterior.name(), a.getStatus().name(),
+                inicioAnterior, a.getInicio(), motivo);
+    }
+
+    Resposta resposta(Atendimento a, UsuarioPrincipal sessao) {
         var unidade = a.getProfissional().getUnidade();
         Long clienteId = sessao.perfil() == PerfilUsuario.CLIENTE ? null : a.getCliente().getId();
         return new Resposta(a.getId(), unidade.getId(), unidade.getNome(), unidade.isAtiva(), clienteId,
@@ -486,7 +494,8 @@ public class AgendamentoService {
                 a.getPrecoAcordado(), a.getProfissional().getId(), a.getProfissional().getNome(),
                 a.getInicio(), a.getInicio().plusMinutes(a.getDuracaoMinutos()),
                 a.getFusoHorarioAgendamento(), a.getStatus(), a.getCriadoEm(), a.getAtualizadoEm(),
-                a.getCanceladoEm(), a.getMotivoCancelamento());
+                a.getCanceladoEm(), a.getMotivoCancelamento(), a.getRegistradoEm(), a.getObservacao(),
+                a.pendenteDeRegistro(clock.instant()));
     }
 
     private String hash(String texto) {
