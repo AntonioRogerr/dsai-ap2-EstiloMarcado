@@ -156,4 +156,92 @@ class FotoVariacaoServiceTest {
         verify(confirmar).run();
         verifyNoInteractions(desfazer);
     }
+    @Test
+    void descreverTrocaTextoEOrdemDaFoto() {
+        FotoVariacao foto = foto(10L, true, 0);
+
+        FotoVariacaoResponse descrita = service.descrever(10L, "  Vista frontal ", 4);
+
+        assertEquals("Vista frontal", descrita.textoAlternativo());
+        assertEquals(4, descrita.ordem());
+        assertTrue(foto.isCapa());
+        verify(variacoes).travar(5L);
+    }
+
+    @Test
+    void descreverRecusaOrdemForaDe0a999EFotoInexistente() {
+        foto(10L, false, 0);
+        for (Integer ordem : new Integer[] {null, -1, 1000}) {
+            assertThrows(IllegalArgumentException.class, () -> service.descrever(10L, "Vista frontal", ordem));
+        }
+        when(fotos.findById(99L)).thenReturn(Optional.empty());
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.descrever(99L, "Vista frontal", 1));
+    }
+
+    @Test
+    void definirCapaTiraAMarcaDaAnteriorEMarcaAPedida() {
+        FotoVariacao nova = foto(11L, false, 1);
+        when(fotos.saveAndFlush(any())).thenAnswer(chamada -> chamada.getArgument(0));
+
+        assertTrue(service.definirCapa(11L).capa());
+        assertTrue(nova.isCapa());
+        var ordemDasChamadas = inOrder(variacoes, fotos);
+        ordemDasChamadas.verify(variacoes).travar(5L);
+        ordemDasChamadas.verify(fotos).desmarcarCapa(5L);
+        ordemDasChamadas.verify(fotos).saveAndFlush(nova);
+    }
+
+    @Test
+    void definirCapaDeQuemJaECapaNaoMexeEmNada() {
+        foto(10L, true, 0);
+
+        assertTrue(service.definirCapa(10L).capa());
+        verify(fotos, never()).desmarcarCapa(any());
+    }
+
+    @Test
+    void apagarACapaPromoveAProximaEApagaOArquivo() {
+        FotoVariacao capa = foto(10L, true, 0);
+        FotoVariacao proxima = foto(12L, false, 2);
+        when(fotos.findByVariacaoIdOrderByOrdemAscIdAsc(5L)).thenReturn(List.of(proxima));
+
+        service.apagar(10L);
+
+        verify(fotos).delete(capa);
+        assertTrue(proxima.isCapa());
+        verify(armazenamento).apagar(capa.getArquivo());
+    }
+
+    @Test
+    void apagarFotoQueNaoECapaNaoMudaACapa() {
+        FotoVariacao comum = foto(12L, false, 2);
+
+        service.apagar(12L);
+
+        verify(fotos, never()).findByVariacaoIdOrderByOrdemAscIdAsc(any());
+        verify(armazenamento).apagar(comum.getArquivo());
+    }
+
+    @Test
+    void organizarFotoDeFilialInativaEProibido() {
+        foto(10L, true, 0);
+        when(filial.isAtiva()).thenReturn(false);
+
+        assertThrows(AccessDeniedException.class, () -> service.descrever(10L, "Vista frontal", 1));
+        assertThrows(AccessDeniedException.class, () -> service.definirCapa(10L));
+        assertThrows(AccessDeniedException.class, () -> service.apagar(10L));
+        verify(fotos, never()).delete(any());
+        verifyNoInteractions(armazenamento);
+        assertEquals(1L, service.unidadeDaFoto(10L));
+    }
+
+    private FotoVariacao foto(Long id, boolean capa, int ordem) {
+        ImagemValidada imagem = new ImagemValidada(new byte[] {1}, "image/png", 300, 300);
+        FotoVariacao foto = new FotoVariacao(degrade, ArmazenamentoDeFotos.novoNome(), imagem, "Foto " + id, ordem,
+                AGORA);
+        foto.marcarCapa(capa);
+        ReflectionTestUtils.setField(foto, "id", id);
+        lenient().when(fotos.findById(id)).thenReturn(Optional.of(foto));
+        return foto;
+    }
 }

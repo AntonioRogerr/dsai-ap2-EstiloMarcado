@@ -26,6 +26,7 @@ public class FotoVariacaoService {
     public static final int LIMITE_POR_VARIACAO = 8;
     static final int TEXTO_MINIMO = 3;
     static final int TEXTO_MAXIMO = 200;
+    static final int ORDEM_MAXIMA = 999;
 
     private final FotoVariacaoRepository fotos;
     private final VariacaoServicoRepository variacoes;
@@ -65,6 +66,58 @@ public class FotoVariacaoService {
         return FotoVariacaoResponse.from(fotos.save(foto));
     }
 
+    /** Muda o texto alternativo e a posicao da foto. */
+    @Transactional
+    public FotoVariacaoResponse descrever(Long fotoId, String textoAlternativo, Integer ordem) {
+        String texto = textoAlternativo(textoAlternativo);
+        if (ordem == null || ordem < 0 || ordem > ORDEM_MAXIMA) {
+            throw new IllegalArgumentException("ordem deve estar entre 0 e " + ORDEM_MAXIMA);
+        }
+        FotoVariacao foto = travarFoto(fotoId);
+        foto.descrever(texto, ordem);
+        return FotoVariacaoResponse.from(fotos.save(foto));
+    }
+
+    /** Marca a foto como capa e tira a marca da capa anterior da mesma variacao. */
+    @Transactional
+    public FotoVariacaoResponse definirCapa(Long fotoId) {
+        FotoVariacao foto = travarFoto(fotoId);
+        if (foto.isCapa()) {
+            return FotoVariacaoResponse.from(foto);
+        }
+        // O update limpa o contexto de persistencia; a foto e lida de novo depois dele.
+        fotos.desmarcarCapa(foto.getVariacao().getId());
+        FotoVariacao nova = buscarFoto(fotoId);
+        nova.marcarCapa(true);
+        return FotoVariacaoResponse.from(fotos.saveAndFlush(nova));
+    }
+
+    /**
+     * Apaga a foto. Se era a capa, a proxima pela ordem assume. O arquivo so
+     * sai do disco depois do commit, para um rollback nao deixar a foto sem
+     * bytes.
+     */
+    @Transactional
+    public void apagar(Long fotoId) {
+        FotoVariacao foto = travarFoto(fotoId);
+        Long variacaoId = foto.getVariacao().getId();
+        String arquivo = foto.getArquivo();
+        boolean eraCapa = foto.isCapa();
+        fotos.delete(foto);
+        fotos.flush();
+        if (eraCapa) {
+            fotos.findByVariacaoIdOrderByOrdemAscIdAsc(variacaoId).stream().findFirst()
+                    .ifPresent(proxima -> proxima.marcarCapa(true));
+        }
+        depoisDaTransacao(() -> armazenamento.apagar(arquivo), () -> { });
+    }
+
+    /** Filial dona da foto, para o controller conferir a permissao. */
+    @Transactional(readOnly = true)
+    public Long unidadeDaFoto(Long fotoId) {
+        return buscarFoto(fotoId).getVariacao().getServico().getUnidade().getId();
+    }
+
     /** Fotos de qualquer variacao, ativa ou nao, para o administrador. */
     @Transactional(readOnly = true)
     public List<FotoVariacaoResponse> listarTodas(Long variacaoId) {
@@ -98,6 +151,17 @@ public class FotoVariacaoService {
             throw new AccessDeniedException("filial inativa");
         }
         return variacao;
+    }
+
+    /** Trava a variacao da foto e le a foto de novo, ja sob a trava. */
+    private FotoVariacao travarFoto(Long fotoId) {
+        travarVariacao(buscarFoto(fotoId).getVariacao().getId());
+        return buscarFoto(fotoId);
+    }
+
+    private FotoVariacao buscarFoto(Long fotoId) {
+        return fotos.findById(fotoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("foto " + fotoId + " nao encontrada"));
     }
 
     static String textoAlternativo(String texto) {
