@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -22,6 +23,7 @@ import br.ufpa.dsai.estilomarcado.catalogo.api.dto.*;
 import br.ufpa.dsai.estilomarcado.catalogo.api.exception.*;
 import br.ufpa.dsai.estilomarcado.catalogo.model.*;
 import br.ufpa.dsai.estilomarcado.catalogo.repository.*;
+import br.ufpa.dsai.estilomarcado.catalogo.foto.*;
 import br.ufpa.dsai.estilomarcado.catalogo.service.VariacaoServicoService;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +31,7 @@ class VariacaoServicoServiceTest {
 
     @Mock VariacaoServicoRepository variacoes;
     @Mock ServicoRepository servicos;
+    @Mock FotoVariacaoRepository fotos;
     @Mock Unidade filial;
     @InjectMocks VariacaoServicoService service;
 
@@ -150,6 +153,35 @@ class VariacaoServicoServiceTest {
 
     private static VariacaoServicoRequest pedido(String nome, String preco, int duracao, Integer intervalo,
                                                  Integer ordem) {
-        return new VariacaoServicoRequest(nome, new BigDecimal(preco), duracao, intervalo, null, ordem);
+        return new VariacaoServicoRequest(nome, new BigDecimal(preco), duracao, intervalo, null, ordem, null, null);
+    }
+    @Test
+    void recomendacoesSaoAparadasEVaziasViramAusentes() {
+        VariacaoServicoResponse criada = service.criar(7L, new VariacaoServicoRequest("Degrade", BigDecimal.TEN, 40,
+                null, null, null, "  cabelos lisos e ondulados ", "   "));
+
+        assertEquals("cabelos lisos e ondulados", criada.indicadoPara());
+        assertNull(criada.manutencao());
+    }
+
+    @Test
+    void listaPublicaTrazACapaDeCadaVariacaoNumaConsultaSo() {
+        VariacaoServico social = new VariacaoServico(corte, "Social", BigDecimal.TEN, 30);
+        VariacaoServico tesoura = new VariacaoServico(corte, "Tesoura", BigDecimal.TEN, 30);
+        ReflectionTestUtils.setField(social, "id", 21L);
+        ReflectionTestUtils.setField(tesoura, "id", 22L);
+        var capa = new FotoVariacao(social, "f".repeat(32),
+                new ImagemValidada(new byte[] {1}, "image/png", 300, 300),
+                "Corte social visto de lado", 0, Instant.EPOCH);
+        ReflectionTestUtils.setField(capa, "id", 90L);
+        when(variacoes.findByServicoIdAndAtivaTrueOrderByOrdemAscNomeAscIdAsc(7L)).thenReturn(List.of(social, tesoura));
+        when(fotos.findByVariacaoIdInAndCapaTrue(List.of(21L, 22L))).thenReturn(List.of(capa));
+
+        List<VariacaoServicoResponse> lista = service.listarPublicas(7L);
+
+        assertEquals("/api/fotos/90/conteudo", lista.get(0).capa().url());
+        assertEquals("Corte social visto de lado", lista.get(0).capa().textoAlternativo());
+        assertNull(lista.get(1).capa());
+        verify(fotos, times(1)).findByVariacaoIdInAndCapaTrue(any());
     }
 }

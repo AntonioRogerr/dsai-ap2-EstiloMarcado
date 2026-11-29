@@ -1,11 +1,14 @@
 package br.ufpa.dsai.estilomarcado.catalogo.service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.ufpa.dsai.estilomarcado.catalogo.api.dto.CapaResponse;
 import br.ufpa.dsai.estilomarcado.catalogo.api.dto.VariacaoServicoRequest;
 import br.ufpa.dsai.estilomarcado.catalogo.api.dto.VariacaoServicoResponse;
 import br.ufpa.dsai.estilomarcado.catalogo.api.exception.ConflitoException;
@@ -14,6 +17,7 @@ import br.ufpa.dsai.estilomarcado.catalogo.model.Servico;
 import br.ufpa.dsai.estilomarcado.catalogo.model.VariacaoServico;
 import br.ufpa.dsai.estilomarcado.catalogo.repository.ServicoRepository;
 import br.ufpa.dsai.estilomarcado.catalogo.repository.VariacaoServicoRepository;
+import br.ufpa.dsai.estilomarcado.catalogo.foto.FotoVariacaoRepository;
 
 /**
  * Variacoes de um servico (degrade, social, infantil...). A permissao do
@@ -24,10 +28,13 @@ public class VariacaoServicoService {
 
     private final VariacaoServicoRepository variacoes;
     private final ServicoRepository servicos;
+    private final FotoVariacaoRepository fotos;
 
-    public VariacaoServicoService(VariacaoServicoRepository variacoes, ServicoRepository servicos) {
+    public VariacaoServicoService(VariacaoServicoRepository variacoes, ServicoRepository servicos,
+                                  FotoVariacaoRepository fotos) {
         this.variacoes = variacoes;
         this.servicos = servicos;
+        this.fotos = fotos;
     }
 
     @Transactional
@@ -65,9 +72,7 @@ public class VariacaoServicoService {
     @Transactional(readOnly = true)
     public List<VariacaoServicoResponse> listarTodas(Long servicoId) {
         buscarServico(servicoId);
-        return variacoes.findByServicoIdOrderByOrdemAscNomeAscIdAsc(servicoId).stream()
-                .map(VariacaoServicoResponse::from)
-                .toList();
+        return comCapas(variacoes.findByServicoIdOrderByOrdemAscNomeAscIdAsc(servicoId));
     }
 
     /**
@@ -79,9 +84,7 @@ public class VariacaoServicoService {
         if (!buscarServico(servicoId).isAgendavel()) {
             throw new RecursoNaoEncontradoException("servico nao encontrado");
         }
-        return variacoes.findByServicoIdAndAtivaTrueOrderByOrdemAscNomeAscIdAsc(servicoId).stream()
-                .map(VariacaoServicoResponse::from)
-                .toList();
+        return comCapas(variacoes.findByServicoIdAndAtivaTrueOrderByOrdemAscNomeAscIdAsc(servicoId));
     }
 
     /** Filial do servico, para o controller conferir a permissao. */
@@ -99,6 +102,19 @@ public class VariacaoServicoService {
     private void aplicar(VariacaoServico variacao, String nome, VariacaoServicoRequest request) {
         variacao.atualizar(nome, NomeDoCatalogo.descricao(request.descricao()), request.preco(),
                 request.duracaoMinutos(), request.intervaloMinutos(), NomeDoCatalogo.ordem(request.ordem()));
+        variacao.recomendar(NomeDoCatalogo.descricao(request.indicadoPara()),
+                NomeDoCatalogo.descricao(request.manutencao()));
+    }
+
+    /** Monta as respostas com a capa de cada variacao, buscando as capas numa consulta so. */
+    private List<VariacaoServicoResponse> comCapas(List<VariacaoServico> lista) {
+        Map<Long, CapaResponse> capas = fotos.findByVariacaoIdInAndCapaTrue(
+                        lista.stream().map(VariacaoServico::getId).toList()).stream()
+                .collect(Collectors.toMap(foto -> foto.getVariacao().getId(),
+                        foto -> CapaResponse.daFoto(foto.getId(), foto.getTextoAlternativo())));
+        return lista.stream()
+                .map(variacao -> VariacaoServicoResponse.from(variacao, capas.get(variacao.getId())))
+                .toList();
     }
 
     private void garantirNomeUnico(Long servicoId, String nome, Long idIgnorado) {
