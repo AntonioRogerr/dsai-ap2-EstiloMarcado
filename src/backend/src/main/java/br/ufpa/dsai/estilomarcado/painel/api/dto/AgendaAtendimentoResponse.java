@@ -1,5 +1,6 @@
 package br.ufpa.dsai.estilomarcado.painel.api.dto;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 
 import br.ufpa.dsai.estilomarcado.agendamento.model.Atendimento;
@@ -13,15 +14,18 @@ public record AgendaAtendimentoResponse(
         LocalDateTime fim,
         String servico,
         String cliente,
-        String status) {
+        String status,
+        boolean pendenteRegistro) {
 
-    public static AgendaAtendimentoResponse from(Atendimento atendimento) {
+    /** Monta o item; {@code agora} decide se o atendimento ja esta pendente de registro. */
+    public static AgendaAtendimentoResponse from(Atendimento atendimento, Instant agora) {
         return new AgendaAtendimentoResponse(
                 atendimento.getId(),
                 atendimento.getInicio(),
                 atendimento.getInicio().plusMinutes(atendimento.getDuracaoMinutos()),
                 atendimento.getServico().getNome(),
                 atendimento.getCliente().getNome(),
-                atendimento.getStatus().name());
+                atendimento.getStatus().name(),
+                atendimento.pendenteDeRegistro(agora));
     }
 }

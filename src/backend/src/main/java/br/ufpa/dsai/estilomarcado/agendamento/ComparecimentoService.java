@@ -2,6 +2,9 @@ package br.ufpa.dsai.estilomarcado.agendamento;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -19,6 +22,7 @@ import br.ufpa.dsai.estilomarcado.autenticacao.repository.UsuarioRepository;
 import br.ufpa.dsai.estilomarcado.autenticacao.security.UsuarioAtual;
 import br.ufpa.dsai.estilomarcado.autenticacao.security.UsuarioPrincipal;
 import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoException;
+import br.ufpa.dsai.estilomarcado.painel.service.PainelProfissionalService;
 
 /**
  * Registro de comparecimento: depois do inicio, a equipe marca se o cliente
@@ -37,10 +41,11 @@ public class ComparecimentoService {
     private final Clock clock;
     private final Duration prazoCorrecao;
     private final ApplicationEventPublisher publicador;
+    private final PainelProfissionalService painel;
 
     public ComparecimentoService(AgendamentoService agenda, AtendimentoRepository atendimentos,
                                  UsuarioRepository usuarios, UsuarioAtual atual, Clock clock,
-                                 ApplicationEventPublisher publicador,
+                                 ApplicationEventPublisher publicador, PainelProfissionalService painel,
                                  @Value("${app.comparecimento.prazo-correcao:PT48H}") Duration prazoCorrecao) {
         if (prazoCorrecao == null || prazoCorrecao.isNegative() || prazoCorrecao.isZero()) {
             throw new IllegalStateException("app.comparecimento.prazo-correcao deve ser positivo");
@@ -52,6 +57,7 @@ public class ComparecimentoService {
         this.clock = clock;
         this.prazoCorrecao = prazoCorrecao;
         this.publicador = publicador;
+        this.painel = painel;
     }
 
     /**
@@ -125,6 +131,39 @@ public class ComparecimentoService {
         atendimentos.flush();
         Long eventoId = agenda.gravarEvento(a, autor, tipo, anterior, a.getInicio(), motivo);
         publicador.publishEvent(ComparecimentoRegistrado.de(eventoId, a, anterior));
+    }
+
+    /** Pendentes de registro da filial no periodo, para a recepcao e o administrador. */
+    @Transactional(readOnly = true)
+    public List<Resposta> pendentesDaUnidade(Long unidadeId, LocalDate de, LocalDate ate, Long profissionalId) {
+        UsuarioPrincipal sessao = atual.get();
+        agenda.exigirEquipe(sessao, unidadeId);
+        return pendentes(sessao, unidadeId, profissionalId, de, ate);
+    }
+
+    /** Pendentes de registro da agenda do profissional da sessao. */
+    @Transactional(readOnly = true)
+    public List<Resposta> pendentesDoProfissional(LocalDate de, LocalDate ate) {
+        UsuarioPrincipal sessao = atual.get();
+        Long profissionalId = painel.profissionalDaSessao().getId();
+        return pendentes(sessao, null, profissionalId, de, ate);
+    }
+
+    private List<Resposta> pendentes(UsuarioPrincipal sessao, Long unidadeId, Long profissionalId,
+                                     LocalDate de, LocalDate ate) {
+        validarPeriodo(de, ate);
+        Instant agora = clock.instant();
+        return atendimentos.buscarEmAberto(unidadeId, profissionalId, de.atStartOfDay(), ate.plusDays(1).atStartOfDay())
+                .stream()
+                .filter(a -> a.pendenteDeRegistro(agora))
+                .map(a -> agenda.resposta(a, sessao))
+                .toList();
+    }
+
+    static void validarPeriodo(LocalDate de, LocalDate ate) {
+        if (de == null || ate == null || de.isAfter(ate) || ate.isAfter(de.plusDays(30))) {
+            throw new IllegalArgumentException("periodo de ate 31 dias obrigatorio");
+        }
     }
 
     static String tipoDoRegistro(AtendimentoStatus resultado) {

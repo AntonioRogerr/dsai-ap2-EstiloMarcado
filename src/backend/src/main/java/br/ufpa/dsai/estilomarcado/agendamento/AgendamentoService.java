@@ -431,7 +431,7 @@ public class AgendamentoService {
         exigirEquipe(sessao, unidadeId);
     }
 
-    private void exigirEquipe(UsuarioPrincipal sessao, Long unidadeId) {
+    void exigirEquipe(UsuarioPrincipal sessao, Long unidadeId) {
         if (!(sessao.perfil() == PerfilUsuario.RECEPCAO || sessao.perfil() == PerfilUsuario.ADMINISTRADOR)) {
             throw new AccessDeniedException("acesso negado");
         }

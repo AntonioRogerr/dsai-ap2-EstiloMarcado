@@ -1,5 +1,6 @@
 package br.ufpa.dsai.estilomarcado.painel.service;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,13 +23,15 @@ public class PainelProfissionalService {
     private final AtendimentoRepository atendimentoRepository;
     private final ProfissionalRepository profissionalRepository;
     private final UsuarioAtual usuarioAtual;
+    private final Clock clock;
 
     public PainelProfissionalService(AtendimentoRepository atendimentoRepository,
                                     ProfissionalRepository profissionalRepository,
-                                    UsuarioAtual usuarioAtual) {
+                                    UsuarioAtual usuarioAtual, Clock clock) {
         this.atendimentoRepository = atendimentoRepository;
         this.profissionalRepository = profissionalRepository;
         this.usuarioAtual = usuarioAtual;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -44,7 +47,8 @@ public class PainelProfissionalService {
         return agendaDoIntervalo(profissionalDaSessao().getId(), de, ate);
     }
 
-    private Profissional profissionalDaSessao() {
+    /** Profissional ativo vinculado a sessao; qualquer outro perfil recebe 403. */
+    public Profissional profissionalDaSessao() {
         var principal = usuarioAtual.get();
         if (principal.perfil() != PerfilUsuario.PROFISSIONAL || principal.profissionalId() == null
                 || principal.unidadeId() == null) {
@@ -81,7 +85,7 @@ public class PainelProfissionalService {
                 .findByProfissionalIdAndInicioGreaterThanEqualAndInicioLessThanOrderByInicioAscIdAsc(
                         profissionalId, de.atStartOfDay(), ate.plusDays(1).atStartOfDay())
                 .stream()
-                .map(AgendaAtendimentoResponse::from)
+                .map(atendimento -> AgendaAtendimentoResponse.from(atendimento, clock.instant()))
                 .toList();
     }
 }
