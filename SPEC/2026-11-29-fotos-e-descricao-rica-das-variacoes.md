@@ -75,6 +75,19 @@ Esta especificação acrescenta às variações:
 - O catálogo público da filial e a lista pública de variações trazem a capa
   (`id`, `url` e `textoAlternativo`) e as recomendações.
 
+### Miniaturas
+
+- No envio, se a foto tiver mais de **400 px** no lado maior, o servidor grava
+  também uma miniatura reduzida para 400 px nesse lado, no mesmo formato e na
+  mesma proporção, sem metadados. Foto com até 400 px nos dois lados não ganha
+  cópia: a miniatura é a própria foto.
+- `GET /api/fotos/{id}/miniatura` segue as mesmas regras de visibilidade e os
+  mesmos cabeçalhos de `/conteudo`, com ETag próprio. Sem miniatura gravada,
+  devolve a foto original.
+- As respostas de foto e a capa trazem `urlMiniatura`, para a listagem carregar
+  a versão pequena e abrir a original só quando o cliente pedir.
+- Apagar a foto apaga também a miniatura.
+
 ### Recomendações
 
 - `indicadoPara` (ex.: "cabelos lisos e ondulados") e `manutencao` (ex.:
@@ -91,6 +104,10 @@ Esta especificação acrescenta às variações:
   `VARCHAR(200)`, `ordem` (`CHECK 0..999`), `capa` `BOOLEAN`, `criada_em`.
   Índice único parcial `(variacao_id) WHERE capa`.
 - `variacao_servico` ganha `indicado_para` e `manutencao` `VARCHAR(300)`.
+
+**V203**: `foto_variacao` ganha `arquivo_miniatura` (`VARCHAR(64)`, único,
+nulo quando a foto não precisa de miniatura), `largura_miniatura` e
+`altura_miniatura`, preenchidos juntos ou todos nulos.
 
 ## Armazenamento
 
@@ -111,6 +128,7 @@ Esta especificação acrescenta às variações:
 | `PATCH /api/fotos/{id}/capa` | admin da filial | escolhe a capa |
 | `DELETE /api/fotos/{id}` | admin da filial | apaga (204) |
 | `GET /api/fotos/{id}/conteudo` | público | bytes da imagem |
+| `GET /api/fotos/{id}/miniatura` | público | bytes da miniatura (ou da original) |
 
 `VariacaoServicoRequest` e `VariacaoServicoResponse` ganham `indicadoPara` e
 `manutencao`; a resposta ganha `capa`.
@@ -147,5 +165,5 @@ foto), testada com `node --test`.
 ## Fora do escopo
 
 - Armazenamento S3 (a interface permite acrescentá-lo depois).
-- Redimensionar ou gerar miniaturas.
+- Gerar outros tamanhos além da miniatura de 400 px.
 - Exibir e enviar fotos nas telas (#14 e #15).
