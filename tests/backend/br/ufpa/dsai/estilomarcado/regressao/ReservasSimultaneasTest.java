@@ -127,6 +127,41 @@ class ReservasSimultaneasTest extends CenarioDeAgenda {
     }
 
     @Test
+    void confirmarECancelarJuntosTerminamSempreCancelado() throws Exception {
+        Usuario dono = clientes.get(1);
+        for (int hora = 14; hora < 17; hora++) {
+            long reserva = id(reservar(dono, centro, centro.bruno(), SEGUNDA.plusDays(3).atTime(hora, 0)).andReturn());
+            List<Integer> respostas = Largada.disputar(2, i -> status(i == 0
+                    ? como(centro.recepcao(), post("/api/agendamentos/{id}/confirmacoes", reserva)).andReturn()
+                    : como(dono, post("/api/agendamentos/{id}/cancelamentos", reserva)).andReturn()));
+            assertEquals(200, respostas.get(1), respostas.toString());
+            assertTrue(List.of(200, 409).contains(respostas.get(0)), respostas.toString());
+            assertEquals("CANCELADO", jdbc.queryForObject("select status from atendimento where id=?",
+                    String.class, reserva));
+            assertEquals(1, contar("select count(*) from agendamento_evento where atendimento_id=? and tipo="
+                    + "'CANCELAMENTO'", reserva));
+        }
+        assertEquals(0, contar("select count(*) from agenda_ocupacao where ativa"));
+    }
+
+    @Test
+    void reagendarECancelarJuntosLiberamOsDoisHorarios() throws Exception {
+        Usuario dono = clientes.get(2);
+        LocalDateTime origem = SEGUNDA.plusDays(4).atTime(9, 0);
+        LocalDateTime destino = origem.plusHours(7);
+        long reserva = id(reservar(dono, centro, centro.ana(), origem).andReturn());
+        List<Integer> respostas = Largada.disputar(2, i -> status(i == 0
+                ? como(dono, patch("/api/agendamentos/{id}/reagendamento", reserva),
+                        "{\"inicio\":\"" + destino + "\"}").andReturn()
+                : como(dono, post("/api/agendamentos/{id}/cancelamentos", reserva)).andReturn()));
+        assertEquals(200, respostas.get(1), respostas.toString());
+        assertEquals("CANCELADO", jdbc.queryForObject("select status from atendimento where id=?", String.class,
+                reserva));
+        assertEquals(201, status(reservar(clientes.get(3), centro, centro.ana(), origem).andReturn()));
+        assertEquals(201, status(reservar(clientes.get(4), centro, centro.ana(), destino).andReturn()));
+    }
+
+    @Test
     void mesmaChaveEnviadaEmParaleloCriaUmAtendimento() throws Exception {
         UUID chave = UUID.randomUUID();
         Usuario joana = clientes.getFirst();
