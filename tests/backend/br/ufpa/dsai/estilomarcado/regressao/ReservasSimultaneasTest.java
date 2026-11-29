@@ -2,6 +2,7 @@ package br.ufpa.dsai.estilomarcado.regressao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import br.ufpa.dsai.estilomarcado.autenticacao.model.PerfilUsuario;
 import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
+import br.ufpa.dsai.estilomarcado.catalogo.model.Servico;
 
 /**
  * Protecao contra reservas simultaneas: varias requisicoes soltas ao mesmo
@@ -33,6 +35,33 @@ class ReservasSimultaneasTest extends CenarioDeAgenda {
         clientes.clear();
         for (int i = 0; i < CONCORRENTES; i++) {
             clientes.add(cliente("Cliente " + i));
+        }
+    }
+
+    @Test
+    void intervaloDeOutroServicoTambemEntraNaDisputa() throws Exception {
+        Servico barba = servico(centro.unidade(), "Barba", 20, 15, centro.ana());
+        List<Integer> respostas = Largada.disputar(CONCORRENTES, i -> status(i % 2 == 0
+                ? reservar(clientes.get(i), centro, barba, centro.ana(), SEGUNDA.atTime(9, 0), UUID.randomUUID())
+                        .andReturn()
+                : reservar(clientes.get(i), centro, centro.ana(), SEGUNDA.atTime(9, 30)).andReturn()));
+        assertEquals(1, respostas.stream().filter(s -> s == 201).count(), respostas.toString());
+        assertSemOrfaos(1);
+    }
+
+    @Test
+    void cancelamentoENovaReservaSimultaneosNuncaDeixamDuasAtivas() throws Exception {
+        for (int rodada = 0; rodada < 3; rodada++) {
+            LocalDateTime inicio = SEGUNDA.plusDays(2).atTime(9, 0).plusHours(rodada);
+            Usuario dono = clientes.get(0);
+            long reserva = id(reservar(dono, centro, centro.ana(), inicio).andReturn());
+            List<Integer> respostas = Largada.disputar(4, i -> i == 0
+                    ? status(como(dono, post("/api/agendamentos/{id}/cancelamentos", reserva)).andReturn())
+                    : status(reservar(clientes.get(i), centro, centro.ana(), inicio).andReturn()));
+            assertEquals(200, respostas.getFirst());
+            assertTrue(respostas.subList(1, 4).stream().filter(s -> s == 201).count() <= 1, respostas.toString());
+            assertTrue(contar("select count(*) from agenda_ocupacao o join atendimento a on a.id=o.origem_id"
+                    + " where o.ativa and a.inicio=?", inicio) <= 1);
         }
     }
 
