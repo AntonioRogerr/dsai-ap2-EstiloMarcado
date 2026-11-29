@@ -204,6 +204,20 @@ class FotoVariacaoIntegrationTest extends ApiDoCatalogoTeste {
     }
 
     @Test
+    void visitanteSemLoginVeAsFotosEOConteudoMasNaoAsDoAdministrador() throws Exception {
+        long foto = idDe(foto(ImagensDeTeste.png(300, 300), "Vista frontal").andReturn().getResponse()
+                .getContentAsString());
+
+        mvc.perform(get("/api/variacoes/{id}/fotos", degrade))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(foto));
+        mvc.perform(get("/api/fotos/{id}/conteudo", foto))
+                .andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+        mvc.perform(get("/api/variacoes/{id}/fotos", degrade).param("somenteVisiveis", "false"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/fotos/{id}", foto).with(csrf())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void fotoOuVariacaoInexistenteResponde404() throws Exception {
         mvc.perform(multipart("/api/variacoes/{id}/fotos", 999_999).file(arquivo(ImagensDeTeste.png(300, 300)))
                         .param("textoAlternativo", "Foto").with(administradorDa(centro.getId())).with(csrf()))
