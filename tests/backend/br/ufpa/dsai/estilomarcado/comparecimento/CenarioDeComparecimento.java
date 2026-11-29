@@ -38,6 +38,10 @@ abstract class CenarioDeComparecimento extends CenarioDeAgenda {
         return registrar(quem, atendimento, resultado, null);
     }
 
+    ResultActions corrigir(Usuario quem, long atendimento, String resultado, String motivo) throws Exception {
+        return como(quem, patch("/api/agendamentos/{id}/comparecimento", atendimento), corpo(resultado, "motivo", motivo));
+    }
+
     String statusGravado(long atendimento) {
         return jdbc.queryForObject("select status from atendimento where id=?", String.class, atendimento);
     }

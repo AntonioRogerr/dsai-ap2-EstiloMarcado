@@ -1,8 +1,10 @@
 package br.ufpa.dsai.estilomarcado.agendamento;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,20 +28,27 @@ import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoExc
 public class ComparecimentoService {
 
     static final int LIMITE_TEXTO = 500;
+    static final int MINIMO_MOTIVO = 3;
 
     private final AgendamentoService agenda;
     private final AtendimentoRepository atendimentos;
     private final UsuarioRepository usuarios;
     private final UsuarioAtual atual;
     private final Clock clock;
+    private final Duration prazoCorrecao;
 
     public ComparecimentoService(AgendamentoService agenda, AtendimentoRepository atendimentos,
-                                 UsuarioRepository usuarios, UsuarioAtual atual, Clock clock) {
+                                 UsuarioRepository usuarios, UsuarioAtual atual, Clock clock,
+                                 @Value("${app.comparecimento.prazo-correcao:PT48H}") Duration prazoCorrecao) {
+        if (prazoCorrecao == null || prazoCorrecao.isNegative() || prazoCorrecao.isZero()) {
+            throw new IllegalStateException("app.comparecimento.prazo-correcao deve ser positivo");
+        }
         this.agenda = agenda;
         this.atendimentos = atendimentos;
         this.usuarios = usuarios;
         this.atual = atual;
         this.clock = clock;
+        this.prazoCorrecao = prazoCorrecao;
     }
 
     /**
@@ -72,6 +81,39 @@ public class ComparecimentoService {
         a.registrarComparecimento(resultado, autor, agora, texto);
         atendimentos.flush();
         agenda.gravarEvento(a, autor, tipoDoRegistro(resultado), anterior, a.getInicio(), null);
+        return agenda.resposta(a, sessao);
+    }
+
+    /**
+     * Troca REALIZADO por NAO_COMPARECEU, ou o contrario, dentro do prazo
+     * contado do ultimo registro. O motivo fica no evento de auditoria.
+     */
+    @Transactional
+    public Resposta corrigir(Long id, AtendimentoStatus resultado, String motivo) {
+        UsuarioPrincipal sessao = atual.get();
+        exigirResultado(resultado);
+        String justificativa = textoOpcional(motivo, "motivo");
+        if (justificativa == null || justificativa.length() < MINIMO_MOTIVO) {
+            throw new IllegalArgumentException("motivo obrigatorio, de " + MINIMO_MOTIVO + " a "
+                    + LIMITE_TEXTO + " caracteres");
+        }
+        Atendimento a = agenda.travarAtendimento(id);
+        exigirRegistrador(sessao, a);
+        if (!a.getStatus().registrado()) {
+            throw new AgendamentoConflitoException("COMPARECIMENTO_NAO_REGISTRADO", "comparecimento ainda nao registrado");
+        }
+        if (a.getStatus() == resultado) {
+            throw new AgendamentoConflitoException("COMPARECIMENTO_SEM_MUDANCA", "resultado ja registrado");
+        }
+        Instant agora = clock.instant();
+        if (agora.isAfter(a.getRegistradoEm().plus(prazoCorrecao))) {
+            throw new AgendamentoConflitoException("PRAZO_CORRECAO_ENCERRADO", "prazo de correcao encerrado");
+        }
+        AtendimentoStatus anterior = a.getStatus();
+        Usuario autor = usuarios.getReferenceById(sessao.id());
+        a.registrarComparecimento(resultado, autor, agora, null);
+        atendimentos.flush();
+        agenda.gravarEvento(a, autor, "CORRECAO_REGISTRO", anterior, a.getInicio(), justificativa);
         return agenda.resposta(a, sessao);
     }
 
