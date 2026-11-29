@@ -62,6 +62,25 @@ class AgendaPeloMcpTest extends CenarioDeAgenda {
                 .andExpect(status().isBadRequest());
     }
 
+    @ParameterizedTest(name = "MCP consulta {0}: 404")
+    @CsvSource({"servico inexistente", "servico de outra filial", "servico inativo", "filial inativa"})
+    void mcpNaoConsultaForaDoCatalogo(String caso) throws Exception {
+        Equipe norte = equipe("Norte");
+        long filial = centro.unidade().getId();
+        long servico = switch (caso) {
+            case "servico inexistente" -> escova.getId() + 500;
+            case "servico de outra filial" -> norte.corte().getId();
+            default -> centro.corte().getId();
+        };
+        if ("servico inativo".equals(caso)) {
+            jdbc.update("update servico set ativo=false where id=?", servico);
+        }
+        if ("filial inativa".equals(caso)) {
+            jdbc.update("update unidade set ativa=false where id=?", filial);
+        }
+        mcp(get(BASE, filial, servico).param("data", SEGUNDA.toString())).andExpect(status().isNotFound());
+    }
+
     @ParameterizedTest(name = "chave \"{0}\" e recusada")
     @CsvSource({"errada", "chave-mcp-da-regressa", "''"})
     void rotasDoMcpExigemAChaveDoServico(String chave) throws Exception {
