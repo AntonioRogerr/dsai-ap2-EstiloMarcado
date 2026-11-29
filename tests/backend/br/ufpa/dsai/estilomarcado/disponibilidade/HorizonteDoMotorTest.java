@@ -139,6 +139,32 @@ class HorizonteDoMotorTest {
     }
 
     @Test
+    void profissionalHabilitadoDeOutraFilialNaoEntraNaConsulta() {
+        Unidade outra = new Unidade("Outra filial");
+        ReflectionTestUtils.setField(outra, "id", 700L);
+        Profissional deFora = new Profissional("Davi", outra);
+        ReflectionTestUtils.setField(deFora, "id", 701L);
+        corte.substituirProfissionais(Set.of(ana, deFora));
+
+        List<HorarioDisponivelResponse> horarios = consultar(MANHA, HOJE.plusDays(1), null).horarios();
+        assertTrue(horarios.stream().allMatch(h -> h.profissionalId().equals(ana.getId())));
+        assertThrows(RecursoNaoEncontradoException.class, () -> consultar(MANHA, HOJE.plusDays(1), 701L));
+    }
+
+    @Test
+    void intervaloNuloDoServicoContaComoZero() {
+        LocalDate amanha = HOJE.plusDays(1);
+        when(preReservas.ativas(anyList(), any(), any()))
+                .thenReturn(Map.of(ana.getId(), List.of(new Ocupacao(amanha.atTime(10, 0), 30, 0))));
+        corte.setIntervaloMinutos(null);
+        List<LocalDateTime> inicios = consultar(MANHA, amanha, ana.getId()).horarios().stream()
+                .map(HorarioDisponivelResponse::inicio).toList();
+        assertTrue(inicios.contains(amanha.atTime(9, 30)));
+        assertTrue(inicios.contains(amanha.atTime(10, 30)));
+        assertEquals(11 - 3, inicios.size());
+    }
+
+    @Test
     void servicoSemProfissionalAtivoNaoTemHorarios() {
         corte.substituirProfissionais(Set.of());
         assertEquals(List.of(), consultar(MANHA, HOJE.plusDays(1), null).horarios());

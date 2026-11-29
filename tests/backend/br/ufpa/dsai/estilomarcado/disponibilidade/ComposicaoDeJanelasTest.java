@@ -168,6 +168,26 @@ class ComposicaoDeJanelasTest {
     }
 
     @Test
+    void bloqueioQueAtravessaDoisIntervalosDaJornadaEspecial() {
+        regras.jornadaEspecial(ana, TERCA, "08:00", "10:00", "11:00", "13:00").bloqueio(ana, TERCA, "09:30", "11:30");
+        assertEquals(lista("08:00-09:30 11:30-13:00"), janelas(ana, TERCA));
+    }
+
+    @Test
+    void bloqueioDoDiaInteiroDaFilialPrevaleceSobreJornadaEspecial() {
+        regras.jornadaEspecial(ana, QUARTA, "08:00", "12:00").bloqueioDiaInteiro(null, QUARTA);
+        assertEquals(List.of(), janelas(ana, QUARTA));
+    }
+
+    @Test
+    void afastamentoDeVariosDiasFechaCadaUmDeles() {
+        regras.jornada(ana, 3, "09:00", "12:00").afastamento(ana, TERCA, QUARTA);
+        assertEquals(List.of(), janelas(ana, TERCA));
+        assertEquals(List.of(), janelas(ana, QUARTA));
+        assertEquals(List.of(j("09:00", "12:00"), j("14:00", "18:00")), janelas(ana, TERCA.plusWeeks(1)));
+    }
+
+    @Test
     void bloqueioDeOutraDataNaoAfeta() {
         regras.bloqueioDiaInteiro(ana, QUARTA).bloqueio(null, QUARTA, "09:00", "12:00");
         assertEquals(List.of(j("09:00", "12:00"), j("14:00", "18:00")), janelas(ana, TERCA));
