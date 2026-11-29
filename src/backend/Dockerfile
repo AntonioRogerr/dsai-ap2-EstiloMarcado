@@ -19,8 +19,9 @@ FROM eclipse-temurin:21-jre-alpine AS runtime
 ARG GIT_SHA=desconhecido
 ENV GIT_SHA=${GIT_SHA}
 
-# Executa sem privilegios.
-RUN addgroup -S app && adduser -S app -G app
+# Executa sem privilegios. A pasta das fotos ja nasce do usuario app, e o
+# volume montado nela herda esse dono na primeira vez.
+RUN addgroup -S app && adduser -S app -G app     && mkdir -p /var/lib/estilo-marcado/fotos     && chown -R app:app /var/lib/estilo-marcado
 
 WORKDIR /app
 COPY --from=build /build/target/*.jar /app/app.jar
