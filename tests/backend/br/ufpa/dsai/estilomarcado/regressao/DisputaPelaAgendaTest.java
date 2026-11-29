@@ -1,13 +1,7 @@
 package br.ufpa.dsai.estilomarcado.regressao;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -53,8 +47,7 @@ class DisputaPelaAgendaTest extends CenarioDeAgenda {
         PreReservaService.Criada hold = preReservar(escova, DEZ);
         assertEquals(centro.ana().getId(), hold.profissionalId());
 
-        List<String> inicios = campo(horarios(centro, centro.corte(), SEGUNDA, centro.ana()).andReturn(),
-                "$.horarios[*].inicio");
+        List<String> inicios = inicios(centro, centro.corte(), SEGUNDA, centro.ana());
         assertFalse(inicios.contains("2026-10-05T10:00:00"));
         reservar(joana, centro, centro.ana(), DEZ).andExpect(status().isConflict());
         reservar(joana, centro, centro.bruno(), DEZ).andExpect(status().isCreated());

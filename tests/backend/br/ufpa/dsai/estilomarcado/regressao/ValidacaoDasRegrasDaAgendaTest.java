@@ -1,10 +1,7 @@
 package br.ufpa.dsai.estilomarcado.regressao;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -140,8 +137,7 @@ class ValidacaoDasRegrasDaAgendaTest extends CenarioDeAgenda {
 
     private void assertAgendaIntacta() throws Exception {
         assertEquals(12, contar("select count(*) from jornada_intervalo where profissional_id=?", centro.ana().getId()));
-        java.util.List<String> inicios = campo(horarios(centro, centro.corte(), SEGUNDA, centro.ana()).andReturn(),
-                "$.horarios[*].inicio");
+        java.util.List<String> inicios = inicios(centro, centro.corte(), SEGUNDA, centro.ana());
         assertEquals(DIA_CHEIO, inicios.size());
     }
 }

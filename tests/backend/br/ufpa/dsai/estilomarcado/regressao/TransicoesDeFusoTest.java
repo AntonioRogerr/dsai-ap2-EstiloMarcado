@@ -1,7 +1,6 @@
 package br.ufpa.dsai.estilomarcado.regressao;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -61,8 +60,7 @@ class TransicoesDeFusoTest extends CenarioDeAgenda {
     void domingoSemTransicaoOfereceAMadrugadaInteira(String fuso, int esperado) throws Exception {
         usarFuso(fuso);
         LocalDate domingoComum = AVANCO_SYDNEY.plusWeeks(1);
-        List<String> inicios = campo(horarios(centro, centro.corte(), domingoComum, centro.ana())
-                .andExpect(status().isOk()).andReturn(), "$.horarios[*].inicio");
+        List<String> inicios = inicios(centro, centro.corte(), domingoComum, centro.ana());
         assertEquals(esperado, inicios.size());
     }
 
@@ -72,8 +70,7 @@ class TransicoesDeFusoTest extends CenarioDeAgenda {
 
     private void assertOferecidoEAceito(LocalDate data, String hora, boolean oferecido) throws Exception {
         LocalDateTime inicio = data.atTime(java.time.LocalTime.parse(hora));
-        List<String> inicios = campo(horarios(centro, centro.corte(), data, centro.ana())
-                .andExpect(status().isOk()).andReturn(), "$.horarios[*].inicio");
+        List<String> inicios = inicios(centro, centro.corte(), data, centro.ana());
         assertEquals(oferecido, inicios.contains(inicio + ":00"), inicios.toString());
         reservar(joana, centro, centro.ana(), inicio).andExpect(status().is(oferecido ? 201 : 409));
     }

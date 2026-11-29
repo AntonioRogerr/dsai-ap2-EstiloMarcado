@@ -1,11 +1,7 @@
 package br.ufpa.dsai.estilomarcado.regressao;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -54,8 +50,7 @@ class ConsultaEReservaConcordamTest extends CenarioDeAgenda {
     void reservaAceitaExatamenteOsHorariosOferecidos(int duracao, int intervalo) throws Exception {
         Servico servico = servico(centro.unidade(), "Servico " + duracao + "/" + intervalo, duracao, intervalo,
                 centro.ana());
-        List<String> oferecidos = campo(horarios(centro, servico, SEGUNDA, centro.ana()).andReturn(),
-                "$.horarios[*].inicio");
+        List<String> oferecidos = inicios(centro, servico, SEGUNDA, centro.ana());
         assertTrue(oferecidos.size() > 3, oferecidos.toString());
 
         List<String> aceitos = new ArrayList<>();
@@ -102,8 +97,7 @@ class ConsultaEReservaConcordamTest extends CenarioDeAgenda {
                 .andExpect(status().isCreated()).andReturn());
         List<String> opcoes = campo(como(joana, get("/api/agendamentos/{id}/horarios-reagendamento", id)
                 .param("data", SEGUNDA.toString())).andReturn(), "$.horarios[*].inicio");
-        List<String> publicos = campo(horarios(centro, centro.corte(), SEGUNDA, centro.ana()).andReturn(),
-                "$.horarios[*].inicio");
+        List<String> publicos = inicios(centro, centro.corte(), SEGUNDA, centro.ana());
         List<String> soNoReagendamento = new ArrayList<>(opcoes);
         soNoReagendamento.removeAll(publicos);
         assertEquals(List.of("2026-10-05T15:00:00", "2026-10-05T15:15:00"),

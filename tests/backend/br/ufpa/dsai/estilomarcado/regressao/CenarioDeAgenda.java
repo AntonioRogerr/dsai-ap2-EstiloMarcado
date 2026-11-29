@@ -2,8 +2,8 @@ package br.ufpa.dsai.estilomarcado.regressao;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -11,10 +11,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -51,12 +53,13 @@ import br.ufpa.dsai.estilomarcado.catalogo.repository.UnidadeRepository;
  * migrations reais, compartilhado por todas as subclasses (o contexto do
  * Spring e o mesmo), fixa o relogio e monta filiais com equipe, servico,
  * jornada e contas de cada perfil. As requisicoes passam pela cadeia de
- * seguranca real com o mesmo principal que a sessao grava.
+ * seguranca real com o mesmo principal que a sessao grava. Herda as
+ * asserções do JUnit para as subclasses.
  */
 @SpringBootTest(properties = "app.mcp.service-key=" + CenarioDeAgenda.CHAVE_MCP)
 @AutoConfigureMockMvc
 @Import(CenarioDeAgenda.RelogioFixo.class)
-abstract class CenarioDeAgenda {
+abstract class CenarioDeAgenda extends Assertions {
 
     /** Chave que o servidor MCP envia em {@code X-MCP-Service-Key}. */
     static final String CHAVE_MCP = "chave-mcp-da-regressao";
@@ -179,6 +182,13 @@ abstract class CenarioDeAgenda {
             consulta.param("profissionalId", profissional.getId().toString());
         }
         return mvc.perform(consulta);
+    }
+
+    /** Inicios oferecidos pela consulta publica, no formato ISO da resposta. */
+    List<String> inicios(Equipe equipe, Servico servico, LocalDate data, Profissional profissional)
+            throws Exception {
+        return campo(horarios(equipe, servico, data, profissional).andExpect(status().isOk()).andReturn(),
+                "$.horarios[*].inicio");
     }
 
     static long id(MvcResult resultado) throws Exception {

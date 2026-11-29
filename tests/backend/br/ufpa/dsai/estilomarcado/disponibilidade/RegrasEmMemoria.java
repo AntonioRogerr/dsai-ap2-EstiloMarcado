@@ -1,8 +1,6 @@
 package br.ufpa.dsai.estilomarcado.disponibilidade;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -20,18 +18,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import br.ufpa.dsai.estilomarcado.catalogo.model.Profissional;
 import br.ufpa.dsai.estilomarcado.catalogo.model.Unidade;
-import br.ufpa.dsai.estilomarcado.disponibilidade.model.Afastamento;
-import br.ufpa.dsai.estilomarcado.disponibilidade.model.BloqueioAgenda;
-import br.ufpa.dsai.estilomarcado.disponibilidade.model.ExcecaoJornada;
-import br.ufpa.dsai.estilomarcado.disponibilidade.model.ExcecaoJornadaIntervalo;
-import br.ufpa.dsai.estilomarcado.disponibilidade.model.JornadaIntervalo;
-import br.ufpa.dsai.estilomarcado.disponibilidade.model.TipoAfastamento;
-import br.ufpa.dsai.estilomarcado.disponibilidade.model.TipoExcecaoJornada;
-import br.ufpa.dsai.estilomarcado.disponibilidade.repository.AfastamentoRepository;
-import br.ufpa.dsai.estilomarcado.disponibilidade.repository.BloqueioAgendaRepository;
-import br.ufpa.dsai.estilomarcado.disponibilidade.repository.ExcecaoJornadaRepository;
-import br.ufpa.dsai.estilomarcado.disponibilidade.repository.FeriadoRepository;
-import br.ufpa.dsai.estilomarcado.disponibilidade.repository.JornadaIntervaloRepository;
+import br.ufpa.dsai.estilomarcado.disponibilidade.model.*;
+import br.ufpa.dsai.estilomarcado.disponibilidade.repository.*;
 import br.ufpa.dsai.estilomarcado.disponibilidade.service.CalculadoraJanelas;
 
 /**
