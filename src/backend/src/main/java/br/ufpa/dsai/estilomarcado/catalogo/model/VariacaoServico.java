@@ -45,6 +45,12 @@ public class VariacaoServico {
     @Column(nullable = false)
     private boolean ativa = true;
 
+    @Column(name = "indicado_para", length = 300)
+    private String indicadoPara;
+
+    @Column(length = 300)
+    private String manutencao;
+
     protected VariacaoServico() {
         // Construtor protegido exigido pelo JPA.
     }
@@ -66,6 +72,16 @@ public class VariacaoServico {
         this.intervaloMinutos = novoIntervalo;
         this.ordem = novaOrdem;
     }
+
+    /** Para que tipo de cabelo a variacao e indicada e qual manutencao ela pede; texto ja normalizado. */
+    public void recomendar(String novoIndicadoPara, String novaManutencao) {
+        this.indicadoPara = novoIndicadoPara;
+        this.manutencao = novaManutencao;
+    }
+
+    public String getIndicadoPara() { return indicadoPara; }
+
+    public String getManutencao() { return manutencao; }
 
     public void setAtiva(boolean ativa) { this.ativa = ativa; }
 

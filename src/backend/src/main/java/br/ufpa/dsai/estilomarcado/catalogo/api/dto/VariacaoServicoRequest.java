@@ -9,6 +9,8 @@ import jakarta.validation.constraints.*;
  *
  * @param intervaloMinutos pausa depois do atendimento; ausente equivale a 0
  * @param ordem posicao de exibicao (0 a 999); ausente equivale a 0
+ * @param indicadoPara tipo de cabelo para o qual a variacao e indicada
+ * @param manutencao cuidado ou retoque que a variacao pede
  */
 public record VariacaoServicoRequest(
         @NotBlank(message = "nome e obrigatorio")
@@ -32,5 +34,11 @@ public record VariacaoServicoRequest(
 
         @Min(value = 0, message = "ordem deve estar entre 0 e 999")
         @Max(value = 999, message = "ordem deve estar entre 0 e 999")
-        Integer ordem) {
+        Integer ordem,
+
+        @Size(max = 300, message = "indicadoPara deve ter no maximo 300 caracteres")
+        String indicadoPara,
+
+        @Size(max = 300, message = "manutencao deve ter no maximo 300 caracteres")
+        String manutencao) {
 }
