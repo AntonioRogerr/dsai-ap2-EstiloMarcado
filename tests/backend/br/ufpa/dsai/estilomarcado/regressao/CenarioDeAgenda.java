@@ -42,15 +42,15 @@ import br.ufpa.dsai.estilomarcado.catalogo.repository.*;
 @SpringBootTest(properties = "app.mcp.service-key=" + CenarioDeAgenda.CHAVE_MCP)
 @AutoConfigureMockMvc
 @Import(CenarioDeAgenda.RelogioFixo.class)
-abstract class CenarioDeAgenda extends Assertions {
+public abstract class CenarioDeAgenda extends Assertions {
 
     /** Chave que o servidor MCP envia em {@code X-MCP-Service-Key}. */
-    static final String CHAVE_MCP = "chave-mcp-da-regressao";
+    public static final String CHAVE_MCP = "chave-mcp-da-regressao";
 
     /** Quinta, 01/10/2026, 09:00 em Sao Paulo. */
-    static final Instant AGORA = Instant.parse("2026-10-01T12:00:00Z");
-    static final LocalDate HOJE = LocalDate.of(2026, 10, 1);
-    static final LocalDate SEGUNDA = LocalDate.of(2026, 10, 5);
+    public static final Instant AGORA = Instant.parse("2026-10-01T12:00:00Z");
+    public static final LocalDate HOJE = LocalDate.of(2026, 10, 1);
+    public static final LocalDate SEGUNDA = LocalDate.of(2026, 10, 5);
 
     @ServiceConnection
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
@@ -59,31 +59,35 @@ abstract class CenarioDeAgenda extends Assertions {
         POSTGRES.start();
     }
 
+    /** Relogio unico do contexto: parado em {@link #AGORA} no inicio de cada teste. */
+    protected static final RelogioAjustavel RELOGIO = new RelogioAjustavel(AGORA);
+
     @TestConfiguration
     static class RelogioFixo {
         @Bean
         @Primary
         Clock relogioDaRegressao() {
-            return Clock.fixed(AGORA, ZoneOffset.UTC);
+            return RELOGIO;
         }
     }
 
     private static final AtomicInteger SEQUENCIA = new AtomicInteger();
 
-    @Autowired MockMvc mvc;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired UnidadeRepository unidades;
-    @Autowired ProfissionalRepository profissionais;
-    @Autowired ServicoRepository servicos;
-    @Autowired UsuarioRepository usuarios;
+    @Autowired protected MockMvc mvc;
+    @Autowired protected JdbcTemplate jdbc;
+    @Autowired protected UnidadeRepository unidades;
+    @Autowired protected ProfissionalRepository profissionais;
+    @Autowired protected ServicoRepository servicos;
+    @Autowired protected UsuarioRepository usuarios;
 
     /** Filial pronta para agendar: dois profissionais, um corte e uma conta por perfil interno. */
-    record Equipe(Unidade unidade, Profissional ana, Profissional bruno, Servico corte,
+    public record Equipe(Unidade unidade, Profissional ana, Profissional bruno, Servico corte,
                   Usuario admin, Usuario recepcao, Usuario contaAna) {
     }
 
     @BeforeEach
     void limparBanco() {
+        RELOGIO.reiniciar();
         jdbc.execute("TRUNCATE TABLE estabelecimento, unidade, usuario, cliente RESTART IDENTITY CASCADE");
     }
 
@@ -91,7 +95,7 @@ abstract class CenarioDeAgenda extends Assertions {
      * Cria a filial com Ana e Bruno trabalhando de segunda a sabado, 09:00-12:00
      * e 14:00-18:00, e o servico Corte (30 min, R$ 50,00, sem intervalo) para os dois.
      */
-    Equipe equipe(String nome) {
+    protected Equipe equipe(String nome) {
         Unidade unidade = unidades.save(new Unidade(nome));
         Profissional ana = profissionais.save(new Profissional("Ana " + nome, unidade));
         Profissional bruno = profissionais.save(new Profissional("Bruno " + nome, unidade));
@@ -108,23 +112,23 @@ abstract class CenarioDeAgenda extends Assertions {
                 conta(PerfilUsuario.PROFISSIONAL, unidade, ana));
     }
 
-    Servico servico(Unidade unidade, String nome, int duracao, int intervalo, Profissional... habilitados) {
+    protected Servico servico(Unidade unidade, String nome, int duracao, int intervalo, Profissional... habilitados) {
         Servico servico = new Servico(unidade, nome, duracao, new BigDecimal("50.00"));
         servico.setIntervaloMinutos(intervalo);
         servico.substituirProfissionais(Set.of(habilitados));
         return servicos.saveAndFlush(servico);
     }
 
-    void jornada(Profissional profissional, int diaSemana, String inicio, String fim) {
+    protected void jornada(Profissional profissional, int diaSemana, String inicio, String fim) {
         jdbc.update("insert into jornada_intervalo(profissional_id,dia_semana,hora_inicio,hora_fim) "
                 + "values (?,?,?::time,?::time)", profissional.getId(), diaSemana, inicio, fim);
     }
 
-    Usuario cliente(String nome) {
+    protected Usuario cliente(String nome) {
         return conta(PerfilUsuario.CLIENTE, null, null, nome);
     }
 
-    Usuario conta(PerfilUsuario perfil, Unidade unidade, Profissional profissional) {
+    protected Usuario conta(PerfilUsuario perfil, Unidade unidade, Profissional profissional) {
         return conta(perfil, unidade, profissional, perfil.name().toLowerCase());
     }
 
@@ -133,21 +137,21 @@ abstract class CenarioDeAgenda extends Assertions {
         return usuarios.save(new Usuario(nome, email, email, "x", perfil, EstadoConta.ATIVA, unidade, profissional));
     }
 
-    ResultActions como(Usuario quem, MockHttpServletRequestBuilder requisicao) throws Exception {
+    protected ResultActions como(Usuario quem, MockHttpServletRequestBuilder requisicao) throws Exception {
         return mvc.perform(requisicao.with(user(UsuarioPrincipal.from(quem))).with(csrf()));
     }
 
-    ResultActions como(Usuario quem, MockHttpServletRequestBuilder requisicao, String json) throws Exception {
+    protected ResultActions como(Usuario quem, MockHttpServletRequestBuilder requisicao, String json) throws Exception {
         return como(quem, requisicao.contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     /** Reserva pelo endpoint da filial com uma chave de idempotencia nova. */
-    ResultActions reservar(Usuario quem, Equipe equipe, Profissional profissional, LocalDateTime inicio)
+    protected ResultActions reservar(Usuario quem, Equipe equipe, Profissional profissional, LocalDateTime inicio)
             throws Exception {
         return reservar(quem, equipe, equipe.corte(), profissional, inicio, UUID.randomUUID());
     }
 
-    ResultActions reservar(Usuario quem, Equipe equipe, Servico servico, Profissional profissional,
+    protected ResultActions reservar(Usuario quem, Equipe equipe, Servico servico, Profissional profissional,
                            LocalDateTime inicio, UUID chave) throws Exception {
         String avulso = quem.getPerfil() == PerfilUsuario.CLIENTE ? "" : ",\"clienteNome\":\"Cliente de balcao\"";
         return como(quem, post("/api/unidades/{id}/agendamentos", equipe.unidade().getId())
@@ -157,7 +161,7 @@ abstract class CenarioDeAgenda extends Assertions {
     }
 
     /** Consulta publica de horarios, sem sessao. */
-    ResultActions horarios(Equipe equipe, Servico servico, LocalDate data, Profissional profissional)
+    protected ResultActions horarios(Equipe equipe, Servico servico, LocalDate data, Profissional profissional)
             throws Exception {
         MockHttpServletRequestBuilder consulta = get("/api/unidades/{u}/servicos/{s}/horarios",
                 equipe.unidade().getId(), servico.getId()).param("data", data.toString());
@@ -168,21 +172,21 @@ abstract class CenarioDeAgenda extends Assertions {
     }
 
     /** Inicios oferecidos pela consulta publica, no formato ISO da resposta. */
-    List<String> inicios(Equipe equipe, Servico servico, LocalDate data, Profissional profissional)
+    protected List<String> inicios(Equipe equipe, Servico servico, LocalDate data, Profissional profissional)
             throws Exception {
         return campo(horarios(equipe, servico, data, profissional).andExpect(status().isOk()).andReturn(),
                 "$.horarios[*].inicio");
     }
 
-    static long id(MvcResult resultado) throws Exception {
+    protected static long id(MvcResult resultado) throws Exception {
         return ((Number) JsonPath.read(resultado.getResponse().getContentAsString(), "$.id")).longValue();
     }
 
-    static <T> T campo(MvcResult resultado, String caminho) throws Exception {
+    protected static <T> T campo(MvcResult resultado, String caminho) throws Exception {
         return JsonPath.read(resultado.getResponse().getContentAsString(), caminho);
     }
 
-    int contar(String sql, Object... parametros) {
+    protected int contar(String sql, Object... parametros) {
         return jdbc.queryForObject(sql, Integer.class, parametros);
     }
 }

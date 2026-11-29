@@ -9,10 +9,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 /** Solta varias tarefas ao mesmo tempo, cada uma na propria thread, e junta os resultados. */
-final class Largada {
+public final class Largada {
 
     @FunctionalInterface
-    interface Tarefa<T> {
+    public interface Tarefa<T> {
         T executar(int indice) throws Exception;
     }
 
@@ -20,7 +20,7 @@ final class Largada {
     }
 
     /** Devolve os resultados na ordem dos indices de 0 a {@code quantidade - 1}. */
-    static <T> List<T> disputar(int quantidade, Tarefa<T> tarefa) throws Exception {
+    public static <T> List<T> disputar(int quantidade, Tarefa<T> tarefa) throws Exception {
         ExecutorService executor = Executors.newFixedThreadPool(quantidade);
         try {
             CountDownLatch sinal = new CountDownLatch(1);
