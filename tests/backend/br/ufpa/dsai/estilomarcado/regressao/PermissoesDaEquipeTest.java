@@ -80,6 +80,23 @@ class PermissoesDaEquipeTest extends MatrizDeAcesso {
                 centro.ana().getId()));
     }
 
+    @ParameterizedTest(name = "{0} consulta os dados internos da filial: {1}")
+    @CsvSource({"ANONIMO, 401", "DONO, 403", "PROFISSIONAL, 403", "RECEPCAO, 403", "ADMIN, 200",
+            "ADMIN_NORTE, 403"})
+    void dadosInternosDaFilial(String ator, int esperado) throws Exception {
+        assertEquals(esperado, responde(ator, get("/api/unidades/{u}", centro.unidade().getId())));
+    }
+
+    @ParameterizedTest(name = "{0} renomeia a filial: {1}")
+    @CsvSource({"ANONIMO, 401", "DONO, 403", "PROFISSIONAL, 403", "RECEPCAO, 403", "ADMIN, 200",
+            "ADMIN_NORTE, 403"})
+    void edicaoDaFilial(String ator, int esperado) throws Exception {
+        assertEquals(esperado, responde(ator, patch("/api/unidades/{u}", centro.unidade().getId()),
+                "{\"nome\":\"Centro Novo\",\"fusoHorario\":\"America/Sao_Paulo\"}"));
+        assertEquals(esperado == 200 ? "Centro Novo" : "Centro", jdbc.queryForObject(
+                "select nome from unidade where id=?", String.class, centro.unidade().getId()));
+    }
+
     @ParameterizedTest(name = "{0} lista a equipe interna: {1}")
     @CsvSource({"ANONIMO, 401", "DONO, 403", "PROFISSIONAL, 403", "RECEPCAO, 403", "ADMIN, 200",
             "ADMIN_NORTE, 403"})

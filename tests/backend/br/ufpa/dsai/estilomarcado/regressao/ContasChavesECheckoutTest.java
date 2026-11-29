@@ -139,6 +139,22 @@ class ContasChavesECheckoutTest extends CenarioDeAgenda {
     }
 
     @Test
+    void checkoutRecusaPreReservaExpiradaETokenDesconhecido() throws Exception {
+        PreReservaService.Criada hold = preReservas.criar(new PreReservaService.Pedido(centro.unidade().getId(),
+                centro.corte().getId(), SEGUNDA.atTime(14, 0)), UUID.randomUUID().toString());
+        jdbc.update("update pre_reserva set criado_em=clock_timestamp()-interval '20 minutes', "
+                + "expira_em=clock_timestamp()-interval '5 minutes' where id=?", hold.id());
+        como(joana, post("/api/checkout/pre-reservas/confirmacoes"),
+                "{\"token\":\"" + hold.checkoutUrl().split("#t=")[1] + "\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codigo").value("PRE_RESERVA_EXPIRADA"));
+        como(joana, post("/api/checkout/pre-reservas/confirmacoes"), "{\"token\":\"curto\"}")
+                .andExpect(status().isNotFound());
+        assertEquals(0, contar("select count(*) from atendimento"));
+        reservar(joana, centro, centro.ana(), SEGUNDA.atTime(14, 0)).andExpect(status().isCreated());
+    }
+
+    @Test
     void checkoutRecusaPreReservaCujoServicoMudou() throws Exception {
         PreReservaService.Criada hold = preReservas.criar(new PreReservaService.Pedido(centro.unidade().getId(),
                 centro.corte().getId(), SEGUNDA.atTime(11, 0)), UUID.randomUUID().toString());
