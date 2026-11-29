@@ -125,6 +125,36 @@ Esta entrega não altera código de produção nem migrations.
     serviço com ou sem filtro de profissional e reserva um dos horários
     oferecidos.
 
+### Outros caminhos que usam o mesmo núcleo
+
+21. Em cada início da grade de 15 minutos de um dia, a reserva e o
+    reagendamento são aceitos se, e somente se, a consulta pública (ou as
+    opções de reagendamento) ofereceu aquele início.
+22. O MCP devolve os mesmos horários e serviços agendáveis da consulta
+    pública, exige a chave do serviço e, sem conta, cria uma pré-reserva que
+    ocupa o horário.
+23. A lista de espera só aceita preferências dentro do horizonte, e aceitar
+    uma oferta ou fazer um encaixe pela recepção passa de novo pelo motor:
+    um horário tomado ou bloqueado é recusado.
+24. Em fusos com horário de verão, a agenda não oferece nem aceita início ou
+    fim em hora inexistente ou repetida.
+25. Confirmar e cancelar são idempotentes e registram um evento só. Reserva
+    cancelada não é confirmada nem reagendada, e nada muda depois do início
+    do atendimento.
+26. A recepção reserva para cliente avulso por nome (2 a 120 caracteres) e
+    telefone opcional (até 20), ou por um cliente que já reservou na filial,
+    nunca pelos dois ao mesmo tempo.
+27. Regras inválidas ou duplicadas (jornada, exceção, afastamento, feriado,
+    bloqueio) são recusadas e a agenda continua igual.
+
+### Inconsistência encontrada
+
+O painel do profissional (`AgendaAtendimentoResponse`) mostra o nome
+**atual** do serviço (`atendimento.getServico().getNome()`), e não o nome
+acordado (`servicoNome`). O fim do atendimento usa a duração acordada,
+como deveria. Como esta entrega não altera código de produção, os testes
+fixam só a duração, e a correção do nome fica para uma issue própria.
+
 ## Modelo de dados
 
 Nenhuma mudança. Os testes de integração usam o PostgreSQL real com as
@@ -136,7 +166,8 @@ Nenhuma rota nova nem alterada. Os testes exercitam as rotas existentes de
 `AgendamentoController`, `MotorDisponibilidadeController`,
 `DisponibilidadeController`, `MinhaDisponibilidadeController`,
 `ServicoController`, `FilialController`, `UsuarioInternoController`,
-`PainelProfissionalController` e `PreReservaController`.
+`PainelProfissionalController`, `PreReservaController`,
+`ListaEsperaController` e `McpInternalController`.
 
 ## Telas
 
@@ -154,6 +185,9 @@ Nenhuma.
   as classes.
 - Os testes de concorrência usam um `CountDownLatch` para soltar as threads
   juntas, contam sucessos e falhas e conferem o estado final do banco.
+- O agendador da lista de espera expira solicitações pelo relógio do banco,
+  e não pelo relógio fixo dos testes. Por isso os testes registram a oferta
+  direto na tabela e exercitam o aceite e o encaixe, que passam pelo motor.
 
 ## O que não pode quebrar
 
