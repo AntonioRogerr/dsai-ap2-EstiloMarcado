@@ -1,0 +1,117 @@
+package br.ufpa.dsai.estilomarcado.agendamento;
+
+import java.time.Clock;
+import java.time.Instant;
+
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import br.ufpa.dsai.estilomarcado.agendamento.AgendamentoService.Resposta;
+import br.ufpa.dsai.estilomarcado.agendamento.model.Atendimento;
+import br.ufpa.dsai.estilomarcado.agendamento.model.AtendimentoStatus;
+import br.ufpa.dsai.estilomarcado.agendamento.repository.AtendimentoRepository;
+import br.ufpa.dsai.estilomarcado.autenticacao.model.PerfilUsuario;
+import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
+import br.ufpa.dsai.estilomarcado.autenticacao.repository.UsuarioRepository;
+import br.ufpa.dsai.estilomarcado.autenticacao.security.UsuarioAtual;
+import br.ufpa.dsai.estilomarcado.autenticacao.security.UsuarioPrincipal;
+import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoException;
+
+/**
+ * Registro de comparecimento: depois do inicio, a equipe marca se o cliente
+ * compareceu ({@code REALIZADO}) ou faltou ({@code NAO_COMPARECEU}).
+ */
+@Service
+public class ComparecimentoService {
+
+    static final int LIMITE_TEXTO = 500;
+
+    private final AgendamentoService agenda;
+    private final AtendimentoRepository atendimentos;
+    private final UsuarioRepository usuarios;
+    private final UsuarioAtual atual;
+    private final Clock clock;
+
+    public ComparecimentoService(AgendamentoService agenda, AtendimentoRepository atendimentos,
+                                 UsuarioRepository usuarios, UsuarioAtual atual, Clock clock) {
+        this.agenda = agenda;
+        this.atendimentos = atendimentos;
+        this.usuarios = usuarios;
+        this.atual = atual;
+        this.clock = clock;
+    }
+
+    /**
+     * Registra o resultado de um atendimento em aberto cujo inicio ja chegou.
+     * Repetir o resultado ja gravado nao muda nada.
+     */
+    @Transactional
+    public Resposta registrar(Long id, AtendimentoStatus resultado, String observacao) {
+        UsuarioPrincipal sessao = atual.get();
+        exigirResultado(resultado);
+        String texto = textoOpcional(observacao, "observacao");
+        Atendimento a = agenda.travarAtendimento(id);
+        exigirRegistrador(sessao, a);
+        if (a.getStatus() == resultado) {
+            return agenda.resposta(a, sessao);
+        }
+        if (a.getStatus() == AtendimentoStatus.CANCELADO) {
+            throw new AgendamentoConflitoException("AGENDAMENTO_CANCELADO", "agendamento cancelado");
+        }
+        if (a.getStatus().registrado()) {
+            throw new AgendamentoConflitoException("COMPARECIMENTO_JA_REGISTRADO",
+                    "comparecimento ja registrado; use a correcao");
+        }
+        Instant agora = clock.instant();
+        if (a.inicioNoTempo().isAfter(agora)) {
+            throw new AgendamentoConflitoException("AGENDAMENTO_NAO_INICIADO", "agendamento ainda nao iniciado");
+        }
+        AtendimentoStatus anterior = a.getStatus();
+        Usuario autor = usuarios.getReferenceById(sessao.id());
+        a.registrarComparecimento(resultado, autor, agora, texto);
+        atendimentos.flush();
+        agenda.gravarEvento(a, autor, tipoDoRegistro(resultado), anterior, a.getInicio(), null);
+        return agenda.resposta(a, sessao);
+    }
+
+    static String tipoDoRegistro(AtendimentoStatus resultado) {
+        return resultado == AtendimentoStatus.REALIZADO ? "COMPARECIMENTO" : "FALTA";
+    }
+
+    /**
+     * Profissional so na propria agenda; recepcao e administrador na propria
+     * filial. Atendimento fora do alcance da sessao responde como inexistente.
+     */
+    static void exigirRegistrador(UsuarioPrincipal sessao, Atendimento a) {
+        PerfilUsuario perfil = sessao.perfil();
+        if (perfil == PerfilUsuario.CLIENTE) {
+            throw new AccessDeniedException("acesso negado");
+        }
+        boolean mesmaFilial = a.getProfissional().getUnidade().getId().equals(sessao.unidadeId());
+        boolean alcance = perfil == PerfilUsuario.PROFISSIONAL
+                ? mesmaFilial && a.getProfissional().getId().equals(sessao.profissionalId())
+                : mesmaFilial;
+        if (!alcance) {
+            throw new RecursoNaoEncontradoException("agendamento nao encontrado");
+        }
+    }
+
+    static void exigirResultado(AtendimentoStatus resultado) {
+        if (resultado == null || !resultado.registrado()) {
+            throw new IllegalArgumentException("resultado deve ser REALIZADO ou NAO_COMPARECEU");
+        }
+    }
+
+    /** Apara o texto; vazio vira nulo e mais de 500 caracteres e recusado. */
+    static String textoOpcional(String texto, String campo) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        String limpo = texto.trim();
+        if (limpo.length() > LIMITE_TEXTO) {
+            throw new IllegalArgumentException(campo + " excede " + LIMITE_TEXTO + " caracteres");
+        }
+        return limpo;
+    }
+}
