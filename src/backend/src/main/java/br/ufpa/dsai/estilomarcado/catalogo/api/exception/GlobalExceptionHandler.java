@@ -116,6 +116,14 @@ public class GlobalExceptionHandler {
                 .body(new ErroResponse(HttpStatus.FORBIDDEN.value(), "acesso negado"));
     }
 
+    /** Upload acima do limite do multipart: barrado antes de chegar ao controller. */
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErroResponse> handleArquivoGrande(
+            org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(new ErroResponse(HttpStatus.PAYLOAD_TOO_LARGE.value(), "a imagem deve ter no maximo 2 MB"));
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErroResponse> handleJsonInvalido(HttpMessageNotReadableException ex) {
         return ResponseEntity.badRequest()

@@ -112,6 +112,30 @@ public class FotoVariacaoService {
         depoisDaTransacao(() -> armazenamento.apagar(arquivo), () -> { });
     }
 
+    /**
+     * Bytes da foto. O publico so recebe foto de variacao visivel; quem
+     * administra a filial recebe qualquer uma dela. Sem acesso, ou com o
+     * arquivo ausente, responde 404.
+     */
+    @Transactional(readOnly = true)
+    public ConteudoDeFoto conteudo(Long fotoId, boolean administraAFilial) {
+        FotoVariacao foto = buscarFoto(fotoId);
+        boolean publica = visivelAoPublico(foto.getVariacao());
+        if (!publica && !administraAFilial) {
+            throw new RecursoNaoEncontradoException("foto " + fotoId + " nao encontrada");
+        }
+        byte[] bytes = armazenamento.ler(foto.getArquivo())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("foto " + fotoId + " nao encontrada"));
+        return new ConteudoDeFoto(bytes, foto.getTipoConteudo(), "\"" + foto.getArquivo() + "\"", publica);
+    }
+
+    /**
+     * Conteudo servido em {@code GET /api/fotos/{id}/conteudo}. O ETag e o nome
+     * do arquivo: os bytes de um nome nunca mudam, entao ele identifica a versao.
+     */
+    public record ConteudoDeFoto(byte[] bytes, String tipoConteudo, String etag, boolean publica) {
+    }
+
     /** Filial dona da foto, para o controller conferir a permissao. */
     @Transactional(readOnly = true)
     public Long unidadeDaFoto(Long fotoId) {

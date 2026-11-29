@@ -22,7 +22,7 @@ public class ArmazenamentoLocalDeFotos implements ArmazenamentoDeFotos {
 
     private final Path pasta;
 
-    public ArmazenamentoLocalDeFotos(@Value("${app.fotos.diretorio:./dados/fotos}") String diretorio) {
+    public ArmazenamentoLocalDeFotos(@Value("${app.fotos.diretorio:${java.io.tmpdir}/estilo-marcado-fotos}") String diretorio) {
         this.pasta = Path.of(diretorio).toAbsolutePath().normalize();
     }
 
