@@ -5,24 +5,17 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.time.*;
+import java.util.*;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
+import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoException;
-import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RegraDeNegocioException;
+import br.ufpa.dsai.estilomarcado.catalogo.api.exception.*;
 import br.ufpa.dsai.estilomarcado.catalogo.model.*;
 import br.ufpa.dsai.estilomarcado.catalogo.repository.VariacaoServicoRepository;
 
