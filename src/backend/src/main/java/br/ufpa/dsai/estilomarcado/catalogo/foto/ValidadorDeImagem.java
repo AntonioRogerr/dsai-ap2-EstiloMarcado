@@ -80,6 +80,11 @@ public final class ValidadorDeImagem {
         }
     }
 
+    /** Grava a imagem no formato do tipo informado ({@code image/jpeg} ou {@code image/png}). */
+    static byte[] gravar(BufferedImage imagem, String tipoConteudo) {
+        return regravar(imagem, Formato.doTipo(tipoConteudo));
+    }
+
     private static byte[] regravar(BufferedImage imagem, Formato formato) {
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
         ImageWriter escritor = ImageIO.getImageWritersByFormatName(formato.nomeImageIo).next();
@@ -119,6 +124,15 @@ public final class ValidadorDeImagem {
         Formato(String nomeImageIo, String tipoConteudo) {
             this.nomeImageIo = nomeImageIo;
             this.tipoConteudo = tipoConteudo;
+        }
+
+        static Formato doTipo(String tipoConteudo) {
+            for (Formato formato : values()) {
+                if (formato.tipoConteudo.equals(tipoConteudo)) {
+                    return formato;
+                }
+            }
+            throw new IllegalArgumentException("tipo de imagem nao suportado: " + tipoConteudo);
         }
 
         static Formato dos(byte[] bytes) {
