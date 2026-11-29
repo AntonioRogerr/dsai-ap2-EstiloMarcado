@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
 import { AuthService } from './auth.service';
+import { resumoComparecimento, rotuloTaxaComparecimento } from './comparecimento-apresentacao';
 import { formatarData as dataLocal, formatarDataHora as dataHoraLocal } from './data-apresentacao';
 import { EstadoListaComponent } from './estado-lista.component';
 import { FiltroAtivo, classificarLista, orientacaoVazia, parametrosFiltrosUrl }
@@ -24,11 +25,12 @@ interface Notificacao { id: number; tipo: string; referenciaTipo: string; refere
   criadoEm: string; lidoEm: string | null; }
 interface Indicadores { agendados: number; confirmados: number; cancelados: number; criacoes: number;
   confirmacoes: number; cancelamentos: number; reagendamentos: number; encaixes: number;
-  solicitacoesAtivas: number; }
+  solicitacoesAtivas: number; realizados: number; naoCompareceu: number; pendentesRegistro: number;
+  correcoesRegistro: number; }
 interface Relatorio { geradoEm: string; fusoHorario: string; total: Indicadores;
   dias: { data: string; indicadores: Indicadores }[]; }
 interface Evento { id: number; tipo: string; ocorridoEm: string; estadoAnterior: string | null;
-  estadoNovo: string; inicioAnterior: string | null; inicioNovo: string; }
+  estadoNovo: string; inicioAnterior: string | null; inicioNovo: string; motivo: string | null; }
 interface PreferenciasNotificacao { lembretes: boolean; avisosLista: boolean; }
 
 const formatadoresInstante = new Map<string, Intl.DateTimeFormat>();
@@ -588,7 +590,8 @@ export class NotificacoesComponent {
         <article><div><strong>{{ evento.tipo }}</strong><small>{{ instanteLocal(evento.ocorridoEm) }} ·
           {{ evento.estadoAnterior || 'Novo' }} → {{ evento.estadoNovo }}</small>
           <small>Horário: {{ evento.inicioAnterior ? dataHoraLocal(evento.inicioAnterior) : '—' }}
-            → {{ dataHoraLocal(evento.inicioNovo) }}</small></div></article>
+            → {{ dataHoraLocal(evento.inicioNovo) }}</small>
+          @if (evento.motivo) { <small>Motivo: {{ evento.motivo }}</small> }</div></article>
       } @empty { <p class="muted-copy">Nenhum evento encontrado.</p> }
     </div></section>
     <a routerLink="/meus-agendamentos" class="button ghost">Voltar aos agendamentos</a>
@@ -913,6 +916,11 @@ export class FilaEquipeComponent {
           <p>Agendados: <strong>{{ r.total.agendados }}</strong></p>
           <p>Confirmados: <strong>{{ r.total.confirmados }}</strong></p>
           <p>Cancelados: <strong>{{ r.total.cancelados }}</strong></p>
+          <p>Realizados: <strong>{{ r.total.realizados }}</strong></p>
+          <p>Faltas: <strong>{{ r.total.naoCompareceu }}</strong></p>
+          <p>Pendentes de registro: <strong>{{ r.total.pendentesRegistro }}</strong></p>
+          <p>Comparecimento: <strong>{{ taxaComparecimento(r.total) }}</strong></p>
+          <p>Correções de registro: <strong>{{ r.total.correcoesRegistro }}</strong></p>
           <p>Encaixes: <strong>{{ r.total.encaixes }}</strong></p>
           <p>Solicitações ativas: <strong>{{ r.total.solicitacoesAtivas }}</strong></p>
           <p>Criações / confirmações / cancelamentos / reagendamentos:
@@ -920,13 +928,15 @@ export class FilaEquipeComponent {
               {{ r.total.cancelamentos }} / {{ r.total.reagendamentos }}</strong></p>
         </div>
         <p class="muted-copy">Estados contam reservas pelo dia atual da agenda. Atividades contam eventos
-          pelo dia em que ocorreram. Encaixes são criações originadas da lista; solicitações ativas
+          pelo dia em que ocorreram. Pendentes de registro são agendados ou confirmados que já
+          começaram sem o registro de comparecimento; o comparecimento considera só os atendimentos
+          com resultado registrado. Encaixes são criações originadas da lista; solicitações ativas
           representam um retrato de agora e não são distribuídas por dia.</p>
         <h3>Por dia</h3><div class="user-list">
           @for (dia of r.dias; track dia.data) {
             <article><strong>{{ dataLocal(dia.data) }}</strong><span>Agendados {{ dia.indicadores.agendados }} ·
               Confirmados {{ dia.indicadores.confirmados }} · Cancelados {{ dia.indicadores.cancelados }} ·
-              Encaixes {{ dia.indicadores.encaixes }}</span></article>
+              Encaixes {{ dia.indicadores.encaixes }} · {{ resumoComparecimento(dia.indicadores) }}</span></article>
           }
         </div>
       </section>
@@ -936,6 +946,8 @@ export class FilaEquipeComponent {
 })
 export class RelatorioOperacionalComponent {
   readonly formatarFuso = formatarFuso;
+  readonly resumoComparecimento = resumoComparecimento;
+  readonly taxaComparecimento = rotuloTaxaComparecimento;
   readonly dataLocal = dataLocal;
   private readonly api = inject(OperacaoApi);
   private readonly auth = inject(AuthService);
