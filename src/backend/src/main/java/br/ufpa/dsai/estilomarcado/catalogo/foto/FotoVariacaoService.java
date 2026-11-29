@@ -1,0 +1,139 @@
+package br.ufpa.dsai.estilomarcado.catalogo.foto;
+
+import java.time.Clock;
+import java.util.List;
+
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoException;
+import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RegraDeNegocioException;
+import br.ufpa.dsai.estilomarcado.catalogo.model.VariacaoServico;
+import br.ufpa.dsai.estilomarcado.catalogo.repository.VariacaoServicoRepository;
+
+/**
+ * Fotos das variacoes. A permissao do administrador da filial e conferida no
+ * controller; aqui ficam as regras do dado. Toda mudanca trava antes a linha
+ * da variacao, para o limite de fotos e a capa valerem tambem com envios
+ * simultaneos.
+ */
+@Service
+public class FotoVariacaoService {
+
+    public static final int LIMITE_POR_VARIACAO = 8;
+    static final int TEXTO_MINIMO = 3;
+    static final int TEXTO_MAXIMO = 200;
+
+    private final FotoVariacaoRepository fotos;
+    private final VariacaoServicoRepository variacoes;
+    private final ArmazenamentoDeFotos armazenamento;
+    private final Clock clock;
+
+    public FotoVariacaoService(FotoVariacaoRepository fotos, VariacaoServicoRepository variacoes,
+                               ArmazenamentoDeFotos armazenamento, Clock clock) {
+        this.fotos = fotos;
+        this.variacoes = variacoes;
+        this.armazenamento = armazenamento;
+        this.clock = clock;
+    }
+
+    /**
+     * Valida, regrava e guarda a imagem. A primeira foto da variacao vira a
+     * capa; as seguintes entram depois da ultima na ordem.
+     */
+    @Transactional
+    public FotoVariacaoResponse enviar(Long variacaoId, byte[] arquivo, String textoAlternativo) {
+        String texto = textoAlternativo(textoAlternativo);
+        VariacaoServico variacao = travarVariacao(variacaoId);
+        long existentes = fotos.countByVariacaoId(variacaoId);
+        if (existentes >= LIMITE_POR_VARIACAO) {
+            throw new RegraDeNegocioException("cada variacao aceita no maximo " + LIMITE_POR_VARIACAO + " fotos");
+        }
+        ImagemValidada imagem = ValidadorDeImagem.validar(arquivo);
+
+        String nome = ArmazenamentoDeFotos.novoNome();
+        armazenamento.gravar(nome, imagem.bytes());
+        // Se a transacao for desfeita, o arquivo ja gravado nao fica orfao.
+        depoisDaTransacao(() -> { }, () -> armazenamento.apagar(nome));
+
+        FotoVariacao foto = new FotoVariacao(variacao, nome, imagem, texto, fotos.maiorOrdem(variacaoId) + 1,
+                clock.instant());
+        foto.marcarCapa(existentes == 0);
+        return FotoVariacaoResponse.from(fotos.save(foto));
+    }
+
+    /** Fotos de qualquer variacao, ativa ou nao, para o administrador. */
+    @Transactional(readOnly = true)
+    public List<FotoVariacaoResponse> listarTodas(Long variacaoId) {
+        buscarVariacao(variacaoId);
+        return listar(variacaoId);
+    }
+
+    /** Fotos que o publico ve: so de variacao ativa de servico agendavel. */
+    @Transactional(readOnly = true)
+    public List<FotoVariacaoResponse> listarPublicas(Long variacaoId) {
+        if (!visivelAoPublico(buscarVariacao(variacaoId))) {
+            throw new RecursoNaoEncontradoException("variacao nao encontrada");
+        }
+        return listar(variacaoId);
+    }
+
+    /** Filial da variacao, para o controller conferir a permissao. */
+    @Transactional(readOnly = true)
+    public Long unidadeDaVariacao(Long variacaoId) {
+        return buscarVariacao(variacaoId).getServico().getUnidade().getId();
+    }
+
+    static boolean visivelAoPublico(VariacaoServico variacao) {
+        return variacao.isAtiva() && variacao.getServico().isAgendavel();
+    }
+
+    VariacaoServico travarVariacao(Long variacaoId) {
+        VariacaoServico variacao = variacoes.travar(variacaoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("variacao " + variacaoId + " nao encontrada"));
+        if (!variacao.getServico().getUnidade().isAtiva()) {
+            throw new AccessDeniedException("filial inativa");
+        }
+        return variacao;
+    }
+
+    static String textoAlternativo(String texto) {
+        String aparado = texto == null ? "" : texto.trim();
+        if (aparado.length() < TEXTO_MINIMO || aparado.length() > TEXTO_MAXIMO) {
+            throw new IllegalArgumentException("textoAlternativo deve ter entre " + TEXTO_MINIMO + " e "
+                    + TEXTO_MAXIMO + " caracteres");
+        }
+        return aparado;
+    }
+
+    /**
+     * Roda {@code aoConfirmar} depois do commit e {@code aoDesfazer} depois de
+     * um rollback. Fora de transacao (testes de unidade), confirma na hora.
+     */
+    static void depoisDaTransacao(Runnable aoConfirmar, Runnable aoDesfazer) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            aoConfirmar.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                (status == STATUS_COMMITTED ? aoConfirmar : aoDesfazer).run();
+            }
+        });
+    }
+
+    private List<FotoVariacaoResponse> listar(Long variacaoId) {
+        return fotos.findByVariacaoIdOrderByOrdemAscIdAsc(variacaoId).stream()
+                .map(FotoVariacaoResponse::from)
+                .toList();
+    }
+
+    private VariacaoServico buscarVariacao(Long variacaoId) {
+        return variacoes.findById(variacaoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("variacao " + variacaoId + " nao encontrada"));
+    }
+}
