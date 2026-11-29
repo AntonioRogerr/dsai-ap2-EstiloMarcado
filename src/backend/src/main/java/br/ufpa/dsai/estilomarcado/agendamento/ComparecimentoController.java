@@ -42,6 +42,11 @@ public class ComparecimentoController {
                 .body(service.corrigir(id, pedido.resultado(), pedido.motivo()));
     }
 
+    @GetMapping("/api/agendamentos/{id}/comparecimento/historico")
+    public ResponseEntity<List<ComparecimentoService.EventoDeRegistro>> historico(@PathVariable Long id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.historico(id));
+    }
+
     @GetMapping("/api/unidades/{unidadeId}/comparecimentos/pendentes")
     public ResponseEntity<List<Resposta>> pendentesDaUnidade(@PathVariable Long unidadeId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
