@@ -8,7 +8,9 @@ ALTER TABLE foto_variacao ADD CONSTRAINT uk_foto_variacao_arquivo_miniatura UNIQ
 
 ALTER TABLE foto_variacao ADD CONSTRAINT ck_foto_variacao_miniatura CHECK (
     (arquivo_miniatura IS NULL AND largura_miniatura IS NULL AND altura_miniatura IS NULL)
-    OR (arquivo_miniatura IS NOT NULL
+    -- Os IS NOT NULL sao necessarios: um CHECK que da NULL passa, e
+    -- "NULL BETWEEN 1 AND 400" da NULL.
+    OR (arquivo_miniatura IS NOT NULL AND largura_miniatura IS NOT NULL AND altura_miniatura IS NOT NULL
         AND largura_miniatura BETWEEN 1 AND 400 AND altura_miniatura BETWEEN 1 AND 400
         AND largura_miniatura <= largura AND altura_miniatura <= altura)
 );
