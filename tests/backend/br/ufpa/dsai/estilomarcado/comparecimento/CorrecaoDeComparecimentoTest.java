@@ -1,14 +1,11 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.Map;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -17,15 +14,9 @@ import br.ufpa.dsai.estilomarcado.agendamento.ComparecimentoService;
 /** Correcao do registro dentro do prazo, com motivo e auditoria. */
 class CorrecaoDeComparecimentoTest extends CenarioDeComparecimento {
 
-    private static final LocalDateTime DEZ_HORAS = SEGUNDA.atTime(10, 0);
-
-    private Equipe centro;
-    private long reserva;
-
     @BeforeEach
     void registrarFalta() throws Exception {
-        centro = equipe("Centro");
-        reserva = reserva(cliente("Joana"), centro, centro.ana(), DEZ_HORAS);
+        reservaDaJoanaAsDez();
         chegarEm(DEZ_HORAS.plusMinutes(20));
         registrar(centro.recepcao(), reserva, "NAO_COMPARECEU", "nao chegou").andExpect(status().isOk());
     }

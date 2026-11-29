@@ -1,15 +1,12 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
@@ -26,15 +23,11 @@ import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
  */
 class AgendaComResultadoRegistradoTest extends CenarioDeComparecimento {
 
-    private static final LocalDateTime DEZ_HORAS = SEGUNDA.atTime(10, 0);
     private static final String DEZ_E_QUINZE = "2026-10-05T10:15:00";
     private static final String DEZ_E_MEIA = "2026-10-05T10:30:00";
 
-    private Equipe centro;
     private Usuario pedro;
-    private Usuario joana;
     private UUID chaveDaReserva;
-    private long reserva;
     private long solicitacao;
 
     @BeforeEach

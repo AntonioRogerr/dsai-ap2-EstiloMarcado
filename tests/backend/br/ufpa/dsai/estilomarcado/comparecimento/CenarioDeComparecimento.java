@@ -3,8 +3,7 @@ package br.ufpa.dsai.estilomarcado.comparecimento;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.time.*;
 
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -19,6 +18,19 @@ import br.ufpa.dsai.estilomarcado.regressao.CenarioDeAgenda;
 abstract class CenarioDeComparecimento extends CenarioDeAgenda {
 
     static final ZoneId SAO_PAULO = ZoneId.of("America/Sao_Paulo");
+    static final LocalDateTime DEZ_HORAS = SEGUNDA.atTime(10, 0);
+
+    /** Preenchidos por {@link #reservaDaJoanaAsDez()}. */
+    Equipe centro;
+    Usuario joana;
+    long reserva;
+
+    /** Cenario mais comum: no Centro, Joana reservou com a Ana as 10:00 de segunda. */
+    void reservaDaJoanaAsDez() throws Exception {
+        centro = equipe("Centro");
+        joana = cliente("Joana");
+        reserva = reserva(joana, centro, centro.ana(), DEZ_HORAS);
+    }
 
     /** Leva o relogio ao horario local de Sao Paulo informado. */
     void chegarEm(LocalDateTime local) {

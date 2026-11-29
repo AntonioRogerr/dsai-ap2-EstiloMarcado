@@ -1,14 +1,9 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import java.time.LocalDateTime;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.test.web.servlet.ResultActions;
 
 import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
@@ -16,15 +11,9 @@ import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
 /** Auditoria do comparecimento: quem registrou, quando, o que mudou e por que. */
 class HistoricoDeComparecimentoTest extends CenarioDeComparecimento {
 
-    private static final LocalDateTime DEZ_HORAS = SEGUNDA.atTime(10, 0);
-
-    private Equipe centro;
-    private long reserva;
-
     @BeforeEach
     void reservar() throws Exception {
-        centro = equipe("Centro");
-        reserva = reserva(cliente("Joana"), centro, centro.ana(), DEZ_HORAS);
+        reservaDaJoanaAsDez();
         como(centro.recepcao(), post("/api/agendamentos/{id}/confirmacoes", reserva)).andExpect(status().isOk());
     }
 
