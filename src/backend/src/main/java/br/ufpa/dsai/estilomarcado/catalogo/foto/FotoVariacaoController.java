@@ -81,7 +81,22 @@ public class FotoVariacaoController {
     public ResponseEntity<byte[]> conteudo(@PathVariable Long fotoId,
                                            @RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false)
                                            String versaoDoNavegador) {
-        ConteudoDeFoto conteudo = fotos.conteudo(fotoId, usuarioAtual.administraUnidade(fotos.unidadeDaFoto(fotoId)));
+        return servir(fotos.conteudo(fotoId, administraAFilialDa(fotoId)), versaoDoNavegador);
+    }
+
+    /** Miniatura de ate 400 px, com as mesmas regras e cabecalhos do conteudo. */
+    @GetMapping("/fotos/{fotoId}/miniatura")
+    public ResponseEntity<byte[]> miniatura(@PathVariable Long fotoId,
+                                            @RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false)
+                                            String versaoDoNavegador) {
+        return servir(fotos.miniatura(fotoId, administraAFilialDa(fotoId)), versaoDoNavegador);
+    }
+
+    private boolean administraAFilialDa(Long fotoId) {
+        return usuarioAtual.administraUnidade(fotos.unidadeDaFoto(fotoId));
+    }
+
+    private static ResponseEntity<byte[]> servir(ConteudoDeFoto conteudo, String versaoDoNavegador) {
         CacheControl cache = conteudo.publica()
                 ? CacheControl.maxAge(CACHE_PUBLICO).cachePublic()
                 : CacheControl.noStore();

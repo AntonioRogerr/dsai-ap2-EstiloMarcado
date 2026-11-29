@@ -72,6 +72,42 @@ class FotoVariacaoIntegrationTest extends ApiDoCatalogoTeste {
     }
 
     @Test
+    void fotoGrandeTemMiniaturaDe400PxEAPequenaUsaAPropriaOriginal() throws Exception {
+        long grande = idDe(foto(ImagensDeTeste.png(1200, 800), "Foto grande")
+                .andExpect(jsonPath("$.urlMiniatura", matchesPattern("/api/fotos/\\d+/miniatura")))
+                .andReturn().getResponse().getContentAsString());
+        long pequena = idDe(foto(ImagensDeTeste.png(300, 200), "Foto pequena").andReturn().getResponse()
+                .getContentAsString());
+
+        assertArrayEquals(new int[] {400, 267}, dimensoes("/api/fotos/{id}/miniatura", grande));
+        assertArrayEquals(new int[] {1200, 800}, dimensoes("/api/fotos/{id}/conteudo", grande));
+        assertArrayEquals(new int[] {300, 200}, dimensoes("/api/fotos/{id}/miniatura", pequena));
+        mvc.perform(get("/api/fotos/{id}/miniatura", grande).with(cliente()))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Cache-Control", containsString("public")));
+    }
+
+    @Test
+    void miniaturaSegueAsRegrasDoConteudo() throws Exception {
+        long foto = idDe(foto(ImagensDeTeste.png(1200, 800), "Foto grande").andReturn().getResponse()
+                .getContentAsString());
+        String etag = mvc.perform(get("/api/fotos/{id}/miniatura", foto).with(cliente()))
+                .andReturn().getResponse().getHeader("ETag");
+        assertNotEquals(etag, mvc.perform(get("/api/fotos/{id}/conteudo", foto).with(cliente()))
+                .andReturn().getResponse().getHeader("ETag"));
+        mvc.perform(get("/api/fotos/{id}/miniatura", foto).with(cliente()).header("If-None-Match", etag))
+                .andExpect(status().isNotModified());
+
+        mvc.perform(patch("/api/variacoes/{id}/desativar", degrade).with(administradorDa(centro.getId())).with(csrf()))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/fotos/{id}/miniatura", foto).with(cliente())).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/fotos/{id}", foto).with(administradorDa(centro.getId())).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/fotos/{id}/miniatura", foto).with(administradorDa(centro.getId())))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void navegadorComAVersaoAtualRecebe304SemCorpo() throws Exception {
         long foto = idDe(foto(ImagensDeTeste.png(300, 300), "Vista frontal").andReturn().getResponse()
                 .getContentAsString());
@@ -228,6 +264,13 @@ class FotoVariacaoIntegrationTest extends ApiDoCatalogoTeste {
     private ResultActions foto(byte[] bytes, String textoAlternativo) throws Exception {
         return mvc.perform(multipart("/api/variacoes/{id}/fotos", degrade).file(arquivo(bytes))
                 .param("textoAlternativo", textoAlternativo).with(administradorDa(centro.getId())).with(csrf()));
+    }
+
+    private int[] dimensoes(String rota, long foto) throws Exception {
+        byte[] bytes = mvc.perform(get(rota, foto).with(cliente())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        var imagem = ImageIO.read(new ByteArrayInputStream(bytes));
+        return new int[] {imagem.getWidth(), imagem.getHeight()};
     }
 
     private ResultActions listarComoAdmin() throws Exception {
