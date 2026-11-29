@@ -67,7 +67,13 @@ class JanelasEmLoteTest {
                                 TERCA.plusDays(9))),
                 cenario("feriado", e -> e.regras().feriado(TERCA)),
                 cenario("bloqueio do dia inteiro da filial", e -> e.regras().bloqueioDiaInteiro(null, TERCA)),
-                cenario("filial inativa", e -> e.regras().unidade.setAtiva(false)));
+                cenario("filial inativa", e -> e.regras().unidade.setAtiva(false)),
+                cenario("folga de um e bloqueio de outro", e -> e.regras().folga(e.bruno(), TERCA)
+                        .bloqueio(e.ana(), TERCA, "09:00", "18:00")),
+                cenario("jornadas especiais para todos", e -> e.regras()
+                        .jornadaEspecial(e.ana(), TERCA, "06:00", "07:00")
+                        .jornadaEspecial(e.bruno(), TERCA, "20:00", "22:00")
+                        .jornadaEspecial(e.carla(), TERCA, "12:00", "12:30")));
     }
 
     @ParameterizedTest(name = "{0}")

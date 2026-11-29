@@ -58,7 +58,12 @@ class GradeDeHorariosTest {
             "90, 7",
             "170, 1",
             "180, 1",
-            "181, 0"
+            "181, 0",
+            "25, 11",
+            "35, 10",
+            "100, 6",
+            "120, 5",
+            "165, 2"
     })
     void quantidadeDeIniciosDependeDaDuracao(int duracao, int esperado) {
         List<LocalDateTime> horarios = manha(janela(LocalTime.of(9, 0), LocalTime.NOON), List.of(), duracao, 0);
@@ -76,6 +81,26 @@ class GradeDeHorariosTest {
                 new JanelaTrabalho(LocalTime.of(14, 0), LocalTime.of(15, 0))), List.of(), 30, 0);
         assertEquals(List.of(DATA.atTime(9, 0), DATA.atTime(9, 15), DATA.atTime(9, 30),
                 DATA.atTime(14, 0), DATA.atTime(14, 15), DATA.atTime(14, 30)), horarios);
+    }
+
+    @Test
+    void intervaloDoCandidatoPrecisaCaberAntesDaProximaOcupacao() {
+        List<LocalDateTime> horarios = manha(janela(LocalTime.of(9, 0), LocalTime.NOON),
+                List.of(new Ocupacao(DATA.atTime(9, 0), 30, 0), new Ocupacao(DATA.atTime(10, 30), 30, 0)), 30, 30);
+        assertEquals(List.of(DATA.atTime(9, 30), DATA.atTime(11, 0), DATA.atTime(11, 15), DATA.atTime(11, 30)),
+                horarios);
+    }
+
+    @Test
+    void ordemDasOcupacoesNaoMudaOResultado() {
+        List<Ocupacao> emOrdem = List.of(new Ocupacao(DATA.atTime(9, 15), 45, 15),
+                new Ocupacao(DATA.atTime(10, 45), 20, 0), new Ocupacao(DATA.atTime(11, 30), 15, 0));
+        List<Ocupacao> invertidas = new java.util.ArrayList<>(emOrdem);
+        java.util.Collections.reverse(invertidas);
+        List<JanelaTrabalho> janela = janela(LocalTime.of(8, 0), LocalTime.NOON);
+        assertEquals(manha(janela, emOrdem, 30, 0), manha(janela, invertidas, 30, 0));
+        assertEquals(List.of(DATA.atTime(8, 0), DATA.atTime(8, 15), DATA.atTime(8, 30), DATA.atTime(8, 45),
+                DATA.atTime(10, 15)), manha(janela, emOrdem, 30, 0));
     }
 
     @Test
