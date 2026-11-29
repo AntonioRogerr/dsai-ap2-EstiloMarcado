@@ -1,0 +1,169 @@
+package br.ufpa.dsai.estilomarcado.regressao;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.MvcResult;
+
+import br.ufpa.dsai.estilomarcado.autenticacao.model.PerfilUsuario;
+import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
+
+/**
+ * Protecao contra reservas simultaneas: varias requisicoes soltas ao mesmo
+ * tempo para o mesmo profissional e horarios que se sobrepoem resultam em uma
+ * so reserva, sem deixar cliente, evento ou chave de idempotencia orfaos.
+ */
+class ReservasSimultaneasTest extends CenarioDeAgenda {
+
+    private static final int CONCORRENTES = 8;
+
+    private Equipe centro;
+    private final List<Usuario> clientes = new ArrayList<>();
+
+    @BeforeEach
+    void cenario() {
+        centro = equipe("Centro");
+        clientes.clear();
+        for (int i = 0; i < CONCORRENTES; i++) {
+            clientes.add(cliente("Cliente " + i));
+        }
+    }
+
+    @Test
+    void variosClientesNoMesmoHorarioReservamUmaVezPorRodada() throws Exception {
+        for (int rodada = 0; rodada < 3; rodada++) {
+            LocalDateTime inicio = SEGUNDA.atTime(9, 0).plusHours(rodada);
+            List<Integer> respostas = disputar(CONCORRENTES, i -> status(reservar(clientes.get(i), centro,
+                    centro.ana(), inicio).andReturn()));
+            assertEquals(1, respostas.stream().filter(s -> s == 201).count(), respostas.toString());
+            assertTrue(respostas.stream().allMatch(s -> s == 201 || s == 409), respostas.toString());
+            assertEquals(rodada + 1, contar("select count(*) from atendimento"));
+        }
+        assertSemOrfaos(3);
+    }
+
+    @Test
+    void horariosQueSeSobrepoemDisputamAMesmaOcupacao() throws Exception {
+        List<Integer> respostas = disputar(CONCORRENTES, i -> status(reservar(clientes.get(i), centro,
+                centro.ana(), SEGUNDA.atTime(10, 0).plusMinutes(i % 2 == 0 ? 0 : 15)).andReturn()));
+        assertEquals(1, respostas.stream().filter(s -> s == 201).count(), respostas.toString());
+        assertSemOrfaos(1);
+    }
+
+    @Test
+    void cadaProfissionalRecebeUmaReservaNoMesmoHorario() throws Exception {
+        List<Integer> respostas = disputar(CONCORRENTES, i -> status(reservar(clientes.get(i), centro,
+                i % 2 == 0 ? centro.ana() : centro.bruno(), SEGUNDA.atTime(15, 0)).andReturn()));
+        assertEquals(2, respostas.stream().filter(s -> s == 201).count(), respostas.toString());
+        assertEquals(1, contar("select count(*) from atendimento where profissional_id=?", centro.ana().getId()));
+        assertEquals(1, contar("select count(*) from atendimento where profissional_id=?", centro.bruno().getId()));
+        assertSemOrfaos(2);
+    }
+
+    @Test
+    void horariosVizinhosDoMesmoProfissionalSaoTodosAceitos() throws Exception {
+        List<Integer> respostas = disputar(CONCORRENTES, i -> status(reservar(clientes.get(i), centro,
+                centro.ana(), SEGUNDA.atTime(14, 0).plusMinutes(30L * i)).andReturn()));
+        assertEquals(List.of(201, 201, 201, 201, 201, 201, 201, 201), respostas);
+        assertSemOrfaos(CONCORRENTES);
+    }
+
+    @Test
+    void filiaisDiferentesNaoSeBloqueiam() throws Exception {
+        Equipe norte = equipe("Norte");
+        List<Integer> respostas = disputar(CONCORRENTES, i -> status(reservar(clientes.get(i),
+                i % 2 == 0 ? centro : norte, i % 2 == 0 ? centro.ana() : norte.ana(),
+                SEGUNDA.atTime(9, 30)).andReturn()));
+        assertEquals(2, respostas.stream().filter(s -> s == 201).count(), respostas.toString());
+        assertSemOrfaos(2);
+    }
+
+    @Test
+    void duasRecepcionistasNaoOferecemOMesmoHorarioDoMesmoProfissional() throws Exception {
+        Usuario outraRecepcao = conta(PerfilUsuario.RECEPCAO, centro.unidade(), null);
+        List<Usuario> balcao = List.of(centro.recepcao(), outraRecepcao, centro.admin());
+        for (int rodada = 0; rodada < 3; rodada++) {
+            LocalDateTime inicio = SEGUNDA.plusDays(1).atTime(9, 0).plusMinutes(45L * rodada);
+            List<Integer> respostas = disputar(6, i -> status(reservar(balcao.get(i % 3), centro, centro.bruno(),
+                    inicio).andReturn()));
+            assertEquals(1, respostas.stream().filter(s -> s == 201).count(), respostas.toString());
+        }
+        assertEquals(3, contar("select count(*) from atendimento"));
+        assertEquals(3, contar("select count(*) from cliente"));
+    }
+
+    @Test
+    void mesmaChaveEnviadaEmParaleloCriaUmAtendimento() throws Exception {
+        UUID chave = UUID.randomUUID();
+        Usuario joana = clientes.getFirst();
+        List<Long> ids = java.util.Collections.synchronizedList(new ArrayList<>());
+        List<Integer> respostas = disputar(CONCORRENTES, i -> {
+            MvcResult resultado = reservar(joana, centro, centro.corte(), centro.ana(), SEGUNDA.atTime(16, 0), chave)
+                    .andReturn();
+            if (status(resultado) == 201) {
+                ids.add(id(resultado));
+            }
+            return status(resultado);
+        });
+        assertEquals(List.of(201, 201, 201, 201, 201, 201, 201, 201), respostas);
+        assertEquals(1, ids.stream().distinct().count(), ids.toString());
+        assertSemOrfaos(1);
+    }
+
+    /** Solta {@code quantidade} tarefas juntas e devolve os status na ordem dos indices. */
+    private List<Integer> disputar(int quantidade, Tarefa tarefa) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(quantidade);
+        try {
+            CountDownLatch largada = new CountDownLatch(1);
+            List<Future<Integer>> futuros = new ArrayList<>();
+            for (int i = 0; i < quantidade; i++) {
+                int indice = i;
+                Callable<Integer> chamada = () -> {
+                    largada.await();
+                    return tarefa.executar(indice);
+                };
+                futuros.add(executor.submit(chamada));
+            }
+            largada.countDown();
+            List<Integer> respostas = new ArrayList<>();
+            for (Future<Integer> futuro : futuros) {
+                respostas.add(futuro.get(60, TimeUnit.SECONDS));
+            }
+            return respostas;
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @FunctionalInterface
+    private interface Tarefa {
+        int executar(int indice) throws Exception;
+    }
+
+    private static int status(MvcResult resultado) {
+        return resultado.getResponse().getStatus();
+    }
+
+    /** Cada atendimento tem exatamente uma ocupacao ativa, um evento de criacao e uma chave. */
+    private void assertSemOrfaos(int atendimentos) {
+        assertEquals(atendimentos, contar("select count(*) from atendimento"));
+        assertEquals(atendimentos, contar("select count(*) from agenda_ocupacao where ativa"));
+        assertEquals(atendimentos, contar("select count(*) from agendamento_evento where tipo='CRIACAO'"));
+        assertEquals(atendimentos, contar("select count(*) from agendamento_idempotencia"));
+        assertEquals(0, contar("select count(*) from agendamento_idempotencia where atendimento_id is null"));
+        assertEquals(contar("select count(distinct cliente_id) from atendimento"), contar("select count(*) from cliente"));
+    }
+}
