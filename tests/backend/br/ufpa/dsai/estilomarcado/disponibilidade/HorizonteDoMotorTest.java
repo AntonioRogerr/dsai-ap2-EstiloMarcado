@@ -6,15 +6,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.time.*;
+import java.util.*;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,16 +19,11 @@ import br.ufpa.dsai.estilomarcado.agendamento.PreReservaOcupacao;
 import br.ufpa.dsai.estilomarcado.agendamento.model.Atendimento;
 import br.ufpa.dsai.estilomarcado.agendamento.repository.AtendimentoRepository;
 import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoException;
-import br.ufpa.dsai.estilomarcado.catalogo.model.Profissional;
-import br.ufpa.dsai.estilomarcado.catalogo.model.Servico;
-import br.ufpa.dsai.estilomarcado.catalogo.model.Unidade;
-import br.ufpa.dsai.estilomarcado.catalogo.repository.ServicoRepository;
-import br.ufpa.dsai.estilomarcado.catalogo.repository.UnidadeRepository;
-import br.ufpa.dsai.estilomarcado.disponibilidade.api.dto.ConsultaHorariosResponse;
-import br.ufpa.dsai.estilomarcado.disponibilidade.api.dto.HorarioDisponivelResponse;
-import br.ufpa.dsai.estilomarcado.disponibilidade.service.CalculadoraHorarios;
+import br.ufpa.dsai.estilomarcado.catalogo.model.*;
+import br.ufpa.dsai.estilomarcado.catalogo.repository.*;
+import br.ufpa.dsai.estilomarcado.disponibilidade.api.dto.*;
+import br.ufpa.dsai.estilomarcado.disponibilidade.service.*;
 import br.ufpa.dsai.estilomarcado.disponibilidade.service.CalculadoraHorarios.Ocupacao;
-import br.ufpa.dsai.estilomarcado.disponibilidade.service.MotorDisponibilidadeService;
 
 /**
  * Caracteriza o {@link MotorDisponibilidadeService}: horizonte de hoje ate

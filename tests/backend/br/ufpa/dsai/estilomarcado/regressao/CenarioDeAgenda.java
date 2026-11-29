@@ -6,47 +6,30 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import java.time.*;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.context.*;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
+import org.springframework.context.annotation.*;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.*;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 import com.jayway.jsonpath.JsonPath;
 
-import br.ufpa.dsai.estilomarcado.autenticacao.model.EstadoConta;
-import br.ufpa.dsai.estilomarcado.autenticacao.model.PerfilUsuario;
-import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
+import br.ufpa.dsai.estilomarcado.autenticacao.model.*;
 import br.ufpa.dsai.estilomarcado.autenticacao.repository.UsuarioRepository;
 import br.ufpa.dsai.estilomarcado.autenticacao.security.UsuarioPrincipal;
-import br.ufpa.dsai.estilomarcado.catalogo.model.Profissional;
-import br.ufpa.dsai.estilomarcado.catalogo.model.Servico;
-import br.ufpa.dsai.estilomarcado.catalogo.model.Unidade;
-import br.ufpa.dsai.estilomarcado.catalogo.repository.ProfissionalRepository;
-import br.ufpa.dsai.estilomarcado.catalogo.repository.ServicoRepository;
-import br.ufpa.dsai.estilomarcado.catalogo.repository.UnidadeRepository;
+import br.ufpa.dsai.estilomarcado.catalogo.model.*;
+import br.ufpa.dsai.estilomarcado.catalogo.repository.*;
 
 /**
  * Base dos testes de regressao do nucleo de agenda. Sobe um PostgreSQL com as
