@@ -111,6 +111,29 @@ class CatalogoPublicoIntegrationTest extends ApiDoCatalogoTeste {
     }
 
     @Test
+    void variacaoMostraCapaERecomendacoesNoCatalogo() throws Exception {
+        long degrade = jdbc.queryForObject("select v.id from variacao_servico v join servico s on s.id = v.servico_id"
+                + " where s.unidade_id = ? and v.nome = 'Degradê'", Long.class, centro.getId());
+        jdbc.update("update variacao_servico set indicado_para = 'cabelos lisos', manutencao = 'a cada 3 semanas'"
+                + " where id = ?", degrade);
+        long capa = jdbc.queryForObject("insert into foto_variacao(variacao_id, arquivo, tipo_conteudo, tamanho_bytes,"
+                + " largura, altura, texto_alternativo, capa) values (?, ?, 'image/png', 10, 300, 300,"
+                + " 'Degradê visto de lado', true) returning id", Long.class, degrade, "c" + "0".repeat(31));
+        jdbc.update("insert into foto_variacao(variacao_id, arquivo, tipo_conteudo, tamanho_bytes, largura, altura,"
+                + " texto_alternativo, ordem) values (?, ?, 'image/png', 10, 300, 300, 'Outra foto', 1)",
+                degrade, "d" + "0".repeat(31));
+
+        consultar("degrade")
+                .andExpect(jsonPath("$.categorias[0].servicos[0].variacoes.length()").value(1))
+                .andExpect(jsonPath("$.categorias[0].servicos[0].variacoes[0].capa.url")
+                        .value("/api/fotos/" + capa + "/conteudo"))
+                .andExpect(jsonPath("$.categorias[0].servicos[0].variacoes[0].capa.textoAlternativo")
+                        .value("Degradê visto de lado"))
+                .andExpect(jsonPath("$.categorias[0].servicos[0].variacoes[0].indicadoPara").value("cabelos lisos"));
+        consultar("social").andExpect(jsonPath("$.categorias[0].servicos[0].variacoes[0].capa").value(nullValue()));
+    }
+
+    @Test
     void visitanteSemLoginConsultaOCatalogo() throws Exception {
         mvc.perform(get("/api/unidades/{id}/catalogo", centro.getId()).param("busca", "social"))
                 .andExpect(status().isOk())

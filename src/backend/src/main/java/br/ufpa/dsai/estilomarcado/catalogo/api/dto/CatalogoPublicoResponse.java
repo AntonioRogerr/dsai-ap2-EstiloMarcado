@@ -16,6 +16,8 @@ public record CatalogoPublicoResponse(Long unidadeId, List<Categoria> categorias
                           List<Variacao> variacoes) {
     }
 
-    public record Variacao(Long id, String nome, String descricao, BigDecimal preco, int duracaoMinutos) {
+    /** {@code capa} e nula quando a variacao nao tem fotos. */
+    public record Variacao(Long id, String nome, String descricao, BigDecimal preco, int duracaoMinutos,
+                           String indicadoPara, String manutencao, CapaResponse capa) {
     }
 }

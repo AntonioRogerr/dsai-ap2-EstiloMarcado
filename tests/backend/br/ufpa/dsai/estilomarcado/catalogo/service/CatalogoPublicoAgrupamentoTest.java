@@ -19,7 +19,24 @@ class CatalogoPublicoAgrupamentoTest {
         return new Linha(categoria, categoria == null ? null : "Categoria " + categoria, null,
                 servico, "Servico " + servico, null, BigDecimal.TEN, 30,
                 variacao, variacao == null ? null : "Variacao " + variacao, null,
-                variacao == null ? null : BigDecimal.ONE, variacao == null ? null : 15);
+                variacao == null ? null : BigDecimal.ONE, variacao == null ? null : 15,
+                null, null, null, null);
+    }
+
+    @Test
+    void variacaoComCapaERecomendacoesLevaOsDoisParaAResposta() {
+        Linha comCapa = new Linha(null, null, null, 50, "Corte", null, BigDecimal.TEN, 30,
+                501L, "Degradê", null, BigDecimal.ONE, 40, "cabelos lisos", "retoque a cada 3 semanas",
+                77L, "Degradê baixo visto de lado");
+
+        var variacao = CatalogoPublicoService.agrupar(1L, List.of(comCapa, linha(null, 51, 502L)))
+                .semCategoria().stream().flatMap(s -> s.variacoes().stream()).toList();
+
+        assertEquals("cabelos lisos", variacao.get(0).indicadoPara());
+        assertEquals("retoque a cada 3 semanas", variacao.get(0).manutencao());
+        assertEquals("/api/fotos/77/conteudo", variacao.get(0).capa().url());
+        assertEquals("Degradê baixo visto de lado", variacao.get(0).capa().textoAlternativo());
+        assertEquals(null, variacao.get(1).capa());
     }
 
     @Test
