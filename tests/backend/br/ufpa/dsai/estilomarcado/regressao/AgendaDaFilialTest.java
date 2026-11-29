@@ -57,6 +57,19 @@ class AgendaDaFilialTest extends CenarioDeAgenda {
     }
 
     @Test
+    void agendaVemEmOrdemDeInicioComAsCondicoesAcordadas() throws Exception {
+        var resultado = como(centro.recepcao(), get("/api/unidades/{u}/agendamentos?de=2026-10-01&ate=2026-10-31",
+                centro.unidade().getId())).andReturn();
+        List<String> inicios = campo(resultado, "$[*].inicio");
+        assertEquals(inicios.stream().sorted().toList(), inicios);
+        assertEquals("2026-10-05T09:00:00", inicios.getFirst());
+        List<String> servicos = campo(resultado, "$[*].servicoNome");
+        List<Double> precos = campo(resultado, "$[*].precoAcordado");
+        assertEquals(List.of("Corte", "Corte", "Corte", "Corte"), servicos);
+        assertEquals(List.of(50.0, 50.0, 50.0, 50.0), precos);
+    }
+
+    @Test
     void filtroPorProfissionalSeparaAAgendaDeCadaUm() throws Exception {
         String periodo = "/api/unidades/{u}/agendamentos?de=2026-10-01&ate=2026-10-31&profissionalId=";
         List<Integer> daAna = campo(como(centro.admin(), get(periodo + centro.ana().getId(),

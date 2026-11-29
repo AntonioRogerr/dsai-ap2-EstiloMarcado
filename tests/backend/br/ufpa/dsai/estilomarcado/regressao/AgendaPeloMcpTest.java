@@ -52,6 +52,16 @@ class AgendaPeloMcpTest extends CenarioDeAgenda {
     }
 
     @Test
+    void mcpListaSoFiliaisAtivas() throws Exception {
+        Equipe norte = equipe("Norte");
+        jdbc.update("update unidade set ativa=false where id=?", norte.unidade().getId());
+        String peloMcp = mcp(get("/api/mcp/internal/filiais")).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString();
+        assertTrue(peloMcp.contains("\"" + centro.unidade().getNome() + "\""), peloMcp);
+        assertFalse(peloMcp.contains("\"Norte\""), peloMcp);
+    }
+
+    @Test
     void mcpRespeitaOHorizonteDe60Dias() throws Exception {
         mcp(get(BASE, centro.unidade().getId(), centro.corte().getId()).param("data", HOJE.plusDays(61).toString()))
                 .andExpect(status().isBadRequest());
