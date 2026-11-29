@@ -107,6 +107,18 @@ class SequenciaDeMarcacaoTest extends CenarioDeAgenda {
     }
 
     @Test
+    void detalhePublicoSoMostraProfissionalAtivoDaPropriaFilial() throws Exception {
+        String rota = "/api/unidades/{u}/profissionais/{p}";
+        Equipe norte = equipe("Norte");
+        mvc.perform(get(rota, centro.unidade().getId(), norte.ana().getId())).andExpect(status().isNotFound());
+        jdbc.update("update profissional set ativo=false where id=?", centro.ana().getId());
+        mvc.perform(get(rota, centro.unidade().getId(), centro.ana().getId())).andExpect(status().isNotFound());
+        List<String> equipe = campo(mvc.perform(get("/api/unidades/{u}/profissionais", centro.unidade().getId()))
+                .andReturn(), "$[*].nome");
+        assertEquals(List.of("Bruno Centro"), equipe);
+    }
+
+    @Test
     void filialInativaInterrompeASequencia() throws Exception {
         jdbc.update("update unidade set ativa=false where id=?", centro.unidade().getId());
         horarios(centro, centro.corte(), SEGUNDA, null).andExpect(status().isNotFound());
