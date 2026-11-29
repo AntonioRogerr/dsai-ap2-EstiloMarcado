@@ -14,8 +14,9 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
 /**
- * A V200 cria categorias e a V201 cria variacoes sem mudar o significado dos
- * servicos e atendimentos que ja existiam.
+ * A V200 cria categorias, a V201 cria variacoes e a V202 cria as fotos e as
+ * recomendacoes delas, sem mudar o significado dos servicos e atendimentos que
+ * ja existiam.
  */
 @Testcontainers
 class MigracaoCategoriasDeServicoTest {
@@ -122,5 +123,62 @@ class MigracaoCategoriasDeServicoTest {
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.execute(
                 "INSERT INTO variacao_servico(servico_id, nome, preco, duracao_minutos, intervalo_minutos, ordem) "
                         + "VALUES (" + valores + ")"));
+    }
+    @Test
+    void variacaoExistenteGanhaRecomendacoesVaziasEFotoComecaForaDaCapa() {
+        long variacao = variacao(41, "Navalhado");
+        assertNull(jdbc.queryForObject("SELECT indicado_para FROM variacao_servico WHERE id = ?", String.class, variacao));
+        jdbc.update("INSERT INTO foto_variacao(id, variacao_id, arquivo, tipo_conteudo, tamanho_bytes, largura, altura,"
+                + " texto_alternativo) VALUES (500, ?, 'a1', 'image/png', 1000, 800, 600, 'Corte navalhado')", variacao);
+        var foto = jdbc.queryForMap("SELECT capa, ordem FROM foto_variacao WHERE id = 500");
+        assertEquals(Boolean.FALSE, foto.get("capa"));
+        assertEquals(0, foto.get("ordem"));
+    }
+
+    @Test
+    void cadaVariacaoTemNoMaximoUmaCapa() {
+        long variacao = variacao(42, "Pigmentado");
+        long outra = variacao(43, "Risco");
+        jdbc.update(foto("b1", true), variacao);
+        jdbc.update(foto("b2", false), variacao);
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(foto("b3", true), variacao));
+        jdbc.update(foto("b4", true), outra);
+    }
+
+    /** Cada linha viola uma regra: tipo, tamanho, dimensao, texto alternativo, ordem. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "'image/gif', 1000, 800, 800, 'Foto do corte', 0",
+            "'image/png', 0, 800, 800, 'Foto do corte', 0",
+            "'image/png', 2097153, 800, 800, 'Foto do corte', 0",
+            "'image/png', 1000, 199, 800, 'Foto do corte', 0",
+            "'image/png', 1000, 800, 4001, 'Foto do corte', 0",
+            "'image/png', 1000, 800, 800, ' a ', 0",
+            "'image/png', 1000, 800, 800, 'Foto do corte', 1000"})
+    void bancoRecusaFotoInvalida(String valores) {
+        long variacao = variacao(44, "Social curto");
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "INSERT INTO foto_variacao(variacao_id, arquivo, tipo_conteudo, tamanho_bytes, largura, altura,"
+                        + " texto_alternativo, ordem) VALUES (?, 'c" + valores.hashCode() + "', " + valores + ")",
+                variacao));
+    }
+
+    @Test
+    void nomeDoArquivoEUnico() {
+        long variacao = variacao(45, "Moicano");
+        jdbc.update(foto("d1", false), variacao);
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(foto("d1", false), variacao));
+    }
+
+    private static String foto(String arquivo, boolean capa) {
+        return "INSERT INTO foto_variacao(variacao_id, arquivo, tipo_conteudo, tamanho_bytes, largura, altura,"
+                + " texto_alternativo, capa) VALUES (?, '" + arquivo + "', 'image/jpeg', 500, 400, 400, 'Foto', " + capa + ")";
+    }
+
+    /** Cria (uma vez) a variacao com o id pedido no servico legado. */
+    private static long variacao(long id, String nome) {
+        jdbc.update("INSERT INTO variacao_servico(id, servico_id, nome, preco, duracao_minutos) VALUES (?, 1, ?, 50, 40)"
+                + " ON CONFLICT (id) DO NOTHING", id, nome);
+        return id;
     }
 }
