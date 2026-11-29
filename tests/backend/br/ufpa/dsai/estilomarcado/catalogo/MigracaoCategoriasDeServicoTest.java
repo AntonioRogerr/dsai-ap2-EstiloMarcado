@@ -164,6 +164,30 @@ class MigracaoCategoriasDeServicoTest {
     }
 
     @Test
+    void miniaturaETodaPreenchidaOuTodaNulaEMenorQueAOriginal() {
+        long variacao = variacao(46, "Undercut");
+        String colunas = "INSERT INTO foto_variacao(variacao_id, arquivo, tipo_conteudo, tamanho_bytes, largura, altura,"
+                + " texto_alternativo, arquivo_miniatura, largura_miniatura, altura_miniatura) VALUES (?, ?,"
+                + " 'image/png', 10, 1200, 800, 'Foto', ";
+        jdbc.update(colunas + "'m1', 400, 267)", variacao, "e1");
+        jdbc.update(colunas + "NULL, NULL, NULL)", variacao, "e2");
+        for (String invalida : new String[] {"'m2', NULL, 267)", "NULL, 400, 267)", "'m3', 401, 267)",
+                "'m4', 0, 267)", "'m1', 400, 267)"}) {
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> jdbc.update(colunas + invalida, variacao, "e" + invalida.hashCode()), invalida);
+        }
+    }
+
+    @Test
+    void miniaturaNaoPassaDasDimensoesDaFotoOriginal() {
+        long variacao = variacao(47, "Mullet");
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "INSERT INTO foto_variacao(variacao_id, arquivo, tipo_conteudo, tamanho_bytes, largura, altura,"
+                        + " texto_alternativo, arquivo_miniatura, largura_miniatura, altura_miniatura)"
+                        + " VALUES (?, 'g1', 'image/png', 10, 300, 300, 'Foto', 'g2', 400, 300)", variacao));
+    }
+
+    @Test
     void nomeDoArquivoEUnico() {
         long variacao = variacao(45, "Moicano");
         jdbc.update(foto("d1", false), variacao);
