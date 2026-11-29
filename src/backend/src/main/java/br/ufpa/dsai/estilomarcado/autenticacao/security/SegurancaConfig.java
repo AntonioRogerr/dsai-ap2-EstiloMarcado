@@ -135,7 +135,7 @@ public class SegurancaConfig {
                         .requestMatchers(HttpMethod.GET,
                                 "/api/unidades/*/catalogo", "/api/servicos/*/variacoes").permitAll()
                         .requestMatchers(HttpMethod.GET,
-                                "/api/variacoes/*/fotos", "/api/fotos/*/conteudo").permitAll()
+                                "/api/variacoes/*/fotos", "/api/fotos/*/conteudo", "/api/fotos/*/miniatura").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/unidades/*/servicos/*/horarios").permitAll()
                         .requestMatchers(HttpMethod.GET,
