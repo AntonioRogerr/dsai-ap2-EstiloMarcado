@@ -8,6 +8,7 @@ import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,10 +43,12 @@ public class ComparecimentoService {
     private final Duration prazoCorrecao;
     private final ApplicationEventPublisher publicador;
     private final PainelProfissionalService painel;
+    private final JdbcTemplate jdbc;
 
     public ComparecimentoService(AgendamentoService agenda, AtendimentoRepository atendimentos,
                                  UsuarioRepository usuarios, UsuarioAtual atual, Clock clock,
                                  ApplicationEventPublisher publicador, PainelProfissionalService painel,
+                                 JdbcTemplate jdbc,
                                  @Value("${app.comparecimento.prazo-correcao:PT48H}") Duration prazoCorrecao) {
         if (prazoCorrecao == null || prazoCorrecao.isNegative() || prazoCorrecao.isZero()) {
             throw new IllegalStateException("app.comparecimento.prazo-correcao deve ser positivo");
@@ -58,6 +61,7 @@ public class ComparecimentoService {
         this.prazoCorrecao = prazoCorrecao;
         this.publicador = publicador;
         this.painel = painel;
+        this.jdbc = jdbc;
     }
 
     /**
@@ -131,6 +135,28 @@ public class ComparecimentoService {
         atendimentos.flush();
         Long eventoId = agenda.gravarEvento(a, autor, tipo, anterior, a.getInicio(), motivo);
         publicador.publishEvent(ComparecimentoRegistrado.de(eventoId, a, anterior));
+    }
+
+    /** Linha da auditoria do comparecimento de um atendimento. */
+    public record EventoDeRegistro(Long id, String tipo, Long autorId, String autorNome, Instant ocorridoEm,
+                                   AtendimentoStatus estadoAnterior, AtendimentoStatus estadoNovo, String motivo) {}
+
+    /** Registros e correcoes do atendimento, do mais antigo ao mais novo. */
+    @Transactional(readOnly = true)
+    public List<EventoDeRegistro> historico(Long id) {
+        UsuarioPrincipal sessao = atual.get();
+        Atendimento a = atendimentos.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("agendamento nao encontrado"));
+        exigirRegistrador(sessao, a);
+        return jdbc.query("""
+                select e.id, e.tipo, e.autor_id, u.nome, e.ocorrido_em, e.estado_anterior, e.estado_novo, e.motivo
+                  from agendamento_evento e join usuario u on u.id = e.autor_id
+                 where e.atendimento_id = ? and e.tipo in ('COMPARECIMENTO', 'FALTA', 'CORRECAO_REGISTRO')
+                 order by e.id
+                """, (rs, linha) -> new EventoDeRegistro(rs.getLong(1), rs.getString(2), rs.getLong(3),
+                        rs.getString(4), rs.getTimestamp(5).toInstant(),
+                        AtendimentoStatus.valueOf(rs.getString(6)), AtendimentoStatus.valueOf(rs.getString(7)),
+                        rs.getString(8)), id);
     }
 
     /** Pendentes de registro da filial no periodo, para a recepcao e o administrador. */

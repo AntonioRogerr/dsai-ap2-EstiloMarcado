@@ -1,5 +1,6 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,6 +45,13 @@ class PermissoesDeComparecimentoTest extends MatrizDeAcesso {
         assertEquals(esperado, responde(ator, patch("/api/agendamentos/{id}/comparecimento", reservaDoDono),
                 "{\"resultado\":\"NAO_COMPARECEU\",\"motivo\":\"cliente nao veio\"}"));
         assertEquals(esperado == 200 ? "NAO_COMPARECEU" : "REALIZADO", situacao());
+    }
+
+    @ParameterizedTest(name = "{0} consulta o historico: {1}")
+    @CsvSource({"ANONIMO, 401", "DONO, 403", "OUTRO_CLIENTE, 403", "PROFISSIONAL, 200",
+            "PROFISSIONAL_NORTE, 404", "RECEPCAO, 200", "ADMIN, 200", "RECEPCAO_NORTE, 404", "ADMIN_NORTE, 404"})
+    void historico(String ator, int esperado) throws Exception {
+        assertEquals(esperado, responde(ator, get("/api/agendamentos/{id}/comparecimento/historico", reservaDoDono)));
     }
 
     @Test

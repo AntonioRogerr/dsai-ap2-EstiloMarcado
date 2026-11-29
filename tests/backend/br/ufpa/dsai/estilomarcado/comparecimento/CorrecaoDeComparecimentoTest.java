@@ -121,7 +121,7 @@ class CorrecaoDeComparecimentoTest extends CenarioDeComparecimento {
     void prazoPrecisaSerPositivo() {
         for (Duration prazo : new Duration[] {null, Duration.ZERO, Duration.ofHours(-1)}) {
             assertThrows(IllegalStateException.class,
-                    () -> new ComparecimentoService(null, null, null, null, null, null, null, prazo));
+                    () -> new ComparecimentoService(null, null, null, null, null, null, null, null, prazo));
         }
     }
 
