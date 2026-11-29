@@ -6,17 +6,30 @@ const { carregarTs, raizFrontend } = require('./carregar-ts.cjs');
 
 const { imagemDaVariacao, recomendacoesDaVariacao, IMAGEM_SEM_FOTO } = carregarTs('src/app/variacao-apresentacao.ts');
 
-const capa = { fotoId: 77, url: '/api/fotos/77/conteudo', textoAlternativo: ' Degradê baixo visto de lado ' };
+const capa = {
+  fotoId: 77, url: '/api/fotos/77/conteudo', urlMiniatura: '/api/fotos/77/miniatura',
+  textoAlternativo: ' Degradê baixo visto de lado ',
+};
 
-test('variação com capa mostra a foto da API com o texto alternativo dela', () => {
-  assert.deepEqual(imagemDaVariacao('Degradê', capa),
-    { src: '/api/fotos/77/conteudo', alt: 'Degradê baixo visto de lado', temFoto: true });
+test('variação com capa lista a miniatura e amplia a original, com o texto alternativo dela', () => {
+  assert.deepEqual(imagemDaVariacao('Degradê', capa), {
+    src: '/api/fotos/77/miniatura', srcAmpliada: '/api/fotos/77/conteudo',
+    alt: 'Degradê baixo visto de lado', temFoto: true,
+  });
+});
+
+test('miniatura ausente ou fora do formato cai para a foto original', () => {
+  for (const urlMiniatura of [undefined, '', 'https://exemplo.test/mini', '/api/fotos/77/miniatura.jpg']) {
+    const imagem = imagemDaVariacao('Degradê', { ...capa, urlMiniatura });
+    assert.equal(imagem.src, '/api/fotos/77/conteudo', String(urlMiniatura));
+    assert.equal(imagem.temFoto, true);
+  }
 });
 
 test('sem capa mostra a imagem substituta citando a variação', () => {
   for (const vazia of [null, undefined]) {
     assert.deepEqual(imagemDaVariacao('Social', vazia),
-      { src: IMAGEM_SEM_FOTO, alt: 'Sem foto de Social', temFoto: false });
+      { src: IMAGEM_SEM_FOTO, srcAmpliada: IMAGEM_SEM_FOTO, alt: 'Sem foto de Social', temFoto: false });
   }
   assert.equal(imagemDaVariacao('   ', null).alt, 'Sem foto de opção de corte');
 });
@@ -26,6 +39,7 @@ test('URL fora do formato da API nunca vai para o src', () => {
     'javascript:alert(1)', '/api/fotos/1/conteudo?x=1', '/api/fotos/abc/conteudo', '/api/fotos/1/conteudo.jpg']) {
     const imagem = imagemDaVariacao('Degradê', { ...capa, url });
     assert.equal(imagem.src, IMAGEM_SEM_FOTO, url);
+    assert.equal(imagem.srcAmpliada, IMAGEM_SEM_FOTO, url);
     assert.equal(imagem.temFoto, false, url);
   }
 });
