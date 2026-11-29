@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120" role="img" aria-labelledby="titulo">
+  <title id="titulo">Opção de corte sem foto</title>
+  <rect width="160" height="120" rx="12" fill="#f4ece9"/>
+  <g fill="none" stroke="#9b6b75" stroke-width="5" stroke-linecap="round">
+    <circle cx="62" cy="78" r="11"/>
+    <circle cx="98" cy="78" r="11"/>
+    <path d="M70 70 L108 32 M90 70 L52 32"/>
+  </g>
+</svg>
