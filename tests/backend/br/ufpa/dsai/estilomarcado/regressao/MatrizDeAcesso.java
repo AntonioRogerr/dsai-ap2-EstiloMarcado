@@ -18,12 +18,12 @@ import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
  * cada filial. Os testes informam o ator pelo nome usado nas tabelas
  * {@code @CsvSource}.
  */
-abstract class MatrizDeAcesso extends CenarioDeAgenda {
+public abstract class MatrizDeAcesso extends CenarioDeAgenda {
 
-    Equipe centro;
-    Equipe norte;
-    Usuario dono;
-    long reservaDoDono;
+    protected Equipe centro;
+    protected Equipe norte;
+    protected Usuario dono;
+    protected long reservaDoDono;
     private Map<String, Usuario> atores;
 
     @BeforeEach
@@ -45,7 +45,7 @@ abstract class MatrizDeAcesso extends CenarioDeAgenda {
     }
 
     /** Executa a requisicao como o ator; {@code ANONIMO} vai sem sessao, mas com CSRF. */
-    ResultActions como(String ator, MockHttpServletRequestBuilder requisicao) throws Exception {
+    protected ResultActions como(String ator, MockHttpServletRequestBuilder requisicao) throws Exception {
         if ("ANONIMO".equals(ator)) {
             return mvc.perform(requisicao.with(csrf()));
         }
@@ -56,15 +56,15 @@ abstract class MatrizDeAcesso extends CenarioDeAgenda {
         return como(usuario, requisicao);
     }
 
-    ResultActions como(String ator, MockHttpServletRequestBuilder requisicao, String json) throws Exception {
+    protected ResultActions como(String ator, MockHttpServletRequestBuilder requisicao, String json) throws Exception {
         return como(ator, requisicao.contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
-    int responde(String ator, MockHttpServletRequestBuilder requisicao) throws Exception {
+    protected int responde(String ator, MockHttpServletRequestBuilder requisicao) throws Exception {
         return como(ator, requisicao).andReturn().getResponse().getStatus();
     }
 
-    int responde(String ator, MockHttpServletRequestBuilder requisicao, String json) throws Exception {
+    protected int responde(String ator, MockHttpServletRequestBuilder requisicao, String json) throws Exception {
         return como(ator, requisicao, json).andReturn().getResponse().getStatus();
     }
 }
