@@ -148,18 +148,20 @@ class FotoVariacaoIntegrationTest extends ApiDoCatalogoTeste {
 
         mvc.perform(patch("/api/fotos/{id}/capa", terceira).with(administradorDa(centro.getId())).with(csrf()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.capa").value(true));
-        enviar(put("/api/fotos/{id}", segunda), administradorDa(centro.getId()),
-                "{\"textoAlternativo\":\"Segunda, agora primeira\",\"ordem\":0}").andExpect(status().isOk());
+        enviar(put("/api/fotos/{id}", primeira), administradorDa(centro.getId()),
+                "{\"textoAlternativo\":\"Primeira, agora no fim\",\"ordem\":5}").andExpect(status().isOk());
         listarComoAdmin()
+                .andExpect(jsonPath("$[*].id", contains((int) segunda, (int) terceira, (int) primeira)))
                 .andExpect(jsonPath("$[?(@.capa == true)].id", contains((int) terceira)))
-                .andExpect(jsonPath("$[0].textoAlternativo").value("Segunda, agora primeira"));
+                .andExpect(jsonPath("$[2].textoAlternativo").value("Primeira, agora no fim"));
 
         mvc.perform(delete("/api/fotos/{id}", terceira).with(administradorDa(centro.getId())).with(csrf()))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/fotos/{id}/conteudo", terceira).with(cliente())).andExpect(status().isNotFound());
+        // A capa apagada passa para a primeira foto pela ordem.
         listarComoAdmin()
                 .andExpect(jsonPath("$[*].id", contains((int) segunda, (int) primeira)))
-                .andExpect(jsonPath("$[0].capa").value(true));
+                .andExpect(jsonPath("$[?(@.capa == true)].id", contains((int) segunda)));
     }
 
     @Test
