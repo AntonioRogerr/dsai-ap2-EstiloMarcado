@@ -53,10 +53,13 @@ import br.ufpa.dsai.estilomarcado.catalogo.repository.UnidadeRepository;
  * jornada e contas de cada perfil. As requisicoes passam pela cadeia de
  * seguranca real com o mesmo principal que a sessao grava.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.mcp.service-key=" + CenarioDeAgenda.CHAVE_MCP)
 @AutoConfigureMockMvc
 @Import(CenarioDeAgenda.RelogioFixo.class)
 abstract class CenarioDeAgenda {
+
+    /** Chave que o servidor MCP envia em {@code X-MCP-Service-Key}. */
+    static final String CHAVE_MCP = "chave-mcp-da-regressao";
 
     /** Quinta, 01/10/2026, 09:00 em Sao Paulo. */
     static final Instant AGORA = Instant.parse("2026-10-01T12:00:00Z");
