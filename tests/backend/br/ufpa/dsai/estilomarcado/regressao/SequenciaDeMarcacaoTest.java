@@ -1,11 +1,7 @@
 package br.ufpa.dsai.estilomarcado.regressao;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -60,8 +56,7 @@ class SequenciaDeMarcacaoTest extends CenarioDeAgenda {
                 .andExpect(jsonPath("$.profissionalId").value(centro.bruno().getId()))
                 .andExpect(jsonPath("$.fim").value("2026-10-05T09:50:00"));
 
-        List<String> depois = campo(horarios(centro, barba, SEGUNDA, centro.bruno()).andReturn(),
-                "$.horarios[*].inicio");
+        List<String> depois = inicios(centro, barba, SEGUNDA, centro.bruno());
         assertFalse(depois.contains(escolhido));
         assertFalse(depois.contains("2026-10-05T09:45:00"), "intervalo de 10 min apos a barba: " + depois);
         assertTrue(depois.contains("2026-10-05T10:00:00"), depois.toString());

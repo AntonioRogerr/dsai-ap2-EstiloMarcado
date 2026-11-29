@@ -1,14 +1,7 @@
 package br.ufpa.dsai.estilomarcado.regressao;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -66,8 +59,7 @@ class CondicoesAcordadasTest extends CenarioDeAgenda {
     @Test
     void agendaContinuaOcupadaSoPelaDuracaoAcordada() throws Exception {
         alterarCorte();
-        List<String> inicios = campo(horarios(centro, centro.corte(), SEGUNDA, centro.ana()).andReturn(),
-                "$.horarios[*].inicio");
+        List<String> inicios = inicios(centro, centro.corte(), SEGUNDA, centro.ana());
         assertTrue(inicios.contains("2026-10-05T10:30:00"), inicios.toString());
         assertFalse(inicios.contains("2026-10-05T10:15:00"), inicios.toString());
         assertFalse(inicios.contains("2026-10-05T09:00:00"), "o intervalo novo vale para o candidato: " + inicios);

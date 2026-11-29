@@ -1,11 +1,7 @@
 package br.ufpa.dsai.estilomarcado.regressao;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -151,7 +147,6 @@ class RegrasDaAgendaPelaApiTest extends CenarioDeAgenda {
     }
 
     private List<String> inicios(LocalDate data, Profissional profissional) throws Exception {
-        return campo(horarios(centro, centro.corte(), data, profissional).andExpect(status().isOk()).andReturn(),
-                "$.horarios[*].inicio");
+        return inicios(centro, centro.corte(), data, profissional);
     }
 }

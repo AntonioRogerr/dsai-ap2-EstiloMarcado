@@ -1,12 +1,7 @@
 package br.ufpa.dsai.estilomarcado.regressao;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -157,6 +152,6 @@ class ReservaNaGradeTest extends CenarioDeAgenda {
     }
 
     private List<String> iniciosDaAna() throws Exception {
-        return campo(horarios(centro, centro.corte(), SEGUNDA, centro.ana()).andReturn(), "$.horarios[*].inicio");
+        return inicios(centro, centro.corte(), SEGUNDA, centro.ana());
     }
 }
