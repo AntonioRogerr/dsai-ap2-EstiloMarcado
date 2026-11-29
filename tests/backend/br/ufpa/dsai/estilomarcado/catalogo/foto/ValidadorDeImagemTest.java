@@ -2,10 +2,8 @@ package br.ufpa.dsai.estilomarcado.catalogo.foto;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -114,15 +112,8 @@ class ValidadorDeImagemTest {
                 .largura());
     }
 
-    private static byte[] imagem(String formato, int largura, int altura, int tipo) throws IOException {
-        BufferedImage imagem = new BufferedImage(largura, altura, tipo);
-        var pincel = imagem.createGraphics();
-        pincel.setColor(new Color(120, 60, 80));
-        pincel.fillRect(0, 0, largura / 2, altura / 2);
-        pincel.dispose();
-        ByteArrayOutputStream saida = new ByteArrayOutputStream();
-        assertTrue(ImageIO.write(imagem, formato, saida), "sem escritor para " + formato);
-        return saida.toByteArray();
+    private static byte[] imagem(String formato, int largura, int altura, int tipo) {
+        return ImagensDeTeste.imagem(formato, largura, altura, tipo);
     }
 
     /** Segmento APP1 com cabecalho Exif e um texto qualquer como conteudo. */
