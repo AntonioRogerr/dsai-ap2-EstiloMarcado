@@ -150,6 +150,13 @@ Migration `V100__comparecimento.sql`:
 | `POST /api/unidades/{id}/comparecimentos` | recepção, admin | lote `{resultado, atendimentoIds, observacao}` |
 
 - `resultado` aceita `REALIZADO` ou `NAO_COMPARECEU`; outro valor é 400.
+- O relatório operacional existente (`GET /api/unidades/{id}/relatorios/operacionais`)
+  contava só `AGENDADO`, `CONFIRMADO` e `CANCELADO`, e um atendimento com
+  resultado sumiria das contagens. Ele passa a trazer, por dia e no total,
+  `realizados`, `naoCompareceu`, `pendentesRegistro` (parte dos agendados e
+  confirmados cujo início já passou) e `correcoesRegistro`. Os eventos do
+  atendimento (`GET /api/agendamentos/{id}/eventos`) passam a trazer o
+  `motivo`.
 - As respostas de agendamento (`Resposta`) ganham `registradoEm`,
   `observacao` e `pendenteRegistro`. A agenda do profissional ganha
   `pendenteRegistro`.
@@ -157,7 +164,12 @@ Migration `V100__comparecimento.sql`:
 
 ## Telas
 
-Nenhuma nesta entrega.
+- Relatório operacional: mostra realizados, faltas, pendentes de registro,
+  correções e a taxa de comparecimento (só entre atendimentos com resultado
+  registrado); cada dia ganha um resumo de comparecimento. A lista de eventos
+  do atendimento mostra o motivo das correções.
+- As ações de registro na agenda e a correção do painel do cliente ficam para
+  a entrega das telas de comparecimento.
 
 ## O que não pode quebrar
 
