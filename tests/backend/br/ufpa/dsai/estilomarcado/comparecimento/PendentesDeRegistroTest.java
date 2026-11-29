@@ -1,16 +1,13 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.Instant;
 import java.util.List;
 
 import org.hamcrest.Matchers;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.test.web.servlet.ResultActions;
 
 import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
@@ -24,7 +21,6 @@ class PendentesDeRegistroTest extends CenarioDeComparecimento {
 
     private static final String DIA = "2026-10-05";
 
-    private Equipe centro;
     private long realizado;
     private long anaDez;
     private long brunoDez;

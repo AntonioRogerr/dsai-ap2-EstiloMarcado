@@ -1,16 +1,12 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.Map;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.ResultActions;
+import org.junit.jupiter.api.*;
+import org.springframework.test.web.servlet.*;
 
 /**
  * O relatorio operacional conta os resultados de comparecimento sem perder
@@ -22,7 +18,6 @@ class RelatorioOperacionalComComparecimentoTest extends CenarioDeComparecimento 
 
     private static final String DIA = "2026-10-05";
 
-    private Equipe centro;
     private long nove;
     private long anaDez;
 

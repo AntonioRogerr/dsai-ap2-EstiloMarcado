@@ -1,11 +1,8 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.RepeatedTest;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.test.web.servlet.MvcResult;
 
 import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
@@ -17,15 +14,9 @@ import br.ufpa.dsai.estilomarcado.regressao.Largada;
  */
 class ComparecimentoSimultaneoTest extends CenarioDeComparecimento {
 
-    private static final LocalDateTime DEZ_HORAS = SEGUNDA.atTime(10, 0);
-
-    private Equipe centro;
-    private long reserva;
-
     @BeforeEach
     void reservar() throws Exception {
-        centro = equipe("Centro");
-        reserva = reserva(cliente("Joana"), centro, centro.ana(), DEZ_HORAS);
+        reservaDaJoanaAsDez();
         chegarEm(DEZ_HORAS.plusMinutes(15));
     }
 

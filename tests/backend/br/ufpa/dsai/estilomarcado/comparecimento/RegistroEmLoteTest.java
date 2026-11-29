@@ -1,20 +1,15 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 
 import org.hamcrest.Matchers;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.RepeatedTest;
-import org.junit.jupiter.api.Test;
-import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.ResultActions;
+import org.junit.jupiter.api.*;
+import org.springframework.test.web.servlet.*;
 
 import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
 import br.ufpa.dsai.estilomarcado.regressao.Largada;
@@ -25,7 +20,6 @@ import br.ufpa.dsai.estilomarcado.regressao.Largada;
  */
 class RegistroEmLoteTest extends CenarioDeComparecimento {
 
-    private Equipe centro;
     private long anaDez;
     private long brunoDez;
     private long anaDezEMeia;

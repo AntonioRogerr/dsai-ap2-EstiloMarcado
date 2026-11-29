@@ -1,14 +1,12 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.ResultActions;
@@ -22,9 +20,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  */
 class RegrasDaAgendaComResultadoTest extends CenarioDeComparecimento {
 
-    private static final LocalDateTime DEZ_HORAS = SEGUNDA.atTime(10, 0);
-
-    private Equipe centro;
     private long registrado;
     private long futura;
 

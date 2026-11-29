@@ -4,11 +4,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
@@ -17,25 +15,16 @@ import br.ufpa.dsai.estilomarcado.agendamento.ComparecimentoRegistrado;
 import br.ufpa.dsai.estilomarcado.agendamento.ComparecimentoRegistrado.AtendimentoRealizado;
 import br.ufpa.dsai.estilomarcado.agendamento.ComparecimentoRegistrado.FaltaRegistrada;
 import br.ufpa.dsai.estilomarcado.agendamento.model.AtendimentoStatus;
-import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
 
 /** Eventos de dominio que a fidelidade e a indicacao vao consumir. */
 @RecordApplicationEvents
 class EventosDeComparecimentoTest extends CenarioDeComparecimento {
 
-    private static final LocalDateTime DEZ_HORAS = SEGUNDA.atTime(10, 0);
-
     @Autowired ApplicationEvents publicados;
-
-    private Equipe centro;
-    private Usuario joana;
-    private long reserva;
 
     @BeforeEach
     void reservar() throws Exception {
-        centro = equipe("Centro");
-        joana = cliente("Joana");
-        reserva = reserva(joana, centro, centro.ana(), DEZ_HORAS);
+        reservaDaJoanaAsDez();
         chegarEm(DEZ_HORAS.plusMinutes(35));
         publicados.clear();
     }

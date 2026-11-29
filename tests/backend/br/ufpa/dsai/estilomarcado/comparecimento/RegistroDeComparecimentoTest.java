@@ -1,32 +1,18 @@
 package br.ufpa.dsai.estilomarcado.comparecimento;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import java.time.LocalDateTime;
-
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-
-import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
 
 /** Transicoes do primeiro registro de comparecimento pela API. */
 class RegistroDeComparecimentoTest extends CenarioDeComparecimento {
 
-    private static final LocalDateTime DEZ_HORAS = SEGUNDA.atTime(10, 0);
-
-    private Equipe centro;
-    private Usuario joana;
-    private long reserva;
-
     @BeforeEach
     void reservar() throws Exception {
-        centro = equipe("Centro");
-        joana = cliente("Joana");
-        reserva = reserva(joana, centro, centro.ana(), DEZ_HORAS);
+        reservaDaJoanaAsDez();
     }
 
     @ParameterizedTest
