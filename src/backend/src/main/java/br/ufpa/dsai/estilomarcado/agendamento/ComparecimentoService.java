@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +36,7 @@ public class ComparecimentoService {
 
     static final int LIMITE_TEXTO = 500;
     static final int MINIMO_MOTIVO = 3;
+    static final int LIMITE_LOTE = 100;
 
     private final AgendamentoService agenda;
     private final AtendimentoRepository atendimentos;
@@ -77,6 +80,52 @@ public class ComparecimentoService {
         exigirRegistrador(sessao, a);
         registrarNoAtendimento(a, sessao, resultado, texto);
         return agenda.resposta(a, sessao);
+    }
+
+    /**
+     * Registra o mesmo resultado em varios atendimentos da filial, tudo ou
+     * nada. Os itens sao travados por profissional e depois por atendimento,
+     * para dois lotes simultaneos nunca se esperarem em ordem inversa.
+     */
+    @Transactional
+    public List<Resposta> registrarLote(Long unidadeId, AtendimentoStatus resultado, List<Long> ids,
+                                        String observacao) {
+        UsuarioPrincipal sessao = atual.get();
+        agenda.exigirEquipe(sessao, unidadeId);
+        exigirResultado(resultado);
+        String texto = textoOpcional(observacao, "observacao");
+        if (ids == null || ids.isEmpty() || ids.size() > LIMITE_LOTE || ids.contains(null)) {
+            throw new IllegalArgumentException("informe de 1 a " + LIMITE_LOTE + " atendimentos");
+        }
+        List<Long> distintos = List.copyOf(new LinkedHashSet<>(ids));
+        List<Atendimento> encontrados = atendimentos.findAllById(distintos);
+        for (Long id : distintos) {
+            boolean daFilial = encontrados.stream().anyMatch(a -> a.getId().equals(id)
+                    && a.getProfissional().getUnidade().getId().equals(unidadeId));
+            if (!daFilial) {
+                throw new RecursoNaoEncontradoException("atendimento " + id + " nao encontrado");
+            }
+        }
+        List<Atendimento> registrados = encontrados.stream()
+                .sorted(Comparator.comparing((Atendimento a) -> a.getProfissional().getId())
+                        .thenComparing(Atendimento::getId))
+                .map(a -> registrarItemDoLote(a.getId(), sessao, resultado, texto))
+                .toList();
+        return registrados.stream()
+                .sorted(Comparator.comparing(Atendimento::getInicio).thenComparing(Atendimento::getId))
+                .map(a -> agenda.resposta(a, sessao))
+                .toList();
+    }
+
+    private Atendimento registrarItemDoLote(Long id, UsuarioPrincipal sessao, AtendimentoStatus resultado,
+                                            String observacao) {
+        Atendimento a = agenda.travarAtendimento(id);
+        try {
+            registrarNoAtendimento(a, sessao, resultado, observacao);
+        } catch (AgendamentoConflitoException ex) {
+            throw new AgendamentoConflitoException(ex.getCodigo(), "atendimento " + id + ": " + ex.getMessage());
+        }
+        return a;
     }
 
     /** Valida e grava o primeiro registro; nao faz nada se o resultado pedido ja estiver gravado. */

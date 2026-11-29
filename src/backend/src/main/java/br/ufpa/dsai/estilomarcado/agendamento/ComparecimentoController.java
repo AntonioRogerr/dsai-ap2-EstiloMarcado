@@ -42,6 +42,14 @@ public class ComparecimentoController {
                 .body(service.corrigir(id, pedido.resultado(), pedido.motivo()));
     }
 
+    public record Lote(AtendimentoStatus resultado, List<Long> atendimentoIds, String observacao) {}
+
+    @PostMapping("/api/unidades/{unidadeId}/comparecimentos")
+    public ResponseEntity<List<Resposta>> registrarLote(@PathVariable Long unidadeId, @RequestBody Lote pedido) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.registrarLote(unidadeId, pedido.resultado(), pedido.atendimentoIds(), pedido.observacao()));
+    }
+
     @GetMapping("/api/agendamentos/{id}/comparecimento/historico")
     public ResponseEntity<List<ComparecimentoService.EventoDeRegistro>> historico(@PathVariable Long id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.historico(id));
