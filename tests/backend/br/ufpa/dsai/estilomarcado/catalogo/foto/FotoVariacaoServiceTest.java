@@ -237,4 +237,66 @@ class FotoVariacaoServiceTest {
         lenient().when(fotos.findById(id)).thenReturn(Optional.of(foto));
         return foto;
     }
+    @Test
+    void fotoGrandeGanhaMiniaturaGravadaComOutroNome() {
+        service.enviar(5L, ImagensDeTeste.png(1200, 800), "Foto grande");
+
+        ArgumentCaptor<FotoVariacao> salva = ArgumentCaptor.forClass(FotoVariacao.class);
+        verify(fotos).save(salva.capture());
+        FotoVariacao foto = salva.getValue();
+        assertTrue(foto.temMiniaturaPropria());
+        assertNotEquals(foto.getArquivo(), foto.getArquivoDaMiniatura());
+        verify(armazenamento).gravar(eq(foto.getArquivo()), any());
+        verify(armazenamento).gravar(eq(foto.getArquivoDaMiniatura()), any());
+    }
+
+    @Test
+    void fotoPequenaUsaAPropriaOriginalComoMiniatura() {
+        service.enviar(5L, ImagensDeTeste.png(400, 300), "Foto pequena");
+
+        ArgumentCaptor<FotoVariacao> salva = ArgumentCaptor.forClass(FotoVariacao.class);
+        verify(fotos).save(salva.capture());
+        assertFalse(salva.getValue().temMiniaturaPropria());
+        assertEquals(salva.getValue().getArquivo(), salva.getValue().getArquivoDaMiniatura());
+        verify(armazenamento, times(1)).gravar(anyString(), any());
+    }
+
+    @Test
+    void apagarRemoveAFotoEAMiniatura() {
+        FotoVariacao comMiniatura = foto(13L, false, 3);
+        comMiniatura.comMiniatura("a".repeat(32), new ImagemValidada(new byte[] {2}, "image/png", 400, 267));
+
+        service.apagar(13L);
+
+        verify(armazenamento).apagar(comMiniatura.getArquivo());
+        verify(armazenamento).apagar("a".repeat(32));
+    }
+
+    @Test
+    void miniaturaServeOArquivoReduzidoComETagProprio() {
+        FotoVariacao comMiniatura = foto(14L, true, 0);
+        comMiniatura.comMiniatura("b".repeat(32), new ImagemValidada(new byte[] {2}, "image/png", 400, 267));
+        when(armazenamento.ler("b".repeat(32))).thenReturn(Optional.of(new byte[] {7, 7}));
+        when(armazenamento.ler(comMiniatura.getArquivo())).thenReturn(Optional.of(new byte[] {9}));
+
+        var miniatura = service.miniatura(14L, false);
+        var original = service.conteudo(14L, false);
+
+        assertArrayEquals(new byte[] {7, 7}, miniatura.bytes());
+        assertArrayEquals(new byte[] {9}, original.bytes());
+        assertNotEquals(miniatura.etag(), original.etag());
+        assertTrue(miniatura.publica());
+    }
+
+    @Test
+    void miniaturaDeVariacaoInvisivelSoParaQuemAdministra() {
+        FotoVariacao semMiniatura = foto(15L, true, 0);
+        when(armazenamento.ler(semMiniatura.getArquivo())).thenReturn(Optional.of(new byte[] {9}));
+        degrade.setAtiva(false);
+
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.miniatura(15L, false));
+        var paraOAdministrador = service.miniatura(15L, true);
+        assertArrayEquals(new byte[] {9}, paraOAdministrador.bytes());
+        assertFalse(paraOAdministrador.publica());
+    }
 }

@@ -49,6 +49,15 @@ public class FotoVariacao {
     @Column(name = "criada_em", nullable = false, updatable = false)
     private Instant criadaEm;
 
+    @Column(name = "arquivo_miniatura", length = 64, updatable = false)
+    private String arquivoMiniatura;
+
+    @Column(name = "largura_miniatura", updatable = false)
+    private Integer larguraMiniatura;
+
+    @Column(name = "altura_miniatura", updatable = false)
+    private Integer alturaMiniatura;
+
     protected FotoVariacao() {
         // Construtor protegido exigido pelo JPA.
     }
@@ -65,6 +74,20 @@ public class FotoVariacao {
         this.ordem = ordem;
         this.criadaEm = criadaEm;
     }
+
+    /** Registra a miniatura gravada no envio; sem chamada, a miniatura e a propria foto. */
+    public void comMiniatura(String arquivoDaMiniatura, ImagemValidada miniatura) {
+        this.arquivoMiniatura = arquivoDaMiniatura;
+        this.larguraMiniatura = miniatura.largura();
+        this.alturaMiniatura = miniatura.altura();
+    }
+
+    /** Arquivo servido como miniatura: o reduzido, ou a original quando ela ja e pequena. */
+    public String getArquivoDaMiniatura() {
+        return arquivoMiniatura == null ? arquivo : arquivoMiniatura;
+    }
+
+    public boolean temMiniaturaPropria() { return arquivoMiniatura != null; }
 
     public void descrever(String novoTextoAlternativo, int novaOrdem) {
         this.textoAlternativo = novoTextoAlternativo;
