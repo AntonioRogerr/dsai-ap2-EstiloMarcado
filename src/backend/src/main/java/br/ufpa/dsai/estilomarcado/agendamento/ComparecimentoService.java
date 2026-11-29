@@ -2,9 +2,9 @@ package br.ufpa.dsai.estilomarcado.agendamento;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,9 +36,11 @@ public class ComparecimentoService {
     private final UsuarioAtual atual;
     private final Clock clock;
     private final Duration prazoCorrecao;
+    private final ApplicationEventPublisher publicador;
 
     public ComparecimentoService(AgendamentoService agenda, AtendimentoRepository atendimentos,
                                  UsuarioRepository usuarios, UsuarioAtual atual, Clock clock,
+                                 ApplicationEventPublisher publicador,
                                  @Value("${app.comparecimento.prazo-correcao:PT48H}") Duration prazoCorrecao) {
         if (prazoCorrecao == null || prazoCorrecao.isNegative() || prazoCorrecao.isZero()) {
             throw new IllegalStateException("app.comparecimento.prazo-correcao deve ser positivo");
@@ -49,6 +51,7 @@ public class ComparecimentoService {
         this.atual = atual;
         this.clock = clock;
         this.prazoCorrecao = prazoCorrecao;
+        this.publicador = publicador;
     }
 
     /**
@@ -62,8 +65,15 @@ public class ComparecimentoService {
         String texto = textoOpcional(observacao, "observacao");
         Atendimento a = agenda.travarAtendimento(id);
         exigirRegistrador(sessao, a);
+        registrarNoAtendimento(a, sessao, resultado, texto);
+        return agenda.resposta(a, sessao);
+    }
+
+    /** Valida e grava o primeiro registro; nao faz nada se o resultado pedido ja estiver gravado. */
+    private void registrarNoAtendimento(Atendimento a, UsuarioPrincipal sessao, AtendimentoStatus resultado,
+                                        String observacao) {
         if (a.getStatus() == resultado) {
-            return agenda.resposta(a, sessao);
+            return;
         }
         if (a.getStatus() == AtendimentoStatus.CANCELADO) {
             throw new AgendamentoConflitoException("AGENDAMENTO_CANCELADO", "agendamento cancelado");
@@ -72,16 +82,10 @@ public class ComparecimentoService {
             throw new AgendamentoConflitoException("COMPARECIMENTO_JA_REGISTRADO",
                     "comparecimento ja registrado; use a correcao");
         }
-        Instant agora = clock.instant();
-        if (a.inicioNoTempo().isAfter(agora)) {
+        if (a.inicioNoTempo().isAfter(clock.instant())) {
             throw new AgendamentoConflitoException("AGENDAMENTO_NAO_INICIADO", "agendamento ainda nao iniciado");
         }
-        AtendimentoStatus anterior = a.getStatus();
-        Usuario autor = usuarios.getReferenceById(sessao.id());
-        a.registrarComparecimento(resultado, autor, agora, texto);
-        atendimentos.flush();
-        agenda.gravarEvento(a, autor, tipoDoRegistro(resultado), anterior, a.getInicio(), null);
-        return agenda.resposta(a, sessao);
+        gravar(a, sessao, resultado, observacao, tipoDoRegistro(resultado), null);
     }
 
     /**
@@ -105,16 +109,22 @@ public class ComparecimentoService {
         if (a.getStatus() == resultado) {
             throw new AgendamentoConflitoException("COMPARECIMENTO_SEM_MUDANCA", "resultado ja registrado");
         }
-        Instant agora = clock.instant();
-        if (agora.isAfter(a.getRegistradoEm().plus(prazoCorrecao))) {
+        if (clock.instant().isAfter(a.getRegistradoEm().plus(prazoCorrecao))) {
             throw new AgendamentoConflitoException("PRAZO_CORRECAO_ENCERRADO", "prazo de correcao encerrado");
         }
+        gravar(a, sessao, resultado, null, "CORRECAO_REGISTRO", justificativa);
+        return agenda.resposta(a, sessao);
+    }
+
+    /** Grava o resultado, o evento de auditoria e publica o evento de dominio. */
+    private void gravar(Atendimento a, UsuarioPrincipal sessao, AtendimentoStatus resultado, String observacao,
+                        String tipo, String motivo) {
         AtendimentoStatus anterior = a.getStatus();
         Usuario autor = usuarios.getReferenceById(sessao.id());
-        a.registrarComparecimento(resultado, autor, agora, null);
+        a.registrarComparecimento(resultado, autor, clock.instant(), observacao);
         atendimentos.flush();
-        agenda.gravarEvento(a, autor, "CORRECAO_REGISTRO", anterior, a.getInicio(), justificativa);
-        return agenda.resposta(a, sessao);
+        Long eventoId = agenda.gravarEvento(a, autor, tipo, anterior, a.getInicio(), motivo);
+        publicador.publishEvent(ComparecimentoRegistrado.de(eventoId, a, anterior));
     }
 
     static String tipoDoRegistro(AtendimentoStatus resultado) {
