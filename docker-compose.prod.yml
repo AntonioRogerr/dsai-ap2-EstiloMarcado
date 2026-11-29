@@ -53,6 +53,7 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
+      APP_FOTOS_DIRETORIO: /var/lib/estilo-marcado/fotos
 
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
@@ -97,6 +98,7 @@ services:
     volumes:
       - ./deploy/firebase:/run/firebase:ro
       - ./deploy/mcp:/run/mcp:ro
+      - fotos_catalogo:/var/lib/estilo-marcado/fotos
     depends_on:
       postgres:
         condition: service_healthy
@@ -182,6 +184,8 @@ services:
 
 volumes:
   postgres_data:
+  # Fotos das variacoes de servico enviadas pelos administradores.
+  fotos_catalogo:
 
 networks:
   interna:

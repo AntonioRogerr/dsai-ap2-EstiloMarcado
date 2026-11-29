@@ -63,6 +63,25 @@ def test_compose_de_producao_repassa_git_sha_ao_build_do_backend():
     assert "GIT_SHA: ${GIT_SHA:-desconhecido}" in args
 
 
+PASTA_DAS_FOTOS = "/var/lib/estilo-marcado/fotos"
+
+
+def test_backend_de_producao_guarda_as_fotos_num_volume_proprio():
+    compose = ler("docker-compose.prod.yml")
+    backend = bloco_yaml(compose, "backend")
+    assert f"APP_FOTOS_DIRETORIO: {PASTA_DAS_FOTOS}" in bloco_yaml(backend, "environment")
+    assert f"- fotos_catalogo:{PASTA_DAS_FOTOS}" in bloco_yaml(backend, "volumes")
+    volumes_nomeados = compose.split("\nvolumes:\n", 1)[1].split("\nnetworks:", 1)[0]
+    assert "fotos_catalogo:" in volumes_nomeados
+
+
+def test_pasta_das_fotos_e_do_usuario_que_roda_o_backend():
+    execucao = estagio_final(ler("src/backend/Dockerfile"))
+    criacao = execucao.split("USER app", 1)[0]
+    assert f"mkdir -p {PASTA_DAS_FOTOS}" in criacao
+    assert "chown -R app:app /var/lib/estilo-marcado" in criacao
+
+
 # --- Workflow de deploy -----------------------------------------------------
 
 CONFIGURACAO = {
