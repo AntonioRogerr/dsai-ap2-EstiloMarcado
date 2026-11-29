@@ -80,6 +80,16 @@ public class Atendimento {
     @Column(name = "motivo_cancelamento", length = 500)
     private String motivoCancelamento;
 
+    @Column(name = "registrado_em")
+    private Instant registradoEm;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "registrado_por")
+    private Usuario registradoPor;
+
+    @Column(length = 500)
+    private String observacao;
+
     protected Atendimento() {
         // Construtor protegido exigido pelo JPA.
     }
@@ -156,5 +166,36 @@ public class Atendimento {
         canceladoEm = Instant.now();
         canceladoPor = autor;
         motivoCancelamento = motivo;
+    }
+
+    public Instant getRegistradoEm() { return registradoEm; }
+    public Usuario getRegistradoPor() { return registradoPor; }
+    public String getObservacao() { return observacao; }
+
+    /** Instante de inicio na linha do tempo, no fuso gravado na reserva. */
+    public Instant inicioNoTempo() {
+        return inicio.atZone(java.time.ZoneId.of(fusoHorarioAgendamento)).toInstant();
+    }
+
+    /** Reserva em aberto cujo inicio ja chegou e que ainda nao teve o resultado registrado. */
+    public boolean pendenteDeRegistro(Instant agora) {
+        return status.emAberto() && !inicioNoTempo().isAfter(agora);
+    }
+
+    /**
+     * Grava o resultado de comparecimento. Serve tanto ao primeiro registro
+     * quanto a correcao; as regras de quando cada um vale ficam no servico.
+     */
+    public void registrarComparecimento(AtendimentoStatus resultado, Usuario autor, Instant quando,
+                                        String observacaoInformada) {
+        if (!resultado.registrado()) {
+            throw new IllegalArgumentException("resultado deve ser REALIZADO ou NAO_COMPARECEU");
+        }
+        status = resultado;
+        registradoEm = quando;
+        registradoPor = autor;
+        if (observacaoInformada != null) {
+            observacao = observacaoInformada;
+        }
     }
 }

@@ -23,7 +23,7 @@ public interface AtendimentoRepository extends JpaRepository<Atendimento, Long> 
 
     @Query(value = """
             select a.id from atendimento a where a.profissional_id in (:ids)
-            and a.status in ('AGENDADO','CONFIRMADO')
+            and a.status <> 'CANCELADO'
             and tsrange(a.inicio, a.inicio + (a.duracao_minutos + a.intervalo_minutos) * interval '1 minute', '[)')
                 && tsrange(:inicio, :fim, '[)')
             order by a.id
