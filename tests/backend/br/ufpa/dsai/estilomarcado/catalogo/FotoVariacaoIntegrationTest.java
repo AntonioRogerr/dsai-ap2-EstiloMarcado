@@ -248,6 +248,8 @@ class FotoVariacaoIntegrationTest extends ApiDoCatalogoTeste {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(foto));
         mvc.perform(get("/api/fotos/{id}/conteudo", foto))
                 .andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+        mvc.perform(get("/api/fotos/{id}/miniatura", foto))
+                .andExpect(status().isOk()).andExpect(content().contentType("image/png"));
         mvc.perform(get("/api/variacoes/{id}/fotos", degrade).param("somenteVisiveis", "false"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(delete("/api/fotos/{id}", foto).with(csrf())).andExpect(status().isUnauthorized());
