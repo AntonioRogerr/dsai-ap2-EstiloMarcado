@@ -2,7 +2,10 @@ package br.ufpa.dsai.estilomarcado.fidelidade;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.function.Supplier;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -58,6 +61,26 @@ abstract class CenarioDeFidelidade extends CenarioDeAgenda {
 
     ResultActions historico(Usuario quem, Equipe equipe) throws Exception {
         return como(quem, get(BASE + "/regras", estabelecimento(equipe)));
+    }
+
+    /** Reserva do cliente com o Corte da Ana no Centro, pela API. */
+    long reserva(Usuario cliente, LocalDateTime inicio) throws Exception {
+        return id(reservar(cliente, centro, centro.ana(), inicio).andExpect(status().isCreated()).andReturn());
+    }
+
+    /** A recepcao do Centro registra o resultado do atendimento. */
+    void registrar(long atendimento, String resultado) throws Exception {
+        como(centro.recepcao(), post("/api/agendamentos/{id}/comparecimento", atendimento),
+                "{\"resultado\":\"" + resultado + "\"}").andExpect(status().isOk());
+    }
+
+    ResultActions previstos(Usuario quem, long atendimento) throws Exception {
+        return como(quem, get("/api/agendamentos/{id}/pontos-previstos", atendimento));
+    }
+
+    /** Move o relogio para a data e hora locais de Sao Paulo. */
+    void chegarEm(LocalDateTime local) {
+        RELOGIO.irPara(local.atZone(ZoneId.of("America/Sao_Paulo")).toInstant());
     }
 
     /** Executa com o principal da conta na sessao, para chamar servicos sem passar pela API. */
