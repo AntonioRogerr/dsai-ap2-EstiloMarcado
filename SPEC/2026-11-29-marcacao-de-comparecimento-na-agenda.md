@@ -122,8 +122,9 @@ Sem migration. Os campos já existem desde `V100__comparecimento.sql`.
 | `GET /api/painel/comparecimentos/pendentes/dia-anterior` | profissional | novo: o mesmo formato, só da própria agenda |
 
 As permissões dos endpoints novos são as mesmas dos pendentes por período:
-cliente recebe 403, profissional não acessa a rota da filial e a equipe de
-outra filial recebe 403.
+cliente recebe 403, profissional recebe 403 na rota da filial, recepção e
+administrador recebem 403 na rota do painel e a equipe de outra filial recebe
+404, sem revelar que a filial existe.
 
 ## Telas
 
