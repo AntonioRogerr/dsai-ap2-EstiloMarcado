@@ -166,9 +166,9 @@ administrador recebem 403 na rota do painel e a equipe de outra filial recebe
   situação de cada atendimento.
 - **Agenda do profissional:** cada item mostra a situação ("Aguardando
   registro" em destaque). O detalhe do atendimento ganha as ações Compareceu,
-  Faltou e Corrigir. Acima do calendário fica o bloco "Pendentes de ontem".
+  Faltou e Corrigir. Acima do calendário fica o bloco "Pendentes de registro", aberto em ontem.
 - **Agenda da recepção:** os atendimentos passados ganham as mesmas ações. O
-  bloco "Pendentes de ontem" permite selecionar vários e registrar em lote.
+  bloco "Pendentes de registro" permite selecionar vários e registrar em lote.
 - **Bloco de pendentes:** ganha a escolha do dia entre os 7 anteriores com
   pendentes e o aviso de atrasados.
 - **Histórico do atendimento:** nomes legíveis, autor do registro para a
