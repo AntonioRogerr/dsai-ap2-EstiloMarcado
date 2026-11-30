@@ -21,10 +21,20 @@ public class RegrasDeFidelidadeController {
 
     private final RegrasDeFidelidadeService regras;
     private final ProgramaPublicoService publico;
+    private final SimulacaoService simulacao;
 
-    public RegrasDeFidelidadeController(RegrasDeFidelidadeService regras, ProgramaPublicoService publico) {
+    public RegrasDeFidelidadeController(RegrasDeFidelidadeService regras, ProgramaPublicoService publico,
+                                        SimulacaoService simulacao) {
         this.regras = regras;
         this.publico = publico;
+        this.simulacao = simulacao;
+    }
+
+    /** Pontos de um atendimento hipotetico pela regra vigente ou por uma proposta. */
+    @PostMapping("/simulacao")
+    public SimulacaoDePontos.Resultado simular(@PathVariable Long estabelecimentoId,
+                                               @RequestBody SimulacaoDePontos.Pedido pedido) {
+        return simulacao.simular(estabelecimentoId, pedido);
     }
 
     /** Resumo das regras de agora, aberto a qualquer pessoa. */
