@@ -140,3 +140,97 @@ export function parametrosDosFiltros(filtros: FiltrosRelatorio): Record<string, 
   return parametros;
 }
 
+/** Fração em percentual com uma casa e vírgula ("87,5%"); sem registro, um traço. */
+export function formatarTaxa(fracao: number | null | undefined): string {
+  if (fracao === null || fracao === undefined) { return '—'; }
+  return `${(Math.round(fracao * 1000) / 10).toFixed(1).replace('.', ',')}%`;
+}
+
+/** Aviso quando muitos atendimentos que já começaram ainda estão sem registro. */
+export function avisoCobertura(total: IndicadoresRelatorio): string | null {
+  if (total.pendentes === 0 || total.coberturaRegistro === null) { return null; }
+  if (total.coberturaRegistro >= COBERTURA_CONFIAVEL) { return null; }
+  const atendimentos = total.pendentes === 1 ? '1 atendimento aguarda' : `${total.pendentes} atendimentos aguardam`;
+  return `${atendimentos} registro de comparecimento. Registre os pendentes antes de tirar conclusões.`;
+}
+
+export interface CartaoTotal { chave: string; titulo: string; valor: string; }
+
+export function cartoesDoTotal(total: IndicadoresRelatorio): CartaoTotal[] {
+  return [
+    { chave: 'comparecimento', titulo: 'Comparecimento', valor: formatarTaxa(total.taxaComparecimento) },
+    { chave: 'faltas', titulo: 'Faltas', valor: formatarTaxa(total.taxaFaltas) },
+    { chave: 'realizados', titulo: 'Realizados', valor: String(total.realizados) },
+    { chave: 'faltas-qtd', titulo: 'Faltas registradas', valor: String(total.faltas) },
+    { chave: 'pendentes', titulo: 'Aguardando registro', valor: String(total.pendentes) },
+    { chave: 'cobertura', titulo: 'Cobertura do registro', valor: formatarTaxa(total.coberturaRegistro) }
+  ];
+}
+
+/** Sem nenhum atendimento no período, a tela mostra o estado vazio. */
+export function relatorioVazio(relatorio: RelatorioComparecimento): boolean {
+  const t = relatorio.total;
+  return t.realizados + t.faltas + t.pendentes + t.futuros + t.cancelados === 0;
+}
+
+const portugues = new Intl.Collator('pt-BR', { sensitivity: 'base' });
+
+/**
+ * Por nome, ou pela taxa de faltas (maior primeiro; linhas sem registro por
+ * último), desempatando pelo número de faltas e depois pelo nome.
+ */
+export function ordenarLinhas(linhas: LinhaRelatorio[], ordem: Ordenacao): LinhaRelatorio[] {
+  const porNome = (a: LinhaRelatorio, b: LinhaRelatorio) => portugues.compare(a.nome, b.nome) || a.id - b.id;
+  if (ordem === 'nome') { return [...linhas].sort(porNome); }
+  return [...linhas].sort((a, b) => {
+    const ta = a.indicadores.taxaFaltas;
+    const tb = b.indicadores.taxaFaltas;
+    if (ta === null || tb === null) {
+      if (ta !== tb) { return ta === null ? 1 : -1; }
+    } else if (ta !== tb) {
+      return tb - ta;
+    }
+    return b.indicadores.faltas - a.indicadores.faltas || porNome(a, b);
+  });
+}
+
+function diaMes(iso: string): string {
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+}
+
+/** Rótulo da faixa: "05/10", "05/10 a 11/10" ou "outubro de 2026" quando o mês está inteiro. */
+export function rotuloFaixa(linha: LinhaPeriodo, agrupamento: Agrupamento): string {
+  if (linha.inicio === linha.fim) { return diaMes(linha.inicio); }
+  if (agrupamento === 'MES') {
+    const [ano, mes] = linha.inicio.split('-').map(Number);
+    const ultimoDia = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+    if (linha.inicio.endsWith('-01') && Number(linha.fim.slice(8, 10)) === ultimoDia) {
+      return `${MESES[mes - 1]} de ${ano}`;
+    }
+  }
+  return `${diaMes(linha.inicio)} a ${diaMes(linha.fim)}`;
+}
+
+/** Largura da barra do período (0 a 100) proporcional à taxa de comparecimento. */
+export function larguraBarra(fracao: number | null): number {
+  if (fracao === null) { return 0; }
+  return Math.max(0, Math.min(100, Math.round(fracao * 100)));
+}
+
+/** "12/10/2026 às 09:00", a partir da data e hora local da falta. */
+export function rotuloUltimaFalta(dataHora: string): string {
+  const [data, hora] = dataHora.split('T');
+  if (!data || !hora) { return dataHora; }
+  return `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)} às ${hora.slice(0, 5)}`;
+}
+
+/** Nome do arquivo igual ao do backend; usado quando o cabeçalho não traz o nome. */
+export function nomeArquivoCsv(visao: VisaoCsv, de: string, ate: string): string {
+  return `comparecimento-${visao.toLowerCase().replace('_', '-')}-${de}-a-${ate}.csv`;
+}
+
+/** Extrai o nome do arquivo do `Content-Disposition`, com o nome padrão como reserva. */
+export function nomeDoAnexo(cabecalho: string | null, reserva: string): string {
+  const nome = cabecalho?.match(/filename="?([^";]+)"?/i)?.[1]?.trim();
+  return nome && /^[\w.-]+$/.test(nome) ? nome : reserva;
+}

@@ -103,3 +103,90 @@ test('parâmetros omitem o que está no padrão e fazem o caminho de volta', () 
   assert.deepEqual(filtrosDaUrl(parametros, HOJE), completo);
 });
 
+test('taxa em percentual com uma casa e vírgula', () => {
+  assert.equal(formatarTaxa(0.875), '87,5%');
+  assert.equal(formatarTaxa(0.6667), '66,7%');
+  assert.equal(formatarTaxa(1), '100,0%');
+  assert.equal(formatarTaxa(0), '0,0%');
+  assert.equal(formatarTaxa(null), '—');
+  assert.equal(formatarTaxa(undefined), '—');
+});
+
+test('aviso de cobertura só com pendentes e cobertura abaixo de 80%', () => {
+  assert.equal(avisoCobertura(indicadores(3, 1, 0)), null);
+  assert.equal(avisoCobertura(indicadores(7, 1, 2)), null);
+  assert.equal(avisoCobertura(indicadores(2, 1, 1)),
+    '1 atendimento aguarda registro de comparecimento. Registre os pendentes antes de tirar conclusões.');
+  assert.match(avisoCobertura(indicadores(0, 0, 3)), /^3 atendimentos aguardam/);
+});
+
+test('cartões do total mostram taxas e contagens', () => {
+  const cartoes = Object.fromEntries(cartoesDoTotal(indicadores(4, 4, 1)).map(c => [c.chave, c.valor]));
+  assert.equal(cartoes.comparecimento, '50,0%');
+  assert.equal(cartoes.faltas, '50,0%');
+  assert.equal(cartoes.realizados, '4');
+  assert.equal(cartoes['faltas-qtd'], '4');
+  assert.equal(cartoes.pendentes, '1');
+  assert.equal(cartoes.cobertura, '88,9%');
+  assert.equal(cartoesDoTotal(indicadores(0, 0)).find(c => c.chave === 'comparecimento').valor, '—');
+});
+
+test('relatório vazio quando não há nenhum atendimento, nem futuro ou cancelado', () => {
+  assert.equal(relatorioVazio({ total: indicadores(0, 0) }), true);
+  assert.equal(relatorioVazio({ total: indicadores(0, 0, 0, 0, 1) }), false);
+  assert.equal(relatorioVazio({ total: indicadores(0, 0, 0, 2) }), false);
+});
+
+test('ordenação por nome ignora acento e caixa', () => {
+  const linhas = [linha(1, 'Érica', indicadores(1, 0)), linha(2, 'bianca', indicadores(1, 0)),
+    linha(3, 'Davi', indicadores(1, 0))];
+  assert.deepEqual(ordenarLinhas(linhas, 'nome').map(l => l.nome), ['bianca', 'Davi', 'Érica']);
+  assert.deepEqual(linhas.map(l => l.id), [1, 2, 3], 'não altera a lista original');
+});
+
+test('ordenação por faltas: maior taxa primeiro e sem registro por último', () => {
+  const linhas = [
+    linha(1, 'Ana', indicadores(3, 1)),
+    linha(2, 'Bruno', indicadores(0, 0, 2)),
+    linha(3, 'Caio', indicadores(1, 1)),
+    linha(4, 'Davi', indicadores(2, 2)),
+    linha(5, 'Eva', indicadores(0, 0))
+  ];
+  assert.deepEqual(ordenarLinhas(linhas, 'faltas').map(l => l.nome), ['Davi', 'Caio', 'Ana', 'Bruno', 'Eva']);
+});
+
+test('rótulo da faixa por dia, semana e mês', () => {
+  assert.equal(rotuloFaixa({ inicio: '2026-10-05', fim: '2026-10-05' }, 'DIA'), '05/10');
+  assert.equal(rotuloFaixa({ inicio: '2026-10-05', fim: '2026-10-11' }, 'SEMANA'), '05/10 a 11/10');
+  assert.equal(rotuloFaixa({ inicio: '2026-10-01', fim: '2026-10-31' }, 'MES'), 'outubro de 2026');
+  assert.equal(rotuloFaixa({ inicio: '2028-02-01', fim: '2028-02-29' }, 'MES'), 'fevereiro de 2028');
+  assert.equal(rotuloFaixa({ inicio: '2026-10-15', fim: '2026-10-31' }, 'MES'), '15/10 a 31/10');
+  assert.equal(rotuloFaixa({ inicio: '2026-11-01', fim: '2026-11-03' }, 'MES'), '01/11 a 03/11');
+});
+
+test('largura da barra limitada entre 0 e 100', () => {
+  assert.equal(larguraBarra(0.756), 76);
+  assert.equal(larguraBarra(null), 0);
+  assert.equal(larguraBarra(1.2), 100);
+  assert.equal(larguraBarra(-0.1), 0);
+});
+
+test('rótulo da última falta em data e hora brasileiras', () => {
+  assert.equal(rotuloUltimaFalta('2026-10-12T09:00:00'), '12/10/2026 às 09:00');
+  assert.equal(rotuloUltimaFalta('2026-10-12'), '2026-10-12');
+});
+
+test('nome do arquivo CSV igual ao do backend', () => {
+  assert.equal(nomeArquivoCsv('FALTAS_RECORRENTES', '2026-10-01', '2026-10-31'),
+    'comparecimento-faltas-recorrentes-2026-10-01-a-2026-10-31.csv');
+  assert.equal(nomeArquivoCsv('SERVICO', '2026-10-01', '2026-10-31'),
+    'comparecimento-servico-2026-10-01-a-2026-10-31.csv');
+});
+
+test('nome do anexo vem do cabeçalho e rejeita caminhos', () => {
+  assert.equal(nomeDoAnexo('attachment; filename="comparecimento-servico.csv"', 'r.csv'),
+    'comparecimento-servico.csv');
+  assert.equal(nomeDoAnexo('attachment; filename=simples.csv', 'r.csv'), 'simples.csv');
+  assert.equal(nomeDoAnexo('attachment; filename="../../x.csv"', 'r.csv'), 'r.csv');
+  assert.equal(nomeDoAnexo(null, 'r.csv'), 'r.csv');
+});
