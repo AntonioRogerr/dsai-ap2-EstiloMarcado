@@ -9,6 +9,7 @@ import { Desfecho } from './comparecimento-controle';
 import { AuthService } from './auth.service';
 import { formatarData } from './data-apresentacao';
 import { EstadoListaComponent } from './estado-lista.component';
+import { PendentesRegistroComponent } from './pendentes-registro.component';
 import { FiltroAtivo, classificarLista, idUrlValido, orientacaoVazia, parametrosFiltrosUrl }
   from './estados-interface';
 import { EstabelecimentoService, HorarioDisponivel, Profissional, ServicoPublico } from './estabelecimento.service';
@@ -16,13 +17,16 @@ import { UiIconComponent } from './ui-icon.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, UiIconComponent, EstadoListaComponent, AcoesComparecimentoComponent],
+  imports: [CommonModule, FormsModule, RouterLink, UiIconComponent, EstadoListaComponent, AcoesComparecimentoComponent,
+    PendentesRegistroComponent],
   template: `
     <section class="page-stack">
       <div class="page-heading"><p class="eyebrow">Recepção</p><h1>Agenda da filial</h1>
         <p>Confirme atendimentos, registre quem compareceu e organize novos horários.</p></div>
       @if (erro()) { <p class="notice error" role="alert">{{ erro() }}</p> }
       @if (sucesso()) { <p class="notice success" role="status">{{ sucesso() }}</p> }
+      <app-pendentes-registro modo="filial" [unidadeId]="unidadeId() || null" [profissionalId]="profissionalFiltro"
+        [versao]="versaoPendentes()" (alterado)="carregar()" />
       <section id="atendimentos" class="surface-panel section-card">
         <div class="section-title"><div><p class="eyebrow">Atendimentos</p><h2>Dia selecionado</h2></div>
           <app-icon name="calendar" /></div>
@@ -176,6 +180,8 @@ export class AgendaOperacionalComponent implements OnInit {
   readonly erro = signal('');
   readonly erroAgenda = signal('');
   readonly sucesso = signal('');
+  /** Muda a cada registro feito na agenda, para a lista de pendentes se atualizar. */
+  readonly versaoPendentes = signal(0);
   data = new Date().toISOString().slice(0, 10);
   dataNova = this.data;
   dataCriacao = this.data;
@@ -198,9 +204,10 @@ export class AgendaOperacionalComponent implements OnInit {
     const atualizado = desfecho.atualizado;
     if (atualizado) { this.itens.update(itens => aplicarRegistroNaLista(itens, atualizado)); }
     if (desfecho.recarregar) { this.carregar(); }
+    this.versaoPendentes.update(versao => versao + 1);
   }
 
-  private unidadeId(): number { return this.auth.sessao()?.unidadeId ?? 0; }
+  unidadeId(): number { return this.auth.sessao()?.unidadeId ?? 0; }
   agoraLocal(fuso: string): string {
     return new Intl.DateTimeFormat('sv-SE', { timeZone: fuso, year: 'numeric', month: '2-digit',
       day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()).replace(' ', 'T');

@@ -12,6 +12,7 @@ import { EstadoListaComponent } from './estado-lista.component';
 import { classificarLista, orientacaoVazia } from './estados-interface';
 import { EstabelecimentoService, Filial } from './estabelecimento.service';
 import { formatarFuso } from './fuso-apresentacao';
+import { PendentesRegistroComponent } from './pendentes-registro.component';
 import { UiIconComponent } from './ui-icon.component';
 
 @Component({
@@ -68,11 +69,13 @@ export class MinhaFilialComponent implements OnInit {
 
 @Component({
   standalone: true,
-  imports: [UiIconComponent, CalendarioAgendaComponent, EstadoListaComponent, RouterLink, AcoesComparecimentoComponent],
+  imports: [UiIconComponent, CalendarioAgendaComponent, EstadoListaComponent, RouterLink, AcoesComparecimentoComponent,
+    PendentesRegistroComponent],
   template: `
     <section class="page-stack">
       <div class="page-heading"><p class="eyebrow">Área profissional</p><h1>Minha agenda</h1>
         <p>Visões diária, semanal e mensal dos seus atendimentos. Clique em um dia para ver os detalhes.</p></div>
+      <app-pendentes-registro [versao]="versaoPendentes()" (alterado)="recarregar()" />
       <app-calendario-agenda
         [itens]="itens()" [visao]="visao()" [diaSelecionado]="dia()" [carregando]="carregando()"
         (visaoChange)="trocarVisao($event)"
@@ -144,6 +147,8 @@ export class AgendaProfissionalComponent implements OnInit {
   readonly erro = signal('');
   readonly fuso = signal('America/Sao_Paulo');
   readonly itemSelecionado = signal<AgendaItem | null>(null);
+  /** Muda a cada registro feito na agenda, para a lista de pendentes se atualizar. */
+  readonly versaoPendentes = signal(0);
   private ultimoIntervalo: { de: string; ate: string } | null = null;
 
   ngOnInit(): void {
@@ -219,6 +224,7 @@ export class AgendaProfissionalComponent implements OnInit {
       if (selecionado) { this.itemSelecionado.set(aplicarRegistro(selecionado, atualizado)); }
     }
     if (desfecho.recarregar) { this.recarregar(); }
+    this.versaoPendentes.update(versao => versao + 1);
   }
 
   private atualizarUrl(): void {
