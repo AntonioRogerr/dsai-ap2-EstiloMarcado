@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.ufpa.dsai.estilomarcado.catalogo.api.dto.ServicoRequest;
+import br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesDoAtendimento;
 import br.ufpa.dsai.estilomarcado.catalogo.api.dto.ServicoResponse;
 import br.ufpa.dsai.estilomarcado.catalogo.api.exception.ConflitoException;
 import org.springframework.security.access.AccessDeniedException;
@@ -27,15 +28,18 @@ public class ServicoService {
     private final UnidadeRepository unidadeRepository;
     private final ProfissionalRepository profissionalRepository;
     private final CategoriaServicoService categoriaService;
+    private final CondicoesDoAtendimento condicoes;
 
     public ServicoService(ServicoRepository servicoRepository,
                           UnidadeRepository unidadeRepository,
                           ProfissionalRepository profissionalRepository,
-                          CategoriaServicoService categoriaService) {
+                          CategoriaServicoService categoriaService,
+                          CondicoesDoAtendimento condicoes) {
         this.servicoRepository = servicoRepository;
         this.unidadeRepository = unidadeRepository;
         this.profissionalRepository = profissionalRepository;
         this.categoriaService = categoriaService;
+        this.condicoes = condicoes;
     }
 
     @Transactional
@@ -53,7 +57,7 @@ public class ServicoService {
         servico.setAtivo(true);
         servico.substituirProfissionais(resolverProfissionais(unidadeId, request.getProfissionalIds()));
 
-        return ServicoResponse.from(servicoRepository.save(servico));
+        return resposta(servicoRepository.save(servico));
     }
 
     @Transactional
@@ -68,7 +72,7 @@ public class ServicoService {
         aplicar(servico, request);
         servico.substituirProfissionais(resolverProfissionais(servico.getUnidade().getId(), request.getProfissionalIds()));
 
-        return ServicoResponse.from(servicoRepository.save(servico));
+        return resposta(servicoRepository.save(servico));
     }
 
     @Transactional
@@ -77,7 +81,7 @@ public class ServicoService {
         travarUnidade(servico.getUnidade().getId());
         exigirUnidadeAtiva(servico);
         servico.setAtivo(true);
-        return ServicoResponse.from(servicoRepository.save(servico));
+        return resposta(servicoRepository.save(servico));
     }
 
     @Transactional
@@ -86,13 +90,13 @@ public class ServicoService {
         travarUnidade(servico.getUnidade().getId());
         exigirUnidadeAtiva(servico);
         servico.setAtivo(false);
-        return ServicoResponse.from(servicoRepository.save(servico));
+        return resposta(servicoRepository.save(servico));
     }
 
     @Transactional(readOnly = true)
     public ServicoResponse buscar(Long id) {
         Servico servico = buscarEntidade(id);
-        return ServicoResponse.from(servico);
+        return resposta(servico);
     }
 
     @Transactional(readOnly = true)
@@ -101,7 +105,7 @@ public class ServicoService {
         if (!servico.isAgendavel()) {
             throw new RecursoNaoEncontradoException("servico nao encontrado");
         }
-        return ServicoResponse.fromPublico(servico);
+        return ServicoResponse.fromPublico(servico, condicoes.porProfissional(servico));
     }
 
     @Transactional(readOnly = true)
@@ -109,7 +113,7 @@ public class ServicoService {
         unidadeRepository.findById(unidadeId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("filial nao encontrada"));
         return servicoRepository.findByUnidadeIdOrderByNomeAscIdAsc(unidadeId).stream()
-                .map(ServicoResponse::from)
+                .map(this::resposta)
                 .toList();
     }
 
@@ -118,8 +122,13 @@ public class ServicoService {
         exigirUnidadePublica(unidadeRepository.findById(unidadeId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("filial nao encontrada")));
         return servicoRepository.findDisponiveisPorUnidade(unidadeId).stream()
-                .map(ServicoResponse::fromPublico)
+                .map(servico -> ServicoResponse.fromPublico(servico, condicoes.porProfissional(servico)))
                 .toList();
+    }
+
+    /** Resposta com o preco e a duracao efetivos de cada profissional habilitado. */
+    private ServicoResponse resposta(Servico servico) {
+        return ServicoResponse.from(servico, condicoes.porProfissional(servico));
     }
 
     private Servico buscarEntidade(Long id) {

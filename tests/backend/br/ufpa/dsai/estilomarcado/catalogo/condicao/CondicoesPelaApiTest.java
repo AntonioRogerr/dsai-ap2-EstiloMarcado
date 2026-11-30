@@ -33,6 +33,24 @@ class CondicoesPelaApiTest extends CenarioDeCondicoes {
     }
 
     @Test
+    void consultaPublicaDoServicoMostraPrecoEDuracaoDeCadaProfissional() throws Exception {
+        definir(centro.admin(), centro.bruno(), "{\"preco\":80.00,\"duracaoMinutos\":60}").andExpect(status().isOk());
+        String ana = "$.profissionais[?(@.id == " + centro.ana().getId() + ")]";
+        String bruno = "$.profissionais[?(@.id == " + centro.bruno().getId() + ")]";
+
+        mvc.perform(get("/api/servicos/{id}", centro.corte().getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.preco").value(50.0))
+                .andExpect(jsonPath(ana + ".preco", contains(50.0)))
+                .andExpect(jsonPath(ana + ".duracaoMinutos", contains(30)))
+                .andExpect(jsonPath(bruno + ".preco", contains(80.0)))
+                .andExpect(jsonPath(bruno + ".duracaoMinutos", contains(60)));
+        mvc.perform(get("/api/unidades/{id}/servicos", centro.unidade().getId()))
+                .andExpect(jsonPath("$[0].profissionais[?(@.id == " + centro.bruno().getId() + ")].preco",
+                        contains(80.0)));
+    }
+
+    @Test
     void listaTodosOsHabilitadosComOQueVemDoServicoEOQueEProprio() throws Exception {
         definir(centro.admin(), centro.bruno(), "{\"intervaloMinutos\":10}").andExpect(status().isOk());
 
