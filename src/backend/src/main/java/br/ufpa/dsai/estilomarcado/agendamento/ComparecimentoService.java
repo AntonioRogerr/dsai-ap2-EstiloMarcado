@@ -1,14 +1,12 @@
 package br.ufpa.dsai.estilomarcado.agendamento;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -43,7 +41,7 @@ public class ComparecimentoService {
     private final UsuarioRepository usuarios;
     private final UsuarioAtual atual;
     private final Clock clock;
-    private final Duration prazoCorrecao;
+    private final PrazoDeCorrecao prazoCorrecao;
     private final ApplicationEventPublisher publicador;
     private final PainelProfissionalService painel;
     private final JdbcTemplate jdbc;
@@ -51,11 +49,7 @@ public class ComparecimentoService {
     public ComparecimentoService(AgendamentoService agenda, AtendimentoRepository atendimentos,
                                  UsuarioRepository usuarios, UsuarioAtual atual, Clock clock,
                                  ApplicationEventPublisher publicador, PainelProfissionalService painel,
-                                 JdbcTemplate jdbc,
-                                 @Value("${app.comparecimento.prazo-correcao:PT48H}") Duration prazoCorrecao) {
-        if (prazoCorrecao == null || prazoCorrecao.isNegative() || prazoCorrecao.isZero()) {
-            throw new IllegalStateException("app.comparecimento.prazo-correcao deve ser positivo");
-        }
+                                 JdbcTemplate jdbc, PrazoDeCorrecao prazoCorrecao) {
         this.agenda = agenda;
         this.atendimentos = atendimentos;
         this.usuarios = usuarios;
@@ -168,7 +162,7 @@ public class ComparecimentoService {
         if (a.getStatus() == resultado) {
             throw new AgendamentoConflitoException("COMPARECIMENTO_SEM_MUDANCA", "resultado ja registrado");
         }
-        if (clock.instant().isAfter(a.getRegistradoEm().plus(prazoCorrecao))) {
+        if (prazoCorrecao.encerrado(a, clock.instant())) {
             throw new AgendamentoConflitoException("PRAZO_CORRECAO_ENCERRADO", "prazo de correcao encerrado");
         }
         gravar(a, sessao, resultado, null, "CORRECAO_REGISTRO", justificativa);

@@ -92,14 +92,14 @@ class AtendimentoComparecimentoTest {
         assertNull(atendimento.getRegistradoEm());
     }
 
-    private static Atendimento atendimento(AtendimentoStatus status) {
+    static Atendimento atendimento(AtendimentoStatus status) {
         Unidade unidade = new Unidade("Centro");
         Profissional ana = new Profissional("Ana", unidade);
         Servico corte = new Servico(unidade, "Corte", 30, new BigDecimal("50.00"));
         return new Atendimento(ana, corte, new Cliente("Joana"), DEZ_HORAS, status);
     }
 
-    private static Usuario autor() {
+    static Usuario autor() {
         return new Usuario("Recepcao", "r@test.local", "r@test.local", "x",
                 PerfilUsuario.RECEPCAO, EstadoConta.ATIVA, null, null);
     }

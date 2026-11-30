@@ -15,10 +15,16 @@ public record AgendaAtendimentoResponse(
         String servico,
         String cliente,
         String status,
-        boolean pendenteRegistro) {
+        boolean pendenteRegistro,
+        Instant registradoEm,
+        String observacao,
+        Instant corrigivelAte) {
 
-    /** Monta o item; {@code agora} decide se o atendimento ja esta pendente de registro. */
-    public static AgendaAtendimentoResponse from(Atendimento atendimento, Instant agora) {
+    /**
+     * Monta o item; {@code agora} decide se o atendimento ja esta pendente de
+     * registro e {@code corrigivelAte} e o fim do prazo de correcao, se houver registro.
+     */
+    public static AgendaAtendimentoResponse from(Atendimento atendimento, Instant agora, Instant corrigivelAte) {
         return new AgendaAtendimentoResponse(
                 atendimento.getId(),
                 atendimento.getInicio(),
@@ -26,6 +32,9 @@ public record AgendaAtendimentoResponse(
                 atendimento.getServicoNome(),
                 atendimento.getCliente().getNome(),
                 atendimento.getStatus().name(),
-                atendimento.pendenteDeRegistro(agora));
+                atendimento.pendenteDeRegistro(agora),
+                atendimento.getRegistradoEm(),
+                atendimento.getObservacao(),
+                corrigivelAte);
     }
 }

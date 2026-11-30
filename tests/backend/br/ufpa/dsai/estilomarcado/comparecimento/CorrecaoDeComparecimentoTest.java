@@ -2,14 +2,12 @@ package br.ufpa.dsai.estilomarcado.comparecimento;
 
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import java.time.Duration;
 import java.util.Map;
 
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import br.ufpa.dsai.estilomarcado.agendamento.ComparecimentoService;
 
 /** Correcao do registro dentro do prazo, com motivo e auditoria. */
 class CorrecaoDeComparecimentoTest extends CenarioDeComparecimento {
@@ -106,14 +104,6 @@ class CorrecaoDeComparecimentoTest extends CenarioDeComparecimento {
         corrigir(centro.recepcao(), reserva, "REALIZADO", "foi atendida").andExpect(status().isOk());
         assertEquals(Boolean.TRUE, jdbc.queryForObject("select ativa from agenda_ocupacao "
                 + "where origem_tipo='ATENDIMENTO' and origem_id=?", Boolean.class, reserva));
-    }
-
-    @Test
-    void prazoPrecisaSerPositivo() {
-        for (Duration prazo : new Duration[] {null, Duration.ZERO, Duration.ofHours(-1)}) {
-            assertThrows(IllegalStateException.class,
-                    () -> new ComparecimentoService(null, null, null, null, null, null, null, null, prazo));
-        }
     }
 
     /** Volta o relogio, reserva com Bruno as 10:00 e chega ao atendimento sem registrar nada. */

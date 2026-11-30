@@ -63,12 +63,13 @@ public class AgendamentoService {
     private final ObjectMapper mapper;
     private final NotificacaoService notificacoes;
     private final CondicoesDoAtendimento condicoes;
+    private final PrazoDeCorrecao prazoCorrecao;
 
     public AgendamentoService(AtendimentoRepository atendimentos, PreReservaOcupacao preReservas, ClienteRepository clientes,
             UsuarioRepository usuarios, ProfissionalRepository profissionais, ServicoRepository servicos,
             UsuarioAtual atual, CalculadoraJanelas janelas, CalculadoraHorarios horarios,
             JdbcTemplate jdbc, Clock clock, EntityManager entityManager, ObjectMapper mapper,
-            NotificacaoService notificacoes, CondicoesDoAtendimento condicoes) {
+            NotificacaoService notificacoes, CondicoesDoAtendimento condicoes, PrazoDeCorrecao prazoCorrecao) {
         this.atendimentos = atendimentos;
         this.preReservas = preReservas;
         this.clientes = clientes;
@@ -84,6 +85,7 @@ public class AgendamentoService {
         this.mapper = mapper;
         this.notificacoes = notificacoes;
         this.condicoes = condicoes;
+        this.prazoCorrecao = prazoCorrecao;
     }
 
     public record Criacao(Long servicoId, Long profissionalId, LocalDateTime inicio,
@@ -94,7 +96,8 @@ public class AgendamentoService {
                            LocalDateTime inicio, LocalDateTime fim,
                            String fusoHorario, AtendimentoStatus status, Instant criadoEm,
                            Instant atualizadoEm, Instant canceladoEm, String motivoCancelamento,
-                           Instant registradoEm, String observacao, boolean pendenteRegistro) {}
+                           Instant registradoEm, String observacao, boolean pendenteRegistro,
+                           Instant corrigivelAte) {}
 
     public record ClienteResumo(String nome, String telefoneContato) {}
     /**
@@ -513,7 +516,7 @@ public class AgendamentoService {
                 a.getInicio(), a.getInicio().plusMinutes(a.getDuracaoMinutos()),
                 a.getFusoHorarioAgendamento(), a.getStatus(), a.getCriadoEm(), a.getAtualizadoEm(),
                 a.getCanceladoEm(), a.getMotivoCancelamento(), a.getRegistradoEm(), a.getObservacao(),
-                a.pendenteDeRegistro(clock.instant()));
+                a.pendenteDeRegistro(clock.instant()), prazoCorrecao.corrigivelAte(a));
     }
 
     private String hash(String texto) {
