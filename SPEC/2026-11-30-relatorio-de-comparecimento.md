@@ -16,6 +16,7 @@ filial consegue medir o comparecimento de verdade. Este relatório responde:
 - como essa taxa se distribui por profissional, por serviço e ao longo do
   tempo (dia, semana ou mês);
 - em que dias da semana e horários os clientes mais faltam;
+- se a taxa melhorou ou piorou em relação ao período anterior;
 - quais clientes faltam com frequência;
 - e permite levar esses números para uma planilha (CSV).
 
@@ -94,6 +95,17 @@ Pendentes, futuros e cancelados não entram nas taxas.
   registrados (menos que isso é ruído). Empate: mais faltas, depois o primeiro
   da ordem. Sem linha elegível, não há destaque.
 
+### Comparação com o período anterior
+
+- O período anterior tem o mesmo número de dias e termina na véspera de `de`
+  (pedido de 01/10 a 31/10 compara com 31/08 a 30/09). Mesmos filtros.
+- A resposta traz `periodoAnterior` com `de`, `ate`, o `total` e as linhas por
+  profissional e por serviço do período anterior.
+- A tela mostra a variação das taxas em pontos percentuais (`+5,2 p.p.`,
+  `−3,0 p.p.`, `0,0 p.p.`). Sem taxa em um dos dois períodos, não há variação.
+  Para a taxa de faltas, subir é ruim; a tela indica isso pela cor e pelo texto
+  ("piorou"/"melhorou"), não só pelo sinal.
+
 ### Clientes com faltas recorrentes
 
 - Clientes com `faltas >= minimoFaltas` no período e nos filtros.
@@ -103,6 +115,11 @@ Pendentes, futuros e cancelados não entram nas taxas.
   `ultimaFalta` (data e hora local do início da última falta).
 - Ordem: mais faltas primeiro, depois a falta mais recente, depois o nome.
   No máximo 200 clientes; `limitado: true` avisa quando há mais.
+- **Faltas de um cliente:** a equipe abre a lista das faltas de um cliente no
+  período e nos filtros: início local, serviço acordado na reserva
+  (`servico_nome`), profissional, quando foi registrada e a observação, da mais
+  recente para a mais antiga. Cada falta leva ao histórico do atendimento.
+  Cliente sem atendimento na filial responde 404.
 
 ### Exportação CSV
 
@@ -131,8 +148,9 @@ Pendentes, futuros e cancelados não entram nas taxas.
 
 | Método e caminho | Quem | Resposta |
 |---|---|---|
-| `GET /api/unidades/{id}/relatorios/comparecimento?de&ate&agrupamento&servicoId&profissionalId` | admin, recepção | `{geradoEm, unidadeId, fusoHorario, de, ate, agrupamento, servicoId, profissionalId, total, porProfissional, porServico, porPeriodo, porDiaDaSemana, porHorario}` |
+| `GET /api/unidades/{id}/relatorios/comparecimento?de&ate&agrupamento&servicoId&profissionalId` | admin, recepção | `{geradoEm, unidadeId, fusoHorario, de, ate, agrupamento, servicoId, profissionalId, total, porProfissional, porServico, porPeriodo, porDiaDaSemana, porHorario, periodoAnterior}` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/faltas-recorrentes?de&ate&minimoFaltas&servicoId&profissionalId` | admin, recepção | `{de, ate, minimoFaltas, limitado, clientes}` |
+| `GET /api/unidades/{id}/relatorios/comparecimento/clientes/{clienteId}/faltas?de&ate&servicoId&profissionalId` | admin, recepção | `{clienteId, nome, faltas: [{atendimentoId, inicio, servico, profissional, registradoEm, observacao}]}` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/exportacao?visao&de&ate&agrupamento&minimoFaltas&servicoId&profissionalId` | admin, recepção | `text/csv` como anexo |
 
 Todas as respostas com `Cache-Control: no-store`, como o relatório operacional.
@@ -154,7 +172,10 @@ O relatório operacional e suas permissões não mudam.
   taxa de faltas.
 - Seção "Quando os clientes faltam", com as tabelas por dia da semana e por
   horário e o destaque do momento crítico.
-- Lista de clientes com faltas recorrentes, com telefone para contato.
+- Variação de cada taxa em relação ao período anterior nos cartões do total e
+  nas tabelas por profissional e por serviço.
+- Lista de clientes com faltas recorrentes, com telefone para contato e o botão
+  "Ver faltas", que abre as faltas do cliente com link para o histórico.
 - Botão "Baixar CSV" em cada visão.
 - Estados: carregando, erro com "Tentar novamente", período inválido (sem
   chamar a API) e vazio ("Nenhum atendimento no período").
