@@ -4,7 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Agendamento, AgendamentoApi, PainelCliente } from './agendamento.service';
 import { AuthService } from './auth.service';
-import { nomeStatus } from './comparecimento-acoes';
+import { classeSituacao, nomeSituacao, nomeStatus } from './comparecimento-acoes';
+import { cartoesResumoCliente, trajetoriaCliente } from './comparecimento-apresentacao';
 import { EstadoListaComponent } from './estado-lista.component';
 import { orientacaoVazia } from './estados-interface';
 import { HorarioDisponivel } from './estabelecimento.service';
@@ -37,19 +38,15 @@ function diaNoFuso(fuso: string): string {
           <h2 id="client-summary-title">Resumo</h2>
           <p class="muted-copy">Seus atendimentos em números.</p>
           <div class="client-summary-grid">
-            <article class="surface-panel client-summary-card">
-              <h3>Próximos atendimentos</h3>
-              <strong class="client-summary-value">{{ dados.resumo.proximosAtivos }}</strong>
-            </article>
-            <article class="surface-panel client-summary-card">
-              <h3>Realizados</h3>
-              <strong class="client-summary-value">{{ dados.resumo.realizados }}</strong>
-            </article>
-            <article class="surface-panel client-summary-card">
-              <h3>Cancelados</h3>
-              <strong class="client-summary-value">{{ dados.resumo.cancelados }}</strong>
-            </article>
+            @for (cartao of cartoesResumoCliente(dados.resumo); track cartao.chave) {
+              <article class="surface-panel client-summary-card" [attr.data-resumo]="cartao.chave">
+                <h3>{{ cartao.titulo }}</h3>
+                <strong class="client-summary-value">{{ cartao.valor }}</strong>
+                @if (cartao.dica) { <small class="muted-copy">{{ cartao.dica }}</small> }
+              </article>
+            }
           </div>
+          @if (trajetoriaCliente(dados.resumo); as trajetoria) { <p class="muted-copy">{{ trajetoria }}</p> }
         </section>
       }
 
@@ -140,7 +137,8 @@ function diaNoFuso(fuso: string): string {
               @for (item of dados.historico; track item.id) {
                 <article [class.is-cancelled]="item.status === 'CANCELADO'">
                   <div><strong>{{ item.servicoNome }}</strong>
-                    <small>{{ dataHora(item) }} · {{ nomeStatus(item.status) }}
+                    <small>{{ dataHora(item) }} ·
+                      <span [class]="'status-chip ' + classeSituacao(item)">{{ nomeSituacao(item) }}</span>
                       · {{ item.precoAcordado | currency:'BRL' }}</small>
                     <small>{{ nomeFilial(item) }} · {{ nomeProfissional(item) }}</small>
                     @if (item.motivoCancelamento) { <small>Motivo: {{ item.motivoCancelamento }}</small> }</div>
@@ -217,6 +215,10 @@ export class PainelClienteComponent implements OnInit {
   }
 
   readonly nomeStatus = nomeStatus;
+  readonly nomeSituacao = nomeSituacao;
+  readonly classeSituacao = classeSituacao;
+  readonly cartoesResumoCliente = cartoesResumoCliente;
+  readonly trajetoriaCliente = trajetoriaCliente;
 
   dataHora(item: Agendamento): string {
     return `${item.inicio.slice(0, 10).split('-').reverse().join('/')} ` +
