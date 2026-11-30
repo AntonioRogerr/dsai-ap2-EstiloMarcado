@@ -1,7 +1,7 @@
 import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { ArquivoCsv, FaltasRecorrentes, FiltrosRelatorio, RelatorioComparecimento, VisaoCsv, nomeArquivoCsv, nomeDoAnexo,
+import { ArquivoCsv, FaltasDoCliente, FaltasRecorrentes, FiltrosRelatorio, RelatorioComparecimento, VisaoCsv, nomeArquivoCsv, nomeDoAnexo,
   parametrosDosFiltros } from './relatorio-comparecimento';
 
 /** Chamadas do relatório de comparecimento da filial. */
@@ -16,6 +16,14 @@ export class RelatorioComparecimentoApi {
   faltasRecorrentes(unidadeId: number, filtros: FiltrosRelatorio): Observable<FaltasRecorrentes> {
     return this.http.get<FaltasRecorrentes>(`${this.base(unidadeId)}/faltas-recorrentes`,
       { params: parametrosDosFiltros(filtros) });
+  }
+
+  faltasDoCliente(unidadeId: number, clienteId: number, filtros: FiltrosRelatorio): Observable<FaltasDoCliente> {
+    const { de, ate, servicoId, profissionalId } = parametrosDosFiltros(filtros);
+    const params: Record<string, string> = { de, ate };
+    if (servicoId) { params['servicoId'] = servicoId; }
+    if (profissionalId) { params['profissionalId'] = profissionalId; }
+    return this.http.get<FaltasDoCliente>(`${this.base(unidadeId)}/clientes/${clienteId}/faltas`, { params });
   }
 
   exportar(unidadeId: number, filtros: FiltrosRelatorio, visao: VisaoCsv): Observable<ArquivoCsv> {
