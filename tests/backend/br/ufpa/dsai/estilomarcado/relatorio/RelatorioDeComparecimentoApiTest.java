@@ -83,6 +83,39 @@ class RelatorioDeComparecimentoApiTest extends CenarioDeRelatorio {
     }
 
     @Test
+    void periodoAnteriorDeMesmoTamanhoVemParaAComparacao() throws Exception {
+        relatorio(centro.admin(), "2026-10-12", "2026-10-18", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total.faltas").value(1))
+                .andExpect(jsonPath("$.total.pendentes").value(1))
+                .andExpect(jsonPath("$.periodoAnterior.de").value("2026-10-05"))
+                .andExpect(jsonPath("$.periodoAnterior.ate").value("2026-10-11"))
+                .andExpect(jsonPath("$.periodoAnterior.total.realizados").value(4))
+                .andExpect(jsonPath("$.periodoAnterior.total.faltas").value(3))
+                .andExpect(jsonPath("$.periodoAnterior.total.taxaComparecimento").value(0.5714))
+                .andExpect(jsonPath("$.periodoAnterior.porProfissional.length()").value(2))
+                .andExpect(jsonPath("$.periodoAnterior.porProfissional[0].id").value(centro.ana().getId()))
+                .andExpect(jsonPath("$.periodoAnterior.porServico[0].nome").value("Barba"));
+    }
+
+    @Test
+    void periodoAnteriorUsaOsMesmosFiltros() throws Exception {
+        como(centro.admin(), consulta("", "2026-10-12", "2026-10-18")
+                .param("profissionalId", centro.bruno().getId().toString()))
+                .andExpect(jsonPath("$.periodoAnterior.total.realizados").value(1))
+                .andExpect(jsonPath("$.periodoAnterior.total.faltas").value(2))
+                .andExpect(jsonPath("$.periodoAnterior.total.cancelados").value(1))
+                .andExpect(jsonPath("$.periodoAnterior.porProfissional.length()").value(1));
+    }
+
+    @Test
+    void periodoAnteriorSemAtendimentoTemTaxaNula() throws Exception {
+        relatorio(centro.admin(), "2026-10-01", "2026-10-31", null)
+                .andExpect(jsonPath("$.periodoAnterior.de").value("2026-08-31"))
+                .andExpect(jsonPath("$.periodoAnterior.total.taxaComparecimento").doesNotExist())
+                .andExpect(jsonPath("$.periodoAnterior.porServico.length()").value(0));
+    }
+
+    @Test
     void filtrosVoltamNaRespostaERecortamTudo() throws Exception {
         como(centro.admin(), consulta("", "2026-10-01", "2026-10-31")
                 .param("profissionalId", centro.bruno().getId().toString())

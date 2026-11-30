@@ -33,7 +33,7 @@ class ExportacaoDoRelatorioTest {
             List.of(new Linha(10, "Corte; degradê", ana.somar(bruno))),
             List.of(new LinhaDoPeriodo(DE, DE, ana), new LinhaDoPeriodo(ATE, ATE, bruno)),
             List.of(new Linha(1, "Segunda", ana), new Linha(2, "Terça", bruno)),
-            List.of(new Linha(9, "09h", ana.somar(bruno))));
+            List.of(new Linha(9, "09h", ana.somar(bruno))), null);
 
     @Test
     void porProfissionalTemUmaLinhaPorProfissionalETotal() {
