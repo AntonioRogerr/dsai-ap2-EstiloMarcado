@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Agendamento, AgendamentoApi, PainelCliente } from './agendamento.service';
 import { AuthService } from './auth.service';
+import { nomeStatus } from './comparecimento-acoes';
 import { EstadoListaComponent } from './estado-lista.component';
 import { orientacaoVazia } from './estados-interface';
 import { HorarioDisponivel } from './estabelecimento.service';
@@ -215,9 +216,7 @@ export class PainelClienteComponent implements OnInit {
     return item.profissionalNome ?? `#${item.profissionalId}`;
   }
 
-  nomeStatus(status: string): string {
-    return { AGENDADO: 'Agendado', CONFIRMADO: 'Confirmado', CANCELADO: 'Cancelado' }[status] ?? status;
-  }
+  readonly nomeStatus = nomeStatus;
 
   dataHora(item: Agendamento): string {
     return `${item.inicio.slice(0, 10).split('-').reverse().join('/')} ` +

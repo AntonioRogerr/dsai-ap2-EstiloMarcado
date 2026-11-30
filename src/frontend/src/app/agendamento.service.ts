@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { Observable, switchMap } from 'rxjs';
+import { ResultadoComparecimento } from './comparecimento-acoes';
 import { ConsultaHorarios } from './estabelecimento.service';
 
-export type EstadoAgendamento = 'AGENDADO' | 'CONFIRMADO' | 'CANCELADO';
+export type EstadoAgendamento = 'AGENDADO' | 'CONFIRMADO' | 'CANCELADO' | ResultadoComparecimento;
 
 export interface Agendamento {
   id: number;
@@ -25,6 +26,10 @@ export interface Agendamento {
   atualizadoEm: string;
   canceladoEm: string | null;
   motivoCancelamento: string | null;
+  registradoEm?: string | null;
+  observacao?: string | null;
+  pendenteRegistro?: boolean;
+  corrigivelAte?: string | null;
 }
 
 export interface OpcaoCliente {
@@ -35,7 +40,16 @@ export interface OpcaoCliente {
 export interface ResumoPainel {
   proximosAtivos: number;
   realizados: number;
+  naoCompareceu: number;
+  pendentesRegistro: number;
   cancelados: number;
+}
+
+/** Pendentes de registro do dia anterior, calculado no fuso da filial. */
+export interface PendentesDoDia {
+  data: string;
+  fusoHorario: string;
+  itens: Agendamento[];
 }
 
 export interface PainelCliente {
@@ -105,6 +119,34 @@ export class AgendamentoApi {
 
   reagendar(id: number, inicio: string): Observable<Agendamento> {
     return this.mutar(() => this.http.patch<Agendamento>(`/api/agendamentos/${id}/reagendamento`, { inicio }));
+  }
+
+  registrarComparecimento(id: number, resultado: ResultadoComparecimento,
+    observacao?: string): Observable<Agendamento> {
+    return this.mutar(() => this.http.post<Agendamento>(`/api/agendamentos/${id}/comparecimento`,
+      { resultado, observacao }));
+  }
+
+  corrigirComparecimento(id: number, resultado: ResultadoComparecimento, motivo: string): Observable<Agendamento> {
+    return this.mutar(() => this.http.patch<Agendamento>(`/api/agendamentos/${id}/comparecimento`,
+      { resultado, motivo }));
+  }
+
+  registrarComparecimentoEmLote(unidadeId: number, resultado: ResultadoComparecimento,
+    atendimentoIds: number[], observacao?: string): Observable<Agendamento[]> {
+    return this.mutar(() => this.http.post<Agendamento[]>(`/api/unidades/${unidadeId}/comparecimentos`,
+      { resultado, atendimentoIds, observacao }));
+  }
+
+  pendentesDoDiaAnteriorDaFilial(unidadeId: number, profissionalId?: number | null): Observable<PendentesDoDia> {
+    const params: Record<string, string> = {};
+    if (profissionalId != null) { params['profissionalId'] = String(profissionalId); }
+    return this.http.get<PendentesDoDia>(`/api/unidades/${unidadeId}/comparecimentos/pendentes/dia-anterior`,
+      { params });
+  }
+
+  pendentesDoDiaAnteriorDoProfissional(): Observable<PendentesDoDia> {
+    return this.http.get<PendentesDoDia>('/api/painel/comparecimentos/pendentes/dia-anterior');
   }
 
   private mutar<T>(acao: () => Observable<T>): Observable<T> {
