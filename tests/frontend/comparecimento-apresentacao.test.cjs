@@ -62,3 +62,12 @@ test('trajetória do cliente usa só os atendimentos com resultado', () => {
   assert.equal(trajetoriaCliente(indicadores(0, 2, 0)), 'Você compareceu a 0 de 2 atendimentos registrados (0%).');
   assert.equal(trajetoriaCliente(indicadores(0, 0, 3)), '');
 });
+
+test('atalho do relatório só aparece em dia com pendentes e leva o filtro de profissional', () => {
+  const { destinoRegistroPendentes } = carregarTs('src/app/comparecimento-apresentacao.ts');
+  assert.equal(destinoRegistroPendentes('2026-10-05', indicadores(3, 1, 0)), null);
+  assert.deepEqual(destinoRegistroPendentes('2026-10-05', indicadores(0, 0, 2)), { data: '2026-10-05' });
+  assert.deepEqual(destinoRegistroPendentes('2026-10-05', indicadores(0, 0, 2), null), { data: '2026-10-05' });
+  assert.deepEqual(destinoRegistroPendentes('2026-10-05', indicadores(1, 0, 1), 7),
+    { data: '2026-10-05', profissionalId: 7 });
+});

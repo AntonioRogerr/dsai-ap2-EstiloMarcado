@@ -71,3 +71,19 @@ export function trajetoriaCliente(resumo: IndicadoresComparecimento): string {
   return `Você compareceu a ${resumo.realizados} de ${registrados} ${atendimentos} `
     + `(${rotuloTaxaComparecimento(resumo)}).`;
 }
+
+/** Parâmetros da agenda da filial (`/equipe/agendamentos`) para registrar os pendentes de um dia. */
+export interface DestinoPendentes {
+  data: string;
+  profissionalId?: number;
+}
+
+/**
+ * Atalho do relatório para a agenda do dia: só quando o dia tem pendentes de
+ * registro, levando o filtro de profissional que o relatório estiver usando.
+ */
+export function destinoRegistroPendentes(data: string, indicadores: IndicadoresComparecimento,
+  profissionalId?: number | null): DestinoPendentes | null {
+  if (indicadores.pendentesRegistro <= 0) { return null; }
+  return profissionalId != null ? { data, profissionalId } : { data };
+}
