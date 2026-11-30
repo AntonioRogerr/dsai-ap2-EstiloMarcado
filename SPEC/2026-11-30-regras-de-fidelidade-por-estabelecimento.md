@@ -139,12 +139,33 @@ sem variação, e só o bônus do serviço se aplica. A simulação aceita a var
 então o administrador consegue conferir o bônus por variação, que passa a
 valer para os atendimentos quando a reserva gravar a variação escolhida.
 
+### Impacto de uma proposta
+
+Antes de publicar, o administrador precisa saber quanto a regra nova mudaria
+a pontuação. O impacto recalcula, com a proposta, os atendimentos `REALIZADO`
+de um período passado de todas as filiais do estabelecimento e compara com os
+pontos que eles valem pela versão que de fato valia no início de cada um.
+
+- Período `de`–`ate` em datas locais (o dia do atendimento é o dia local do
+  seu início, como no relatório de comparecimento), de no máximo 92 dias, com
+  `de ≤ ate`. Datas futuras são permitidas, mas só entram atendimentos já
+  registrados como realizados.
+- A proposta segue as mesmas validações da publicação, inclusive os alvos dos
+  bônus. `vigenteDesde` e `motivo` são ignorados.
+- O atendimento é calculado sem variação, como nos pontos previstos.
+- A resposta traz: quantidade de atendimentos, total atual, total proposto,
+  diferença, quantos atendimentos ficam sem pontos em cada lado, quantos
+  bateriam no teto da proposta, e os mesmos números por filial, por serviço
+  (pelo nome gravado na reserva) e por dia (todos os dias do período, com
+  zeros nos dias sem atendimento).
+- Nada é gravado. Acesso: o mesmo da simulação.
+
 ## Permissões
 
 | Ação | Quem |
 |---|---|
 | Publicar e cancelar versões | Administrador da filial principal do estabelecimento (ativa) |
-| Histórico, versão vigente detalhada e simulação | Administrador ou recepção de qualquer filial do estabelecimento |
+| Histórico, versão vigente detalhada, simulação e impacto | Administrador ou recepção de qualquer filial do estabelecimento |
 | Pontos previstos de um atendimento | Quem pode ver o atendimento: o cliente dono, ou a recepção e o administrador da filial |
 | Regras vigentes resumidas | Público, sem sessão |
 
@@ -201,6 +222,7 @@ Base: `/api/estabelecimentos/{estabelecimentoId}/fidelidade`.
 | POST | `/regras` | 201 com a versão publicada |
 | DELETE | `/regras/{numero}` | 200 com a versão cancelada |
 | GET | `/regras/vigente?em=<instante ISO>` | Versão vigente no instante (padrão: agora). 404 se não houver |
+| POST | `/impacto` | Comparação dos pontos atuais com os de uma proposta nos atendimentos realizados de um período (`de`, `ate`, `proposta`) |
 | POST | `/simulacao` | Cálculo para um serviço, variação opcional, preço e instante, com a regra vigente ou com uma proposta de versão no corpo |
 | GET | `/publica` | Resumo público das regras vigentes agora (sem sessão) |
 
