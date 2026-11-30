@@ -5,25 +5,25 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AuthService } from './auth.service';
 import { EstadoListaComponent } from './estado-lista.component';
+import { GraficoBarrasComponent } from './grafico-barras.component';
 import { EstabelecimentoService, Profissional, ServicoPublico } from './estabelecimento.service';
 import { formatarFuso } from './fuso-apresentacao';
 import { FaltasDoCliente, FaltasRecorrentes, FiltrosRelatorio, LinhaRelatorio, Ordenacao, Retorno, RelatorioComparecimento, VisaoCsv, atalhosDePeriodo,
-  avisoCobertura, cartoesDoRetorno, cartoesDoTotal, resumoRetorno, filtrosDaUrl, formatarTaxa, larguraBarra, ordenarLinhas, parametrosDosFiltros,
+  avisoCobertura, cartoesDoRetorno, cartoesDoTotal, resumoRetorno, filtrosDaUrl, formatarTaxa, ordenarLinhas,
+  parametrosDosFiltros, pontosDoPeriodo, pontosDosDias,
   momentoCritico, relatorioVazio, rotuloPeriodoAnterior, variacaoDaLinha, rotuloFaixa, rotuloUltimaFalta, salvarArquivo, textoMomentoCritico, validarPeriodo, MINIMO_FALTAS_MAXIMO, MINIMO_FALTAS_PADRAO }
   from './relatorio-comparecimento';
 import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
 
 @Component({
   selector: 'app-relatorio-comparecimento', standalone: true,
-  imports: [FormsModule, RouterLink, EstadoListaComponent], changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, RouterLink, EstadoListaComponent, GraficoBarrasComponent], changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .tabela-relatorio { overflow-x: auto; }
     .tabela-relatorio table { width: 100%; border-collapse: collapse; font-size: .95rem; }
     .tabela-relatorio th, .tabela-relatorio td { padding: .55rem .6rem; text-align: right; white-space: nowrap;
       border-bottom: 1px solid var(--soft); }
     .tabela-relatorio th:first-child, .tabela-relatorio td:first-child { text-align: left; white-space: normal; }
-    .barra { display: inline-block; height: .5rem; border-radius: .25rem; background: var(--wine);
-      vertical-align: middle; margin-right: .4rem; }
     .melhorou { color: #295f42; } .piorou { color: #8f2435; } .estavel { color: inherit; }
     .variacao { display: block; font-size: .85rem; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -100,8 +100,9 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
               <button class="button ghost" type="button" [disabled]="baixando() === v.visao"
                 (click)="baixar(v.visao)">Baixar CSV</button>
             </div></div>
-          @if (v.visao === 'DIA_DA_SEMANA' && destaque(); as texto) {
-            <p class="notice" role="status">{{ texto }}</p>
+          @if (v.visao === 'DIA_DA_SEMANA') {
+            @if (destaque(); as texto) { <p class="notice" role="status">{{ texto }}</p> }
+            <app-grafico-barras titulo="Taxa de faltas por dia da semana" [pontos]="pontosDias()" />
           }
           <div class="tabela-relatorio"><table>
             <thead><tr><th scope="col">{{ v.coluna }}</th><th scope="col">Realizados</th><th scope="col">Faltas</th>
@@ -124,6 +125,7 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
         <div class="cabecalho-visao"><h2 id="titulo-periodo">Ao longo do período</h2>
           <button class="button ghost" type="button" [disabled]="baixando() === 'PERIODO'"
             (click)="baixar('PERIODO')">Baixar CSV</button></div>
+        <app-grafico-barras titulo="Taxa de comparecimento ao longo do período" [pontos]="pontosPeriodo()" />
         <div class="tabela-relatorio"><table>
           <thead><tr><th scope="col">Período</th><th scope="col">Realizados</th><th scope="col">Faltas</th>
             <th scope="col">Pendentes</th><th scope="col">Comparecimento</th></tr></thead>
@@ -131,8 +133,7 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
             @for (f of r.porPeriodo; track f.inicio) {
               <tr><td>{{ faixa(f, r.agrupamento) }}</td><td>{{ f.indicadores.realizados }}</td>
                 <td>{{ f.indicadores.faltas }}</td><td>{{ f.indicadores.pendentes }}</td>
-                <td><span class="barra" [style.width.px]="barra(f.indicadores.taxaComparecimento)"
-                  aria-hidden="true"></span>{{ taxa(f.indicadores.taxaComparecimento) }}</td></tr>
+                <td>{{ taxa(f.indicadores.taxaComparecimento) }}</td></tr>
             }
           </tbody>
         </table></div>
@@ -214,7 +215,6 @@ export class RelatorioComparecimentoComponent {
   readonly formatarFuso = formatarFuso;
   readonly taxa = formatarTaxa;
   readonly faixa = rotuloFaixa;
-  readonly barra = larguraBarra;
   readonly ultimaFalta = rotuloUltimaFalta;
   readonly minimoPadrao = MINIMO_FALTAS_PADRAO;
   readonly minimoMaximo = MINIMO_FALTAS_MAXIMO;
@@ -264,6 +264,8 @@ export class RelatorioComparecimentoComponent {
   readonly cartoes = computed(() => cartoesDoTotal(this.relatorio()?.total ?? zerado(),
     this.relatorio()?.periodoAnterior?.total));
   readonly periodoAnterior = (r: RelatorioComparecimento) => rotuloPeriodoAnterior(r.periodoAnterior);
+  readonly pontosPeriodo = computed(() => { const r = this.relatorio(); return r ? pontosDoPeriodo(r) : []; });
+  readonly pontosDias = computed(() => { const r = this.relatorio(); return r ? pontosDosDias(r) : []; });
   readonly aviso = computed(() => avisoCobertura(this.relatorio()?.total ?? zerado()));
   readonly destaque = computed(() => {
     const r = this.relatorio();

@@ -4,7 +4,7 @@ const { carregarTs } = require('./carregar-ts.cjs');
 
 const {
   dataIso, validarPeriodo, atalhosDePeriodo, filtrosDaUrl, parametrosDosFiltros, formatarTaxa,
-  avisoCobertura, cartoesDoTotal, relatorioVazio, ordenarLinhas, rotuloFaixa, larguraBarra,
+  avisoCobertura, cartoesDoTotal, relatorioVazio, ordenarLinhas, rotuloFaixa, pontosDoPeriodo, pontosDosDias,
   rotuloUltimaFalta, nomeArquivoCsv, nomeDoAnexo, salvarArquivo, momentoCritico, textoMomentoCritico,
   variacaoPp, rotuloVariacao, variacaoDaLinha, rotuloPeriodoAnterior, cartoesDoRetorno, resumoRetorno
 } = carregarTs('src/app/relatorio-comparecimento.ts');
@@ -166,11 +166,17 @@ test('rótulo da faixa por dia, semana e mês', () => {
   assert.equal(rotuloFaixa({ inicio: '2026-11-01', fim: '2026-11-03' }, 'MES'), '01/11 a 03/11');
 });
 
-test('largura da barra limitada entre 0 e 100', () => {
-  assert.equal(larguraBarra(0.756), 76);
-  assert.equal(larguraBarra(null), 0);
-  assert.equal(larguraBarra(1.2), 100);
-  assert.equal(larguraBarra(-0.1), 0);
+test('pontos do gráfico do período usam o rótulo da faixa e a taxa de comparecimento', () => {
+  const relatorio = { agrupamento: 'SEMANA', porPeriodo: [
+    { inicio: '2026-10-05', fim: '2026-10-11', indicadores: indicadores(4, 3) },
+    { inicio: '2026-10-12', fim: '2026-10-18', indicadores: indicadores(0, 0, 1) }] };
+  assert.deepEqual(pontosDoPeriodo(relatorio), [
+    { rotulo: '05/10 a 11/10', valor: 4 / 7 }, { rotulo: '12/10 a 18/10', valor: null }]);
+});
+
+test('pontos do gráfico dos dias usam o nome curto e a taxa de faltas', () => {
+  const relatorio = { porDiaDaSemana: [linha(1, 'Segunda', indicadores(2, 3)), linha(7, 'Domingo', indicadores(0, 0))] };
+  assert.deepEqual(pontosDosDias(relatorio), [{ rotulo: 'Seg', valor: 0.6 }, { rotulo: 'Dom', valor: null }]);
 });
 
 test('rótulo da última falta em data e hora brasileiras', () => {
