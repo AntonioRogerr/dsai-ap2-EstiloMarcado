@@ -110,16 +110,33 @@ public final class ValidacaoDaProposta {
         }
         Set<List<Long>> alvos = new HashSet<>();
         return bonus.stream().map(item -> {
-            if (item == null || item.servicoId() == null) {
-                throw new IllegalArgumentException("servicoId obrigatorio em cada bonus");
-            }
+            exigirUmAlvo(item);
             int pontos = pontos(item.pontos(), 1, "pontos do bonus");
-            if (!alvos.add(Arrays.asList(item.servicoId(), item.variacaoId()))) {
-                throw new IllegalArgumentException("bonus repetido para o servico " + item.servicoId()
-                        + (item.variacaoId() == null ? "" : " e a variacao " + item.variacaoId()));
+            if (!alvos.add(Arrays.asList(item.servicoId(), item.variacaoId(), item.categoriaId()))) {
+                throw new IllegalArgumentException("bonus repetido para " + nomeDoAlvo(item));
             }
-            return new RegraDeFidelidade.Bonus(item.servicoId(), item.variacaoId(), pontos);
+            return new RegraDeFidelidade.Bonus(item.servicoId(), item.variacaoId(), item.categoriaId(), pontos);
         }).toList();
+    }
+
+    /** Cada bonus tem um alvo so: servico (com variacao opcional) ou categoria. */
+    private static void exigirUmAlvo(BonusProposto item) {
+        if (item == null || (item.servicoId() == null && item.categoriaId() == null)) {
+            throw new IllegalArgumentException("servicoId ou categoriaId obrigatorio em cada bonus");
+        }
+        if (item.servicoId() != null && item.categoriaId() != null) {
+            throw new IllegalArgumentException("o bonus vale para um servico ou para uma categoria, nao os dois");
+        }
+        if (item.categoriaId() != null && item.variacaoId() != null) {
+            throw new IllegalArgumentException("bonus de categoria nao leva variacao");
+        }
+    }
+
+    private static String nomeDoAlvo(BonusProposto item) {
+        if (item.categoriaId() != null) {
+            return "a categoria " + item.categoriaId();
+        }
+        return "o servico " + item.servicoId() + (item.variacaoId() == null ? "" : " e a variacao " + item.variacaoId());
     }
 
     private static int pontos(Integer valor, int minimo, String campo) {

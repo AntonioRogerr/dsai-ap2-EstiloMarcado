@@ -100,8 +100,8 @@ public class VersaoDeRegra {
     }
 
     /** Acrescenta um bonus com os nomes do catalogo no momento da publicacao. */
-    public void adicionarBonus(Long servicoId, String servicoNome, Long variacaoId, String variacaoNome, int pontos) {
-        bonus.add(new BonusDaVersao(this, servicoId, servicoNome, variacaoId, variacaoNome, pontos));
+    public void adicionarBonus(CatalogoDoPrograma.Alvo alvo, int pontos) {
+        bonus.add(new BonusDaVersao(this, alvo, pontos));
     }
 
     public void cancelar(Usuario autor, Instant agora) {

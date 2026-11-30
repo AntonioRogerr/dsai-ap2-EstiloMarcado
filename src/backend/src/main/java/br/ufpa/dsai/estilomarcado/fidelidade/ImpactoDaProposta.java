@@ -20,9 +20,19 @@ public final class ImpactoDaProposta {
     private ImpactoDaProposta() {
     }
 
-    /** Atendimento realizado do periodo, com o dia local e o instante do inicio. */
+    /**
+     * Atendimento realizado do periodo, com o dia local, o instante do inicio
+     * e a categoria atual do servico.
+     */
     public record Realizado(Long atendimentoId, String filial, Long servicoId, String servicoNome, BigDecimal preco,
-                            LocalDate dia, Instant inicio) {}
+                            LocalDate dia, Instant inicio, Long categoriaId) {
+
+        /** Atendimento de servico sem categoria. */
+        public Realizado(Long atendimentoId, String filial, Long servicoId, String servicoNome, BigDecimal preco,
+                         LocalDate dia, Instant inicio) {
+            this(atendimentoId, filial, servicoId, servicoNome, preco, dia, inicio, null);
+        }
+    }
 
     /**
      * @param semPontosAtual    atendimentos que hoje valem zero
@@ -53,7 +63,7 @@ public final class ImpactoDaProposta {
         }
         for (Realizado realizado : realizados) {
             CalculoDePontos.Atendido atendido = new CalculoDePontos.Atendido(true, realizado.servicoId(), null,
-                    realizado.preco());
+                    realizado.categoriaId(), realizado.preco());
             PontosCalculados atual = CalculoDePontos.calcular(vigente.apply(realizado.inicio()), atendido);
             PontosCalculados novo = CalculoDePontos.calcular(proposta, atendido);
             total.somar(atual, novo);

@@ -12,5 +12,12 @@ public record PropostaDeRegra(Instant vigenteDesde, Boolean programaAtivo, Integ
                               Integer pontosPorFaixa, BigDecimal valorDaFaixa, Integer limitePorAtendimento,
                               List<BonusProposto> bonus, String motivo) {
 
-    public record BonusProposto(Long servicoId, Long variacaoId, Integer pontos) {}
+    /** Bonus de um servico (com variacao opcional) ou de uma categoria. */
+    public record BonusProposto(Long servicoId, Long variacaoId, Long categoriaId, Integer pontos) {
+
+        /** Bonus de servico ou de variacao. */
+        public BonusProposto(Long servicoId, Long variacaoId, Integer pontos) {
+            this(servicoId, variacaoId, null, pontos);
+        }
+    }
 }

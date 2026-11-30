@@ -14,11 +14,11 @@ public record VersaoDeRegraResponse(int numero, Situacao situacao, Instant vigen
                                     Instant criadaEm, String canceladaPor, Instant canceladaEm) {
 
     public record BonusResponse(Long servicoId, String servicoNome, Long variacaoId, String variacaoNome,
-                                int pontos) {
+                                Long categoriaId, String categoriaNome, int pontos) {
 
         static BonusResponse de(BonusDaVersao bonus) {
             return new BonusResponse(bonus.getServicoId(), bonus.getServicoNome(), bonus.getVariacaoId(),
-                    bonus.getVariacaoNome(), bonus.getPontos());
+                    bonus.getVariacaoNome(), bonus.getCategoriaId(), bonus.getCategoriaNome(), bonus.getPontos());
         }
     }
 
