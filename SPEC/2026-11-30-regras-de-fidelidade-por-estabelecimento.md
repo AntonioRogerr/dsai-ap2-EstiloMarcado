@@ -314,7 +314,8 @@ de fidelidade.
   vigente ou pela proposta que está no formulário, com as linhas do cálculo.
 - **Impacto**: período (padrão: últimos 30 dias) e a proposta do formulário;
   cartões com atendimentos, pontos atuais, pontos propostos e diferença, e as
-  tabelas por filial e por serviço.
+  tabelas por filial, por serviço e por dia, com um gráfico da parcela dos
+  atendimentos de cada dia que pontuam com a proposta.
 - Datas e horas aparecem na hora local do navegador; valores em reais no
   formato brasileiro.
 
