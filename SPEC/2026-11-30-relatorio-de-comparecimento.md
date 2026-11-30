@@ -19,6 +19,7 @@ filial consegue medir o comparecimento de verdade. Este relatório responde:
 - em que dias da semana e horários os clientes mais faltam;
 - se a taxa melhorou ou piorou em relação ao período anterior;
 - quais clientes faltam com frequência;
+- quantos clientes que faltaram voltaram a ser atendidos;
 - e permite levar esses números para uma planilha (CSV).
 
 ## Situação encontrada no repositório
@@ -134,10 +135,24 @@ Pendentes, futuros e cancelados não entram nas taxas.
   recente para a mais antiga. Cada falta leva ao histórico do atendimento.
   Cliente sem atendimento na filial responde 404.
 
+### Retorno depois da falta
+
+- Considera cada cliente com pelo menos uma falta no recorte (período e
+  filtros) e a **última** dessas faltas.
+- **Voltou:** o cliente tem um atendimento `REALIZADO` na mesma filial com
+  início depois da última falta, em qualquer data até agora, com qualquer
+  profissional ou serviço. Voltar a outra filial não conta.
+- **Reagendou:** não voltou, mas tem um atendimento `AGENDADO` ou
+  `CONFIRMADO` na filial depois da última falta.
+- **Sem retorno:** nenhum dos dois.
+- `taxaRetorno = voltaram / clientes`, com 4 casas; nula sem clientes.
+- Total e uma linha por profissional da última falta, em ordem alfabética.
+- Visão `RETORNO` no CSV.
+
 ### Exportação CSV
 
 - Uma visão por arquivo: `PROFISSIONAL`, `SERVICO`, `CATEGORIA`, `PERIODO`,
-  `DIA_DA_SEMANA`, `HORARIO` ou `FALTAS_RECORRENTES`, com os mesmos filtros e as mesmas regras do JSON.
+  `DIA_DA_SEMANA`, `HORARIO`, `FALTAS_RECORRENTES` ou `RETORNO`, com os mesmos filtros e as mesmas regras do JSON.
 - UTF-8 com BOM, separador `;`, linhas terminadas em CRLF, cabeçalho em
   português. Taxas em percentual com vírgula decimal e uma casa (`87,5`);
   taxa nula vira célula vazia.
@@ -164,6 +179,7 @@ Pendentes, futuros e cancelados não entram nas taxas.
 | `GET /api/unidades/{id}/relatorios/comparecimento?de&ate&agrupamento&servicoId&profissionalId` | admin, recepção | `{geradoEm, unidadeId, fusoHorario, de, ate, agrupamento, servicoId, profissionalId, total, porProfissional, porServico, porCategoria, porPeriodo, porDiaDaSemana, porHorario, periodoAnterior, categorias}` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/faltas-recorrentes?de&ate&minimoFaltas&servicoId&profissionalId` | admin, recepção | `{de, ate, minimoFaltas, limitado, clientes}` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/clientes/{clienteId}/faltas?de&ate&servicoId&profissionalId` | admin, recepção | `{clienteId, nome, faltas: [{atendimentoId, inicio, servico, profissional, registradoEm, observacao}]}` |
+| `GET /api/unidades/{id}/relatorios/comparecimento/retorno?de&ate&servicoId&profissionalId&categoriaId` | admin, recepção | `{de, ate, total, porProfissional}`; cada linha com `clientes`, `voltaram`, `reagendaram`, `semRetorno` e `taxaRetorno` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/exportacao?visao&de&ate&agrupamento&minimoFaltas&servicoId&profissionalId` | admin, recepção | `text/csv` como anexo |
 
 Todas as respostas com `Cache-Control: no-store`, como o relatório operacional.
@@ -187,6 +203,8 @@ O relatório operacional e suas permissões não mudam.
   horário e o destaque do momento crítico.
 - Variação de cada taxa em relação ao período anterior nos cartões do total e
   nas tabelas por profissional e por serviço.
+- Seção "Retorno depois da falta", com os cartões do total e a tabela por
+  profissional.
 - Lista de clientes com faltas recorrentes, com telefone para contato e o botão
   "Ver faltas", que abre as faltas do cliente com link para o histórico.
 - Botão "Baixar CSV" em cada visão.
