@@ -54,6 +54,10 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
           <option [ngValue]="null">Todos</option>
           @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
         </select></label>
+        <label>Categoria <select name="categoria" [(ngModel)]="filtros.categoriaId">
+          <option [ngValue]="null">Todas</option>
+          @for (c of categorias(); track c.id) { <option [ngValue]="c.id">{{ c.nome }}</option> }
+        </select></label>
         <label>Faltas recorrentes a partir de
           <input type="number" name="minimoFaltas" [min]="minimoPadrao" [max]="minimoMaximo"
             [(ngModel)]="filtros.minimoFaltas"></label>
@@ -191,6 +195,7 @@ export class RelatorioComparecimentoComponent {
   readonly visoesPorItem: { visao: VisaoPorItem; titulo: string; coluna: string; ordenavel: boolean }[] = [
     { visao: 'PROFISSIONAL', titulo: 'Por profissional', coluna: 'Profissional', ordenavel: true },
     { visao: 'SERVICO', titulo: 'Por serviço', coluna: 'Serviço', ordenavel: true },
+    { visao: 'CATEGORIA', titulo: 'Por categoria', coluna: 'Categoria', ordenavel: true },
     { visao: 'DIA_DA_SEMANA', titulo: 'Quando os clientes faltam: dia da semana', coluna: 'Dia', ordenavel: false },
     { visao: 'HORARIO', titulo: 'Quando os clientes faltam: horário', coluna: 'Horário', ordenavel: false }
   ];
@@ -214,6 +219,8 @@ export class RelatorioComparecimentoComponent {
   readonly clienteAberto = signal<number | null>(null);
   readonly faltasDoCliente = signal<FaltasDoCliente | null>(null);
   readonly erroCliente = signal('');
+  /** Categorias da filial vêm na resposta do relatório: a listagem do catálogo é só do administrador. */
+  readonly categorias = computed(() => this.relatorio()?.categorias ?? []);
   readonly servicos = signal<ServicoPublico[]>([]);
   readonly profissionais = signal<Profissional[]>([]);
 
@@ -253,6 +260,7 @@ export class RelatorioComparecimentoComponent {
     switch (visao) {
       case 'PROFISSIONAL': return ordenarLinhas(r.porProfissional, this.ordem());
       case 'SERVICO': return ordenarLinhas(r.porServico, this.ordem());
+      case 'CATEGORIA': return ordenarLinhas(r.porCategoria, this.ordem());
       case 'DIA_DA_SEMANA': return r.porDiaDaSemana;
       case 'HORARIO': return r.porHorario;
     }
@@ -260,7 +268,9 @@ export class RelatorioComparecimentoComponent {
 
   variacao(visao: VisaoPorItem, linha: LinhaRelatorio) {
     const anterior = this.relatorio()?.periodoAnterior;
-    return variacaoDaLinha(linha, visao === 'PROFISSIONAL' ? anterior?.porProfissional : anterior?.porServico);
+    const anteriores = { PROFISSIONAL: anterior?.porProfissional, SERVICO: anterior?.porServico,
+      CATEGORIA: anterior?.porCategoria };
+    return visao in anteriores ? variacaoDaLinha(linha, anteriores[visao as keyof typeof anteriores]) : null;
   }
 
   /** Abre ou fecha as faltas do cliente; só uma lista aberta por vez. */
@@ -330,7 +340,7 @@ export class RelatorioComparecimentoComponent {
   }
 }
 
-type VisaoPorItem = 'PROFISSIONAL' | 'SERVICO' | 'DIA_DA_SEMANA' | 'HORARIO';
+type VisaoPorItem = 'PROFISSIONAL' | 'SERVICO' | 'CATEGORIA' | 'DIA_DA_SEMANA' | 'HORARIO';
 
 function zerado() {
   return { realizados: 0, faltas: 0, pendentes: 0, futuros: 0, cancelados: 0, taxaComparecimento: null,
