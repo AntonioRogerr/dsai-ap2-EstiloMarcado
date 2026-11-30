@@ -4,7 +4,7 @@
  */
 
 export type Agrupamento = 'DIA' | 'SEMANA' | 'MES';
-export type VisaoCsv = 'PROFISSIONAL' | 'SERVICO' | 'PERIODO' | 'FALTAS_RECORRENTES';
+export type VisaoCsv = 'PROFISSIONAL' | 'SERVICO' | 'PERIODO' | 'DIA_DA_SEMANA' | 'HORARIO' | 'FALTAS_RECORRENTES';
 export type Ordenacao = 'nome' | 'faltas';
 
 /** Contagens e taxas de uma linha; as taxas são frações de 0 a 1 ou nulas sem registro. */
@@ -26,7 +26,7 @@ export interface RelatorioComparecimento {
   geradoEm: string; unidadeId: number; fusoHorario: string; de: string; ate: string;
   agrupamento: Agrupamento; servicoId: number | null; profissionalId: number | null;
   total: IndicadoresRelatorio; porProfissional: LinhaRelatorio[]; porServico: LinhaRelatorio[];
-  porPeriodo: LinhaPeriodo[];
+  porPeriodo: LinhaPeriodo[]; porDiaDaSemana: LinhaRelatorio[]; porHorario: LinhaRelatorio[];
 }
 
 export interface ClienteFaltoso {
@@ -211,6 +211,36 @@ export function rotuloFaixa(linha: LinhaPeriodo, agrupamento: Agrupamento): stri
   return `${diaMes(linha.inicio)} a ${diaMes(linha.fim)}`;
 }
 
+/** Linhas com menos registros que isso não entram no momento crítico: é ruído. */
+export const MINIMO_REGISTROS_MOMENTO = 3;
+
+/**
+ * Linha com a maior taxa de faltas entre as que têm registros suficientes.
+ * Empate: mais faltas, depois a primeira da lista. Nula se nenhuma for elegível.
+ */
+export function momentoCritico(linhas: LinhaRelatorio[], minimo = MINIMO_REGISTROS_MOMENTO): LinhaRelatorio | null {
+  let escolhida: LinhaRelatorio | null = null;
+  for (const linha of linhas) {
+    const { realizados, faltas, taxaFaltas } = linha.indicadores;
+    if (realizados + faltas < minimo || taxaFaltas === null || faltas === 0) { continue; }
+    const atual = escolhida?.indicadores;
+    if (!atual || taxaFaltas > (atual.taxaFaltas ?? 0)
+      || (taxaFaltas === atual.taxaFaltas && faltas > atual.faltas)) {
+      escolhida = linha;
+    }
+  }
+  return escolhida;
+}
+
+/** Frase do destaque: "Mais faltas na segunda (60,0%) e às 09h (60,0%)." */
+export function textoMomentoCritico(dia: LinhaRelatorio | null, horario: LinhaRelatorio | null): string | null {
+  const partes: string[] = [];
+  if (dia) { partes.push(`na ${dia.nome.toLowerCase()} (${formatarTaxa(dia.indicadores.taxaFaltas)})`); }
+  if (horario) { partes.push(`às ${horario.nome} (${formatarTaxa(horario.indicadores.taxaFaltas)})`); }
+  if (partes.length === 0) { return null; }
+  return `Mais faltas ${partes.join(' e ')}.`;
+}
+
 /** Largura da barra do período (0 a 100) proporcional à taxa de comparecimento. */
 export function larguraBarra(fracao: number | null): number {
   if (fracao === null) { return 0; }
@@ -226,7 +256,7 @@ export function rotuloUltimaFalta(dataHora: string): string {
 
 /** Nome do arquivo igual ao do backend; usado quando o cabeçalho não traz o nome. */
 export function nomeArquivoCsv(visao: VisaoCsv, de: string, ate: string): string {
-  return `comparecimento-${visao.toLowerCase().replace('_', '-')}-${de}-a-${ate}.csv`;
+  return `comparecimento-${visao.toLowerCase().replaceAll('_', '-')}-${de}-a-${ate}.csv`;
 }
 
 /** Extrai o nome do arquivo do `Content-Disposition`, com o nome padrão como reserva. */

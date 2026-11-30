@@ -9,7 +9,7 @@ import { EstabelecimentoService, Profissional, ServicoPublico } from './estabele
 import { formatarFuso } from './fuso-apresentacao';
 import { FaltasRecorrentes, FiltrosRelatorio, Ordenacao, RelatorioComparecimento, VisaoCsv, atalhosDePeriodo,
   avisoCobertura, cartoesDoTotal, filtrosDaUrl, formatarTaxa, larguraBarra, ordenarLinhas, parametrosDosFiltros,
-  relatorioVazio, rotuloFaixa, rotuloUltimaFalta, salvarArquivo, validarPeriodo, MINIMO_FALTAS_MAXIMO, MINIMO_FALTAS_PADRAO }
+  momentoCritico, relatorioVazio, rotuloFaixa, rotuloUltimaFalta, salvarArquivo, textoMomentoCritico, validarPeriodo, MINIMO_FALTAS_MAXIMO, MINIMO_FALTAS_PADRAO }
   from './relatorio-comparecimento';
 import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
 
@@ -85,12 +85,15 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
         <section class="surface-panel" [attr.aria-labelledby]="'titulo-' + v.visao">
           <div class="cabecalho-visao"><h2 [id]="'titulo-' + v.visao">{{ v.titulo }}</h2>
             <div class="form-actions">
-              <label>Ordenar por <select [name]="'ordem-' + v.visao" [ngModel]="ordem()"
+              @if (v.ordenavel) { <label>Ordenar por <select [name]="'ordem-' + v.visao" [ngModel]="ordem()"
                 (ngModelChange)="ordem.set($event)">
-                <option value="nome">Nome</option><option value="faltas">Taxa de faltas</option></select></label>
+                <option value="nome">Nome</option><option value="faltas">Taxa de faltas</option></select></label> }
               <button class="button ghost" type="button" [disabled]="baixando() === v.visao"
                 (click)="baixar(v.visao)">Baixar CSV</button>
             </div></div>
+          @if (v.visao === 'DIA_DA_SEMANA' && destaque(); as texto) {
+            <p class="notice" role="status">{{ texto }}</p>
+          }
           <div class="tabela-relatorio"><table>
             <thead><tr><th scope="col">{{ v.coluna }}</th><th scope="col">Realizados</th><th scope="col">Faltas</th>
               <th scope="col">Pendentes</th><th scope="col">Comparecimento</th><th scope="col">Faltas (%)</th></tr></thead>
@@ -161,9 +164,11 @@ export class RelatorioComparecimentoComponent {
   readonly minimoPadrao = MINIMO_FALTAS_PADRAO;
   readonly minimoMaximo = MINIMO_FALTAS_MAXIMO;
   readonly atalhos = atalhosDePeriodo(new Date());
-  readonly visoesPorItem: { visao: 'PROFISSIONAL' | 'SERVICO'; titulo: string; coluna: string }[] = [
-    { visao: 'PROFISSIONAL', titulo: 'Por profissional', coluna: 'Profissional' },
-    { visao: 'SERVICO', titulo: 'Por serviço', coluna: 'Serviço' }
+  readonly visoesPorItem: { visao: VisaoPorItem; titulo: string; coluna: string; ordenavel: boolean }[] = [
+    { visao: 'PROFISSIONAL', titulo: 'Por profissional', coluna: 'Profissional', ordenavel: true },
+    { visao: 'SERVICO', titulo: 'Por serviço', coluna: 'Serviço', ordenavel: true },
+    { visao: 'DIA_DA_SEMANA', titulo: 'Quando os clientes faltam: dia da semana', coluna: 'Dia', ordenavel: false },
+    { visao: 'HORARIO', titulo: 'Quando os clientes faltam: horário', coluna: 'Horário', ordenavel: false }
   ];
 
   private readonly api = inject(RelatorioComparecimentoApi);
@@ -194,6 +199,10 @@ export class RelatorioComparecimentoComponent {
   });
   readonly cartoes = computed(() => cartoesDoTotal(this.relatorio()?.total ?? zerado()));
   readonly aviso = computed(() => avisoCobertura(this.relatorio()?.total ?? zerado()));
+  readonly destaque = computed(() => {
+    const r = this.relatorio();
+    return r ? textoMomentoCritico(momentoCritico(r.porDiaDaSemana), momentoCritico(r.porHorario)) : null;
+  });
 
   constructor() {
     const unidadeId = this.unidadeId();
@@ -209,10 +218,15 @@ export class RelatorioComparecimentoComponent {
     });
   }
 
-  linhas(visao: 'PROFISSIONAL' | 'SERVICO') {
+  linhas(visao: VisaoPorItem) {
     const r = this.relatorio();
     if (!r) { return []; }
-    return ordenarLinhas(visao === 'PROFISSIONAL' ? r.porProfissional : r.porServico, this.ordem());
+    switch (visao) {
+      case 'PROFISSIONAL': return ordenarLinhas(r.porProfissional, this.ordem());
+      case 'SERVICO': return ordenarLinhas(r.porServico, this.ordem());
+      case 'DIA_DA_SEMANA': return r.porDiaDaSemana;
+      case 'HORARIO': return r.porHorario;
+    }
   }
 
   usarAtalho(de: string, ate: string): void {
@@ -262,6 +276,8 @@ export class RelatorioComparecimentoComponent {
     return this.auth.sessao()?.unidadeId ?? null;
   }
 }
+
+type VisaoPorItem = 'PROFISSIONAL' | 'SERVICO' | 'DIA_DA_SEMANA' | 'HORARIO';
 
 function zerado() {
   return { realizados: 0, faltas: 0, pendentes: 0, futuros: 0, cancelados: 0, taxaComparecimento: null,
