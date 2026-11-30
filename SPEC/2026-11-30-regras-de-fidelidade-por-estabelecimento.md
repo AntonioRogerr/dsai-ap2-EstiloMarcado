@@ -180,7 +180,8 @@ regra_fidelidade_bonus (
   id BIGSERIAL PK,
   versao_id BIGINT NOT NULL FK regra_fidelidade_versao ON DELETE CASCADE,
   servico_id BIGINT NOT NULL FK servico,
-  variacao_id BIGINT FK variacao_servico,
+  variacao_id BIGINT,                   -- sem FK: a V102 roda antes da V201
+                                        -- numa base nova; a publicacao confere
   servico_nome VARCHAR(120) NOT NULL,
   variacao_nome VARCHAR(80),
   pontos INTEGER NOT NULL               -- 1..10000
