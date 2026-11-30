@@ -1,0 +1,269 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { forkJoin } from 'rxjs';
+import { AuthService } from './auth.service';
+import { EstadoListaComponent } from './estado-lista.component';
+import { EstabelecimentoService, Profissional, ServicoPublico } from './estabelecimento.service';
+import { formatarFuso } from './fuso-apresentacao';
+import { FaltasRecorrentes, FiltrosRelatorio, Ordenacao, RelatorioComparecimento, VisaoCsv, atalhosDePeriodo,
+  avisoCobertura, cartoesDoTotal, filtrosDaUrl, formatarTaxa, larguraBarra, ordenarLinhas, parametrosDosFiltros,
+  relatorioVazio, rotuloFaixa, rotuloUltimaFalta, salvarArquivo, validarPeriodo, MINIMO_FALTAS_MAXIMO, MINIMO_FALTAS_PADRAO }
+  from './relatorio-comparecimento';
+import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
+
+@Component({
+  selector: 'app-relatorio-comparecimento', standalone: true,
+  imports: [FormsModule, EstadoListaComponent], changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    .tabela-relatorio { overflow-x: auto; }
+    .tabela-relatorio table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+    .tabela-relatorio th, .tabela-relatorio td { padding: .55rem .6rem; text-align: right; white-space: nowrap;
+      border-bottom: 1px solid var(--soft); }
+    .tabela-relatorio th:first-child, .tabela-relatorio td:first-child { text-align: left; white-space: normal; }
+    .barra { display: inline-block; height: .5rem; border-radius: .25rem; background: var(--wine);
+      vertical-align: middle; margin-right: .4rem; }
+    .cabecalho-visao { display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+      flex-wrap: wrap; }
+  `],
+  template: `<div class="page-stack">
+    <header class="page-heading"><p class="eyebrow">Gestão</p><h1>Relatório de comparecimento</h1>
+      <p>Taxas de comparecimento e de faltas da filial, com base no que a equipe registrou.</p></header>
+    <section class="surface-panel" aria-labelledby="filtros-titulo">
+      <h2 id="filtros-titulo">Filtros</h2>
+      <div class="form-actions" role="group" aria-label="Atalhos de período">
+        @for (a of atalhos; track a.chave) {
+          <button class="button ghost" type="button" (click)="usarAtalho(a.de, a.ate)">{{ a.rotulo }}</button>
+        }
+      </div>
+      <form (ngSubmit)="aplicar()"><div class="form-grid">
+        <label>De <input type="date" name="de" required [(ngModel)]="filtros.de"></label>
+        <label>Até <input type="date" name="ate" required [(ngModel)]="filtros.ate"></label>
+        <label>Agrupar por <select name="agrupamento" [(ngModel)]="filtros.agrupamento">
+          <option value="DIA">Dia</option><option value="SEMANA">Semana</option><option value="MES">Mês</option>
+        </select></label>
+        <label>Serviço <select name="servico" [(ngModel)]="filtros.servicoId">
+          <option [ngValue]="null">Todos</option>
+          @for (s of servicos(); track s.id) { <option [ngValue]="s.id">{{ s.nome }}</option> }
+        </select></label>
+        <label>Profissional <select name="profissional" [(ngModel)]="filtros.profissionalId">
+          <option [ngValue]="null">Todos</option>
+          @for (p of profissionais(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+        </select></label>
+        <label>Faltas recorrentes a partir de
+          <input type="number" name="minimoFaltas" [min]="minimoPadrao" [max]="minimoMaximo"
+            [(ngModel)]="filtros.minimoFaltas"></label>
+      </div>
+      @if (erroPeriodo()) { <p class="notice error" role="alert">{{ erroPeriodo() }}</p> }
+      <div class="form-actions"><button class="button primary" type="submit">Atualizar relatório</button></div>
+      </form>
+    </section>
+
+    @if (estado() !== 'conteudo') {
+      <app-estado-lista [estado]="estado()" icone="sparkles"
+        [titulo]="estado() === 'carregando' ? 'Carregando o relatório…' : estado() === 'erro'
+          ? 'Não foi possível carregar o relatório' : 'Nenhum atendimento no período'"
+        [descricao]="estado() === 'erro' ? erro() : estado() === 'sem-dados'
+          ? 'Escolha outro período ou remova os filtros.' : ''">
+        @if (estado() === 'erro') { <button class="button primary" type="button" (click)="carregar()">Tentar novamente</button> }
+      </app-estado-lista>
+    }
+
+    @if (estado() === 'conteudo' && relatorio(); as r) {
+      <section class="surface-panel" aria-labelledby="total-titulo">
+        <h2 id="total-titulo">Total do período</h2>
+        <p class="muted-copy">Fuso da filial: {{ formatarFuso(r.fusoHorario, r.geradoEm) }}. As taxas consideram
+          só atendimentos com resultado registrado.</p>
+        <div class="overview-grid">
+          @for (c of cartoes(); track c.chave) { <p>{{ c.titulo }}: <strong>{{ c.valor }}</strong></p> }
+        </div>
+        @if (aviso(); as texto) { <p class="notice" role="status">{{ texto }}</p> }
+      </section>
+
+      @for (v of visoesPorItem; track v.visao) {
+        <section class="surface-panel" [attr.aria-labelledby]="'titulo-' + v.visao">
+          <div class="cabecalho-visao"><h2 [id]="'titulo-' + v.visao">{{ v.titulo }}</h2>
+            <div class="form-actions">
+              <label>Ordenar por <select [name]="'ordem-' + v.visao" [ngModel]="ordem()"
+                (ngModelChange)="ordem.set($event)">
+                <option value="nome">Nome</option><option value="faltas">Taxa de faltas</option></select></label>
+              <button class="button ghost" type="button" [disabled]="baixando() === v.visao"
+                (click)="baixar(v.visao)">Baixar CSV</button>
+            </div></div>
+          <div class="tabela-relatorio"><table>
+            <thead><tr><th scope="col">{{ v.coluna }}</th><th scope="col">Realizados</th><th scope="col">Faltas</th>
+              <th scope="col">Pendentes</th><th scope="col">Comparecimento</th><th scope="col">Faltas (%)</th></tr></thead>
+            <tbody>
+              @for (l of linhas(v.visao); track l.id) {
+                <tr><td>{{ l.nome }}</td><td>{{ l.indicadores.realizados }}</td><td>{{ l.indicadores.faltas }}</td>
+                  <td>{{ l.indicadores.pendentes }}</td><td>{{ taxa(l.indicadores.taxaComparecimento) }}</td>
+                  <td>{{ taxa(l.indicadores.taxaFaltas) }}</td></tr>
+              }
+            </tbody>
+          </table></div>
+        </section>
+      }
+
+      <section class="surface-panel" aria-labelledby="titulo-periodo">
+        <div class="cabecalho-visao"><h2 id="titulo-periodo">Ao longo do período</h2>
+          <button class="button ghost" type="button" [disabled]="baixando() === 'PERIODO'"
+            (click)="baixar('PERIODO')">Baixar CSV</button></div>
+        <div class="tabela-relatorio"><table>
+          <thead><tr><th scope="col">Período</th><th scope="col">Realizados</th><th scope="col">Faltas</th>
+            <th scope="col">Pendentes</th><th scope="col">Comparecimento</th></tr></thead>
+          <tbody>
+            @for (f of r.porPeriodo; track f.inicio) {
+              <tr><td>{{ faixa(f, r.agrupamento) }}</td><td>{{ f.indicadores.realizados }}</td>
+                <td>{{ f.indicadores.faltas }}</td><td>{{ f.indicadores.pendentes }}</td>
+                <td><span class="barra" [style.width.px]="barra(f.indicadores.taxaComparecimento)"
+                  aria-hidden="true"></span>{{ taxa(f.indicadores.taxaComparecimento) }}</td></tr>
+            }
+          </tbody>
+        </table></div>
+      </section>
+    }
+
+    @if (estado() === 'conteudo' && faltas(); as f) {
+      <section class="surface-panel" aria-labelledby="titulo-faltas">
+        <div class="cabecalho-visao"><h2 id="titulo-faltas">Clientes com faltas recorrentes</h2>
+          <button class="button ghost" type="button" [disabled]="baixando() === 'FALTAS_RECORRENTES'"
+            (click)="baixar('FALTAS_RECORRENTES')">Baixar CSV</button></div>
+        <p class="muted-copy">Clientes com {{ f.minimoFaltas }} ou mais faltas no período.</p>
+        @if (f.clientes.length === 0) {
+          <p class="muted-copy" role="status">Nenhum cliente com faltas recorrentes no período.</p>
+        } @else {
+          <div class="tabela-relatorio"><table>
+            <thead><tr><th scope="col">Cliente</th><th scope="col">Telefone</th><th scope="col">Faltas</th>
+              <th scope="col">Realizados</th><th scope="col">Faltas (%)</th><th scope="col">Última falta</th></tr></thead>
+            <tbody>
+              @for (c of f.clientes; track c.clienteId) {
+                <tr><td>{{ c.nome }}</td><td>{{ c.telefone || '—' }}</td><td>{{ c.faltas }}</td>
+                  <td>{{ c.realizados }}</td><td>{{ taxa(c.taxaFaltas) }}</td>
+                  <td>{{ ultimaFalta(c.ultimaFalta) }}</td></tr>
+              }
+            </tbody>
+          </table></div>
+          @if (f.limitado) { <p class="muted-copy">Mostrando os {{ f.clientes.length }} clientes com mais faltas.
+            Baixe o CSV ou aumente o mínimo de faltas.</p> }
+        }
+      </section>
+    }
+    @if (erroDownload()) { <p class="notice error" role="alert">{{ erroDownload() }}</p> }
+  </div>`
+})
+export class RelatorioComparecimentoComponent {
+  readonly formatarFuso = formatarFuso;
+  readonly taxa = formatarTaxa;
+  readonly faixa = rotuloFaixa;
+  readonly barra = larguraBarra;
+  readonly ultimaFalta = rotuloUltimaFalta;
+  readonly minimoPadrao = MINIMO_FALTAS_PADRAO;
+  readonly minimoMaximo = MINIMO_FALTAS_MAXIMO;
+  readonly atalhos = atalhosDePeriodo(new Date());
+  readonly visoesPorItem: { visao: 'PROFISSIONAL' | 'SERVICO'; titulo: string; coluna: string }[] = [
+    { visao: 'PROFISSIONAL', titulo: 'Por profissional', coluna: 'Profissional' },
+    { visao: 'SERVICO', titulo: 'Por serviço', coluna: 'Serviço' }
+  ];
+
+  private readonly api = inject(RelatorioComparecimentoApi);
+  private readonly auth = inject(AuthService);
+  private readonly catalogo = inject(EstabelecimentoService);
+  private readonly rota = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  filtros: FiltrosRelatorio = filtrosDaUrl({}, new Date());
+  readonly relatorio = signal<RelatorioComparecimento | null>(null);
+  readonly faltas = signal<FaltasRecorrentes | null>(null);
+  readonly carregando = signal(false);
+  readonly erro = signal('');
+  readonly erroPeriodo = signal('');
+  readonly erroDownload = signal('');
+  readonly baixando = signal<VisaoCsv | null>(null);
+  readonly ordem = signal<Ordenacao>('nome');
+  readonly servicos = signal<ServicoPublico[]>([]);
+  readonly profissionais = signal<Profissional[]>([]);
+
+  readonly estado = computed(() => {
+    if (this.carregando()) { return 'carregando' as const; }
+    if (this.erro()) { return 'erro' as const; }
+    const r = this.relatorio();
+    if (!r) { return 'carregando' as const; }
+    return relatorioVazio(r) ? 'sem-dados' as const : 'conteudo' as const;
+  });
+  readonly cartoes = computed(() => cartoesDoTotal(this.relatorio()?.total ?? zerado()));
+  readonly aviso = computed(() => avisoCobertura(this.relatorio()?.total ?? zerado()));
+
+  constructor() {
+    const unidadeId = this.unidadeId();
+    if (unidadeId) {
+      this.catalogo.servicosDisponiveis(unidadeId).subscribe({ next: dados => this.servicos.set(dados) });
+      this.catalogo.profissionais(unidadeId).subscribe({ next: dados => this.profissionais.set(dados) });
+    }
+    this.rota.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(mapa => {
+      const parametros: Record<string, string | null> = {};
+      for (const chave of mapa.keys) { parametros[chave] = mapa.get(chave); }
+      this.filtros = filtrosDaUrl(parametros, new Date());
+      this.carregar();
+    });
+  }
+
+  linhas(visao: 'PROFISSIONAL' | 'SERVICO') {
+    const r = this.relatorio();
+    if (!r) { return []; }
+    return ordenarLinhas(visao === 'PROFISSIONAL' ? r.porProfissional : r.porServico, this.ordem());
+  }
+
+  usarAtalho(de: string, ate: string): void {
+    this.filtros = { ...this.filtros, de, ate };
+    this.aplicar();
+  }
+
+  /** Leva os filtros para a URL; a mudança da URL recarrega o relatório. */
+  aplicar(): void {
+    const problema = validarPeriodo(this.filtros.de, this.filtros.ate);
+    this.erroPeriodo.set(problema ?? '');
+    if (problema) { return; }
+    void this.router.navigate([], { relativeTo: this.rota, queryParams: parametrosDosFiltros(this.filtros) });
+  }
+
+  carregar(): void {
+    const unidadeId = this.unidadeId();
+    if (!unidadeId) { this.erro.set('Filial não disponível para a sua conta.'); return; }
+    this.carregando.set(true);
+    this.erro.set('');
+    forkJoin({ relatorio: this.api.relatorio(unidadeId, this.filtros),
+      faltas: this.api.faltasRecorrentes(unidadeId, this.filtros) }).subscribe({
+      next: ({ relatorio, faltas }) => {
+        this.relatorio.set(relatorio);
+        this.faltas.set(faltas);
+        this.carregando.set(false);
+      },
+      error: () => {
+        this.carregando.set(false);
+        this.erro.set('Verifique o período e os filtros e tente novamente.');
+      }
+    });
+  }
+
+  baixar(visao: VisaoCsv): void {
+    const unidadeId = this.unidadeId();
+    if (!unidadeId || this.baixando()) { return; }
+    this.baixando.set(visao);
+    this.erroDownload.set('');
+    this.api.exportar(unidadeId, this.filtros, visao).subscribe({
+      next: arquivo => { salvarArquivo(arquivo); this.baixando.set(null); },
+      error: () => { this.baixando.set(null); this.erroDownload.set('Não foi possível baixar o CSV. Tente novamente.'); }
+    });
+  }
+
+  private unidadeId(): number | null {
+    return this.auth.sessao()?.unidadeId ?? null;
+  }
+}
+
+function zerado() {
+  return { realizados: 0, faltas: 0, pendentes: 0, futuros: 0, cancelados: 0, taxaComparecimento: null,
+    taxaFaltas: null, coberturaRegistro: null };
+}

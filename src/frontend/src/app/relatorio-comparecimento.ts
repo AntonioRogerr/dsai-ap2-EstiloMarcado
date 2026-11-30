@@ -234,3 +234,18 @@ export function nomeDoAnexo(cabecalho: string | null, reserva: string): string {
   const nome = cabecalho?.match(/filename="?([^";]+)"?/i)?.[1]?.trim();
   return nome && /^[\w.-]+$/.test(nome) ? nome : reserva;
 }
+
+/** Arquivo CSV baixado da API, pronto para ser salvo pelo navegador. */
+export interface ArquivoCsv { nome: string; conteudo: Blob; }
+
+/** Entrega o arquivo ao navegador por um link temporário. */
+export function salvarArquivo(arquivo: ArquivoCsv, documento: Document = document): void {
+  const url = URL.createObjectURL(arquivo.conteudo);
+  const link = documento.createElement('a');
+  link.href = url;
+  link.download = arquivo.nome;
+  documento.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
