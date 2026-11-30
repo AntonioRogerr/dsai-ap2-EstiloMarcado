@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.ufpa.dsai.estilomarcado.catalogo.model.Servico;
 import br.ufpa.dsai.estilomarcado.fidelidade.SimulacaoDePontos.Pedido;
 import br.ufpa.dsai.estilomarcado.fidelidade.SimulacaoDePontos.Resultado;
 
@@ -41,13 +42,15 @@ public class SimulacaoService {
         }
         validarPreco(pedido.preco());
         catalogo.alvo(estabelecimentoId, pedido.servicoId(), pedido.variacaoId());
+        Servico servico = catalogo.servico(estabelecimentoId, pedido.servicoId());
         Instant instante = pedido.instante() == null ? clock.instant() : pedido.instante();
         CalculoDePontos.Atendido atendido = new CalculoDePontos.Atendido(true, pedido.servicoId(),
-                pedido.variacaoId(), pedido.preco());
+                pedido.variacaoId(), servico.getCategoria() == null ? null : servico.getCategoria().getId(),
+                pedido.preco());
 
         if (pedido.proposta() != null) {
             RegraDeFidelidade regra = ValidacaoDaProposta.regra(pedido.proposta());
-            regra.bonus().forEach(bonus -> catalogo.alvo(estabelecimentoId, bonus.servicoId(), bonus.variacaoId()));
+            regra.bonus().forEach(bonus -> catalogo.alvo(estabelecimentoId, bonus));
             return Resultado.de(true, null, instante, CalculoDePontos.calcular(regra, atendido));
         }
         Optional<VersaoDeRegra> versao = versoes.vigenteEm(estabelecimentoId, instante);

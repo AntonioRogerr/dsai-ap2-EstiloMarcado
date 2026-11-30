@@ -48,7 +48,7 @@ public class ImpactoService {
         }
         validarPeriodo(pedido.de(), pedido.ate());
         RegraDeFidelidade proposta = ValidacaoDaProposta.regra(pedido.proposta());
-        proposta.bonus().forEach(bonus -> catalogo.alvo(estabelecimentoId, bonus.servicoId(), bonus.variacaoId()));
+        proposta.bonus().forEach(bonus -> catalogo.alvo(estabelecimentoId, bonus));
 
         List<VersaoDeRegra> todas = versoes.findByEstabelecimentoIdOrderByNumeroDesc(estabelecimentoId);
         LinhaDoTempo linha = new LinhaDoTempo(todas.stream().map(VersaoDeRegra::marco).toList());
@@ -64,8 +64,9 @@ public class ImpactoService {
     List<Realizado> realizados(Long estabelecimentoId, LocalDate de, LocalDate ate) {
         return jdbc.query("""
                 select a.id, u.nome, a.servico_id, a.servico_nome, a.preco_acordado, a.inicio,
-                       a.fuso_horario_agendamento
+                       a.fuso_horario_agendamento, s.categoria_id
                   from atendimento a
+                  join servico s on s.id = a.servico_id
                   join profissional p on p.id = a.profissional_id
                   join unidade u on u.id = p.unidade_id
                  where u.estabelecimento_id = ? and a.status = 'REALIZADO'
@@ -75,7 +76,7 @@ public class ImpactoService {
                     LocalDateTime inicio = rs.getTimestamp(6).toLocalDateTime();
                     return new Realizado(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4),
                             rs.getBigDecimal(5), inicio.toLocalDate(),
-                            inicio.atZone(ZoneId.of(rs.getString(7))).toInstant());
+                            inicio.atZone(ZoneId.of(rs.getString(7))).toInstant(), rs.getObject(8, Long.class));
                 }, estabelecimentoId, de.atStartOfDay(), ate.plusDays(1).atStartOfDay());
     }
 

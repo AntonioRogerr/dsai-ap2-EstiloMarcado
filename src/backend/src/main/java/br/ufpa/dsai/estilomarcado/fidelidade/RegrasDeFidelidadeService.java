@@ -49,7 +49,7 @@ public class RegrasDeFidelidadeService {
         Instant inicio = ValidacaoDaProposta.inicio(proposta.vigenteDesde(), agora);
         String motivo = ValidacaoDaProposta.motivo(proposta.motivo());
         List<CatalogoDoPrograma.Alvo> alvos = regra.bonus().stream()
-                .map(bonus -> catalogo.alvo(estabelecimentoId, bonus.servicoId(), bonus.variacaoId()))
+                .map(bonus -> catalogo.alvo(estabelecimentoId, bonus))
                 .toList();
 
         Estabelecimento estabelecimento = entityManager.find(Estabelecimento.class, estabelecimentoId,
@@ -60,9 +60,7 @@ public class RegrasDeFidelidadeService {
         VersaoDeRegra versao = new VersaoDeRegra(estabelecimento, versoes.ultimoNumero(estabelecimentoId) + 1,
                 regra, inicio, motivo, usuarios.getReferenceById(sessao.id()), agora);
         for (int i = 0; i < alvos.size(); i++) {
-            CatalogoDoPrograma.Alvo alvo = alvos.get(i);
-            versao.adicionarBonus(alvo.servicoId(), alvo.servicoNome(), alvo.variacaoId(), alvo.variacaoNome(),
-                    regra.bonus().get(i).pontos());
+            versao.adicionarBonus(alvos.get(i), regra.bonus().get(i).pontos());
         }
         versoes.saveAndFlush(versao);
         return resposta(estabelecimentoId, versao, agora);

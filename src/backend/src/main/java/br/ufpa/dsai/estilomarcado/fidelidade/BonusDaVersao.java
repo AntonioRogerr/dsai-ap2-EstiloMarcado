@@ -11,7 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 /**
- * Bonus de uma versao para um servico ou para uma variacao dele. Guarda os
+ * Bonus de uma versao para um servico, uma variacao dele ou uma categoria. Guarda os
  * ids e os nomes, sem relacionamento com as entidades do catalogo: a versao e
  * uma fotografia e nao acompanha mudancas posteriores.
  */
@@ -27,10 +27,10 @@ public class BonusDaVersao {
     @JoinColumn(name = "versao_id", nullable = false, updatable = false)
     private VersaoDeRegra versao;
 
-    @Column(name = "servico_id", nullable = false, updatable = false)
+    @Column(name = "servico_id", updatable = false)
     private Long servicoId;
 
-    @Column(name = "servico_nome", nullable = false, length = 120, updatable = false)
+    @Column(name = "servico_nome", length = 120, updatable = false)
     private String servicoNome;
 
     @Column(name = "variacao_id", updatable = false)
@@ -39,6 +39,12 @@ public class BonusDaVersao {
     @Column(name = "variacao_nome", length = 80, updatable = false)
     private String variacaoNome;
 
+    @Column(name = "categoria_id", updatable = false)
+    private Long categoriaId;
+
+    @Column(name = "categoria_nome", length = 80, updatable = false)
+    private String categoriaNome;
+
     @Column(nullable = false, updatable = false)
     private int pontos;
 
@@ -46,18 +52,19 @@ public class BonusDaVersao {
         // Construtor protegido exigido pelo JPA.
     }
 
-    BonusDaVersao(VersaoDeRegra versao, Long servicoId, String servicoNome, Long variacaoId, String variacaoNome,
-                  int pontos) {
+    BonusDaVersao(VersaoDeRegra versao, CatalogoDoPrograma.Alvo alvo, int pontos) {
         this.versao = versao;
-        this.servicoId = servicoId;
-        this.servicoNome = servicoNome;
-        this.variacaoId = variacaoId;
-        this.variacaoNome = variacaoNome;
+        this.servicoId = alvo.servicoId();
+        this.servicoNome = alvo.servicoNome();
+        this.variacaoId = alvo.variacaoId();
+        this.variacaoNome = alvo.variacaoNome();
+        this.categoriaId = alvo.categoriaId();
+        this.categoriaNome = alvo.categoriaNome();
         this.pontos = pontos;
     }
 
     RegraDeFidelidade.Bonus comoBonus() {
-        return new RegraDeFidelidade.Bonus(servicoId, variacaoId, pontos);
+        return new RegraDeFidelidade.Bonus(servicoId, variacaoId, categoriaId, pontos);
     }
 
     public Long getId() { return id; }
@@ -65,5 +72,7 @@ public class BonusDaVersao {
     public String getServicoNome() { return servicoNome; }
     public Long getVariacaoId() { return variacaoId; }
     public String getVariacaoNome() { return variacaoNome; }
+    public Long getCategoriaId() { return categoriaId; }
+    public String getCategoriaNome() { return categoriaNome; }
     public int getPontos() { return pontos; }
 }

@@ -112,7 +112,7 @@ class MigracaoRegrasDeFidelidadeTest extends CenarioDeAgenda {
                     new RegraDeFidelidade(true, 10, 2, new BigDecimal("25.00"), 100,
                             List.of(new RegraDeFidelidade.Bonus(centro.corte().getId(), null, 5))),
                     Instant.parse("2026-10-01T12:00:00Z"), "lancamento", centro.admin(), AGORA);
-            versao.adicionarBonus(centro.corte().getId(), "Corte", null, null, 5);
+            versao.adicionarBonus(new CatalogoDoPrograma.Alvo(centro.corte().getId(), "Corte", null, null), 5);
             return versoes.save(versao).getId();
         });
         transacao.executeWithoutResult(status -> {
