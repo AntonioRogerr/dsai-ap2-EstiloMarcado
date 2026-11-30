@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import br.ufpa.dsai.estilomarcado.autenticacao.security.UsuarioPrincipal;
 import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoException;
 import br.ufpa.dsai.estilomarcado.relatorio.MontagemDoRelatorio.Linha;
 import br.ufpa.dsai.estilomarcado.relatorio.MontagemDoRelatorio.LinhaDoPeriodo;
+import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.Categoria;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.ClienteComFaltas;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.FaltaDoCliente;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.Recorte;
@@ -33,17 +35,20 @@ public class RelatorioDeComparecimentoService {
     public static final int MINIMO_FALTAS_MAXIMO = 20;
     public static final int LIMITE_CLIENTES = 200;
 
-    /** Filtros comuns a todas as visoes; servico e profissional sao opcionais. */
-    public record Filtros(LocalDate de, LocalDate ate, Long servicoId, Long profissionalId) {}
+    /** Filtros comuns a todas as visoes, lidos da URL; servico, profissional e categoria sao opcionais. */
+    public record Filtros(@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+                          @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+                          Long servicoId, Long profissionalId, Long categoriaId) {}
 
     public record Relatorio(Instant geradoEm, long unidadeId, String fusoHorario, LocalDate de, LocalDate ate,
                             Agrupamento agrupamento, Long servicoId, Long profissionalId, Indicadores total,
                             List<Linha> porProfissional, List<Linha> porServico, List<LinhaDoPeriodo> porPeriodo,
-                            List<Linha> porDiaDaSemana, List<Linha> porHorario, PeriodoAnterior periodoAnterior) {}
+                            List<Linha> porDiaDaSemana, List<Linha> porHorario, PeriodoAnterior periodoAnterior,
+                            Long categoriaId, List<Linha> porCategoria, List<Categoria> categorias) {}
 
     /** Mesmo recorte no periodo anterior de mesmo tamanho, para a tela calcular a variacao. */
     public record PeriodoAnterior(LocalDate de, LocalDate ate, Indicadores total, List<Linha> porProfissional,
-                                  List<Linha> porServico) {}
+                                  List<Linha> porServico, List<Linha> porCategoria) {}
 
     public record ClienteFaltoso(long clienteId, String nome, String telefone, long faltas, long realizados,
                                  long pendentes, BigDecimal taxaFaltas, LocalDateTime ultimaFalta) {}
@@ -75,13 +80,16 @@ public class RelatorioDeComparecimentoService {
         var montagem = new MontagemDoRelatorio(consultas.celulas(recorte, agora));
         PeriodoDoRelatorio anterior = recorte.periodo().anterior();
         var montagemAnterior = new MontagemDoRelatorio(consultas.celulas(
-                new Recorte(unidadeId, anterior, recorte.servicoId(), recorte.profissionalId()), agora));
+                new Recorte(unidadeId, anterior, recorte.servicoId(), recorte.profissionalId(), recorte.categoriaId()),
+                agora));
         return new Relatorio(agora, unidadeId, fuso, filtros.de(), filtros.ate(), agrupamento,
                 filtros.servicoId(), filtros.profissionalId(), montagem.total(), montagem.porProfissional(),
                 montagem.porServico(), montagem.porPeriodo(recorte.periodo(), agrupamento),
                 montagem.porDiaDaSemana(), montagem.porHorario(),
                 new PeriodoAnterior(anterior.de(), anterior.ate(), montagemAnterior.total(),
-                        montagemAnterior.porProfissional(), montagemAnterior.porServico()));
+                        montagemAnterior.porProfissional(), montagemAnterior.porServico(),
+                        montagemAnterior.porCategoria()),
+                filtros.categoriaId(), montagem.porCategoria(), consultas.categoriasDaFilial(unidadeId));
     }
 
     @Transactional(readOnly = true)
@@ -136,6 +144,9 @@ public class RelatorioDeComparecimentoService {
         if (filtros.profissionalId() != null && !consultas.profissionalDaFilial(filtros.profissionalId(), unidadeId)) {
             throw new RecursoNaoEncontradoException("profissional nao encontrado");
         }
-        return new Recorte(unidadeId, periodo, filtros.servicoId(), filtros.profissionalId());
+        if (filtros.categoriaId() != null && !consultas.categoriaDaFilial(filtros.categoriaId(), unidadeId)) {
+            throw new RecursoNaoEncontradoException("categoria nao encontrada");
+        }
+        return new Recorte(unidadeId, periodo, filtros.servicoId(), filtros.profissionalId(), filtros.categoriaId());
     }
 }

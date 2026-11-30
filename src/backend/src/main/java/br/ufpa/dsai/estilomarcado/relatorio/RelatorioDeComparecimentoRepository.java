@@ -19,9 +19,16 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class RelatorioDeComparecimentoRepository {
 
-    /** Contagens de um dia, hora cheia do inicio, profissional e servico. */
+    /** Contagens de um dia, hora cheia do inicio, profissional, servico e categoria (0 se sem categoria). */
     public record Celula(LocalDate dia, int hora, long profissionalId, String profissionalNome,
-                         long servicoId, String servicoNome, Indicadores indicadores) {}
+                         long servicoId, String servicoNome, long categoriaId, String categoriaNome,
+                         Indicadores indicadores) {}
+
+    /** Categoria de servico da filial, para o filtro da tela. */
+    public record Categoria(long id, String nome) {}
+
+    /** Linha dos servicos sem categoria. */
+    public static final long SEM_CATEGORIA = 0;
 
     /** Cliente com as contagens do periodo e o inicio local da ultima falta. */
     public record ClienteComFaltas(long clienteId, String nome, String telefone, long faltas,
@@ -32,7 +39,12 @@ public class RelatorioDeComparecimentoRepository {
                                  Instant registradoEm, String observacao) {}
 
     /** Recorte comum as consultas: filial, periodo e filtros opcionais. */
-    public record Recorte(long unidadeId, PeriodoDoRelatorio periodo, Long servicoId, Long profissionalId) {}
+    public record Recorte(long unidadeId, PeriodoDoRelatorio periodo, Long servicoId, Long profissionalId,
+                          Long categoriaId) {
+        public Recorte(long unidadeId, PeriodoDoRelatorio periodo, Long servicoId, Long profissionalId) {
+            this(unidadeId, periodo, servicoId, profissionalId, null);
+        }
+    }
 
     /** Atendimentos do recorte; os parametros vem de {@link #parametros}. */
     private static final String ATENDIMENTOS_DO_RECORTE = """
@@ -40,11 +52,13 @@ public class RelatorioDeComparecimentoRepository {
             join profissional p on p.id = a.profissional_id
             join unidade u on u.id = p.unidade_id
             join servico s on s.id = a.servico_id
+            left join categoria_servico cat on cat.id = s.categoria_id
             join cliente c on c.id = a.cliente_id
             left join usuario conta on conta.id = c.usuario_id
             where p.unidade_id = ? and a.inicio >= ? and a.inicio < ?
               and (cast(? as bigint) is null or a.servico_id = ?)
               and (cast(? as bigint) is null or a.profissional_id = ?)
+              and (cast(? as bigint) is null or s.categoria_id = ?)
             """;
 
     /** Contagens por status; o unico parametro e o instante de agora, em UTC. */
@@ -76,15 +90,28 @@ public class RelatorioDeComparecimentoRepository {
                 profissionalId, unidadeId);
     }
 
+    public boolean categoriaDaFilial(long categoriaId, long unidadeId) {
+        return existe("select exists(select 1 from categoria_servico where id = ? and unidade_id = ?)",
+                categoriaId, unidadeId);
+    }
+
+    /** Todas as categorias da filial, inclusive inativas, em ordem alfabetica. */
+    public List<Categoria> categoriasDaFilial(long unidadeId) {
+        return jdbc.query("select id, nome from categoria_servico where unidade_id = ? order by lower(nome), id",
+                (r, n) -> new Categoria(r.getLong("id"), r.getString("nome")), unidadeId);
+    }
+
     /** Uma linha por dia, hora, profissional e servico com algum atendimento no recorte. */
     public List<Celula> celulas(Recorte recorte, Instant agora) {
         String sql = "select cast(a.inicio as date) as dia, cast(extract(hour from a.inicio) as integer) as hora,"
-                + " p.id as profissional_id, p.nome as profissional_nome,"
-                + " s.id as servico_id, s.nome as servico_nome, " + CONTAGENS + ATENDIMENTOS_DO_RECORTE
-                + " group by 1, 2, 3, 4, 5, 6 order by 1, 2, 4, 3, 6, 5";
+                + " p.id as profissional_id, p.nome as profissional_nome, s.id as servico_id, s.nome as servico_nome,"
+                + " coalesce(cat.id, " + SEM_CATEGORIA + ") as categoria_id,"
+                + " coalesce(cat.nome, 'Sem categoria') as categoria_nome, " + CONTAGENS + ATENDIMENTOS_DO_RECORTE
+                + " group by 1, 2, 3, 4, 5, 6, 7, 8 order by 1, 2, 4, 3, 6, 5";
         return jdbc.query(sql, (r, n) -> new Celula(r.getObject("dia", LocalDate.class), r.getInt("hora"),
                         r.getLong("profissional_id"), r.getString("profissional_nome"),
-                        r.getLong("servico_id"), r.getString("servico_nome"), indicadores(r)),
+                        r.getLong("servico_id"), r.getString("servico_nome"),
+                        r.getLong("categoria_id"), r.getString("categoria_nome"), indicadores(r)),
                 parametros(agora, recorte));
     }
 
@@ -150,7 +177,8 @@ public class RelatorioDeComparecimentoRepository {
     private static Object[] filtro(Recorte recorte) {
         return new Object[] {recorte.unidadeId(),
                 recorte.periodo().de().atStartOfDay(), recorte.periodo().ate().plusDays(1).atStartOfDay(),
-                recorte.servicoId(), recorte.servicoId(), recorte.profissionalId(), recorte.profissionalId()};
+                recorte.servicoId(), recorte.servicoId(), recorte.profissionalId(), recorte.profissionalId(),
+                recorte.categoriaId(), recorte.categoriaId()};
     }
 
     private boolean existe(String sql, Object... parametros) {
