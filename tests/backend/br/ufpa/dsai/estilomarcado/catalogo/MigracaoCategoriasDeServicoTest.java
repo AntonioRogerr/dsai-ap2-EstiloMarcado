@@ -14,9 +14,9 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.*;
 
 /**
- * A V200 cria categorias, a V201 cria variacoes e a V202 cria as fotos e as
- * recomendacoes delas, sem mudar o significado dos servicos e atendimentos que
- * ja existiam.
+ * A V200 cria categorias, a V201 variacoes, a V202 e a V203 fotos e
+ * recomendacoes, e a V204 as condicoes por profissional, sem mudar o
+ * significado dos servicos e atendimentos que ja existiam.
  */
 @Testcontainers
 class MigracaoCategoriasDeServicoTest {
@@ -185,6 +185,45 @@ class MigracaoCategoriasDeServicoTest {
                 "INSERT INTO foto_variacao(variacao_id, arquivo, tipo_conteudo, tamanho_bytes, largura, altura,"
                         + " texto_alternativo, arquivo_miniatura, largura_miniatura, altura_miniatura)"
                         + " VALUES (?, 'g1', 'image/png', 10, 300, 300, 'Foto', 'g2', 400, 300)", variacao));
+    }
+
+    @Test
+    void condicaoDoProfissionalSoExisteParaQuemEstaHabilitado() {
+        habilitar(70, "Ana");
+        jdbc.update("INSERT INTO condicao_profissional_servico(servico_id, profissional_id, preco) VALUES (1, 70, 80)");
+        jdbc.execute("INSERT INTO profissional(id, nome, unidade_id) VALUES (71, 'Bruno', 1)");
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "INSERT INTO condicao_profissional_servico(servico_id, profissional_id, preco) VALUES (1, 71, 80)"));
+    }
+
+    @Test
+    void desabilitarOProfissionalApagaAsCondicoesDele() {
+        habilitar(72, "Carla");
+        jdbc.update("INSERT INTO condicao_profissional_servico(servico_id, profissional_id, duracao_minutos)"
+                + " VALUES (1, 72, 60)");
+
+        jdbc.update("DELETE FROM servico_profissional WHERE servico_id = 1 AND profissional_id = 72");
+
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM condicao_profissional_servico WHERE profissional_id = 72", Integer.class));
+        assertEquals(45, jdbc.queryForObject("SELECT duracao_minutos FROM servico WHERE id = 1", Integer.class));
+    }
+
+    /** Cada linha viola uma regra: preco negativo, duracao zero, intervalo negativo, nenhum valor. */
+    @ParameterizedTest
+    @ValueSource(strings = {"-0.01, NULL, NULL", "NULL, 0, NULL", "NULL, NULL, -1", "NULL, NULL, NULL"})
+    void bancoRecusaCondicaoInvalida(String valores) {
+        habilitar(73, "Davi");
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+                "INSERT INTO condicao_profissional_servico(servico_id, profissional_id, preco, duracao_minutos,"
+                        + " intervalo_minutos) VALUES (1, 73, " + valores + ")"));
+    }
+
+    /** Cria (uma vez) o profissional na filial do servico legado e o habilita nele. */
+    private static void habilitar(long id, String nome) {
+        jdbc.update("INSERT INTO profissional(id, nome, unidade_id) VALUES (?, ?, 1) ON CONFLICT (id) DO NOTHING", id, nome);
+        jdbc.update("INSERT INTO servico_profissional(servico_id, profissional_id) VALUES (1, ?) ON CONFLICT DO NOTHING",
+                id);
     }
 
     @Test
