@@ -2,6 +2,7 @@ package br.ufpa.dsai.estilomarcado.catalogo.foto;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -13,6 +14,13 @@ public interface FotoVariacaoRepository extends JpaRepository<FotoVariacao, Long
     List<FotoVariacao> findByVariacaoIdOrderByOrdemAscIdAsc(Long variacaoId);
 
     long countByVariacaoId(Long variacaoId);
+
+    /**
+     * So o id da variacao da foto, sem carregar a foto no contexto de
+     * persistencia: assim a leitura da foto depois da trava vai ao banco.
+     */
+    @Query("select f.variacao.id from FotoVariacao f where f.id = :id")
+    Optional<Long> variacaoDaFoto(@Param("id") Long fotoId);
 
     @Query("select coalesce(max(f.ordem), -1) from FotoVariacao f where f.variacao.id = :variacao")
     int maiorOrdem(@Param("variacao") Long variacaoId);
