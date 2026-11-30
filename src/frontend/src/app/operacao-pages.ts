@@ -9,7 +9,7 @@ import { AuthService } from './auth.service';
 import { classeSituacao, nomeSituacao } from './comparecimento-acoes';
 import { EventoAgendamento, EventoComAutor, RegistroComAutor, comAutores, destinoVoltar, ehEquipe,
   mostraHorario, nomeEvento, rotuloMotivo, transicao } from './historico-apresentacao';
-import { resumoComparecimento, rotuloTaxaComparecimento } from './comparecimento-apresentacao';
+import { destinoRegistroPendentes, resumoComparecimento, rotuloTaxaComparecimento } from './comparecimento-apresentacao';
 import { formatarData as dataLocal, formatarDataHora as dataHoraLocal } from './data-apresentacao';
 import { EstadoListaComponent } from './estado-lista.component';
 import { FiltroAtivo, classificarLista, orientacaoVazia, parametrosFiltrosUrl }
@@ -32,7 +32,7 @@ interface Indicadores { agendados: number; confirmados: number; cancelados: numb
   confirmacoes: number; cancelamentos: number; reagendamentos: number; encaixes: number;
   solicitacoesAtivas: number; realizados: number; naoCompareceu: number; pendentesRegistro: number;
   correcoesRegistro: number; }
-interface Relatorio { geradoEm: string; fusoHorario: string; total: Indicadores;
+interface Relatorio { geradoEm: string; fusoHorario: string; profissionalId: number | null; total: Indicadores;
   dias: { data: string; indicadores: Indicadores }[]; }
 type Evento = EventoAgendamento;
 interface PreferenciasNotificacao { lembretes: boolean; avisosLista: boolean; }
@@ -930,7 +930,7 @@ export class FilaEquipeComponent {
 }
 
 @Component({
-  selector: 'app-relatorio-operacional', standalone: true, imports: [FormsModule],
+  selector: 'app-relatorio-operacional', standalone: true, imports: [FormsModule, RouterLink],
   providers: [OperacaoApi], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="page-stack"><header class="page-heading"><p class="eyebrow">Gestão</p>
     <h1>Relatório operacional</h1><p>Indicadores agregados da sua filial.</p></header>
@@ -975,7 +975,10 @@ export class FilaEquipeComponent {
           @for (dia of r.dias; track dia.data) {
             <article><strong>{{ dataLocal(dia.data) }}</strong><span>Agendados {{ dia.indicadores.agendados }} ·
               Confirmados {{ dia.indicadores.confirmados }} · Cancelados {{ dia.indicadores.cancelados }} ·
-              Encaixes {{ dia.indicadores.encaixes }} · {{ resumoComparecimento(dia.indicadores) }}</span></article>
+              Encaixes {{ dia.indicadores.encaixes }} · {{ resumoComparecimento(dia.indicadores) }}</span>
+              @if (destinoRegistroPendentes(dia.data, dia.indicadores, r.profissionalId); as destino) {
+                <a class="text-link" routerLink="/equipe/agendamentos" [queryParams]="destino">Registrar pendentes</a>
+              }</article>
           }
         </div>
       </section>
@@ -986,6 +989,7 @@ export class FilaEquipeComponent {
 export class RelatorioOperacionalComponent {
   readonly formatarFuso = formatarFuso;
   readonly resumoComparecimento = resumoComparecimento;
+  readonly destinoRegistroPendentes = destinoRegistroPendentes;
   readonly taxaComparecimento = rotuloTaxaComparecimento;
   readonly dataLocal = dataLocal;
   private readonly api = inject(OperacaoApi);
