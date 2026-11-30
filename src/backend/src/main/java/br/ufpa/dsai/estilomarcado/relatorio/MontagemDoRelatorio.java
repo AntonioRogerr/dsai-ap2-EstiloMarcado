@@ -1,13 +1,17 @@
 package br.ufpa.dsai.estilomarcado.relatorio;
 
 import java.text.Collator;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.format.TextStyle;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Function;
 
 import br.ufpa.dsai.estilomarcado.relatorio.PeriodoDoRelatorio.Faixa;
@@ -25,10 +29,11 @@ public final class MontagemDoRelatorio {
     /** Linha da visao por periodo. */
     public record LinhaDoPeriodo(LocalDate inicio, LocalDate fim, Indicadores indicadores) {}
 
+    private static final Locale PORTUGUES = Locale.of("pt", "BR");
     private static final Comparator<Linha> POR_NOME;
 
     static {
-        Collator portugues = Collator.getInstance(Locale.of("pt", "BR"));
+        Collator portugues = Collator.getInstance(PORTUGUES);
         portugues.setStrength(Collator.SECONDARY);
         POR_NOME = Comparator.comparing(Linha::nome, portugues).thenComparingLong(Linha::id);
     }
@@ -51,11 +56,42 @@ public final class MontagemDoRelatorio {
         return agrupar(Celula::servicoId, Celula::servicoNome);
     }
 
+    /** Sete linhas, de segunda (id 1) a domingo (id 7), mesmo sem atendimento. */
+    List<Linha> porDiaDaSemana() {
+        Indicadores[] somas = new Indicadores[7];
+        Arrays.fill(somas, Indicadores.ZERO);
+        for (Celula celula : celulas) {
+            int indice = celula.dia().getDayOfWeek().getValue() - 1;
+            somas[indice] = somas[indice].somar(celula.indicadores());
+        }
+        List<Linha> linhas = new ArrayList<>(7);
+        for (DayOfWeek dia : DayOfWeek.values()) {
+            linhas.add(new Linha(dia.getValue(), nomeDoDia(dia), somas[dia.getValue() - 1]));
+        }
+        return linhas;
+    }
+
+    /** Uma linha por hora cheia do inicio com algum atendimento, em ordem de hora ("09h"). */
+    List<Linha> porHorario() {
+        Map<Integer, Indicadores> somas = new TreeMap<>();
+        for (Celula celula : celulas) {
+            somas.merge(celula.hora(), celula.indicadores(), Indicadores::somar);
+        }
+        return somas.entrySet().stream()
+                .map(e -> new Linha(e.getKey(), String.format("%02dh", e.getKey()), e.getValue())).toList();
+    }
+
+    /** "Segunda", "Terça"... com inicial maiuscula e sem o "-feira". */
+    static String nomeDoDia(DayOfWeek dia) {
+        String nome = dia.getDisplayName(TextStyle.FULL, PORTUGUES).replace("-feira", "");
+        return Character.toUpperCase(nome.charAt(0)) + nome.substring(1);
+    }
+
     /** Uma linha por faixa do periodo, inclusive as faixas sem atendimento. */
     List<LinhaDoPeriodo> porPeriodo(PeriodoDoRelatorio periodo, Agrupamento agrupamento) {
         List<Faixa> faixas = periodo.faixas(agrupamento);
         Indicadores[] somas = new Indicadores[faixas.size()];
-        java.util.Arrays.fill(somas, Indicadores.ZERO);
+        Arrays.fill(somas, Indicadores.ZERO);
         for (Celula celula : celulas) {
             int indice = indiceDaFaixa(faixas, celula.dia());
             if (indice >= 0) {

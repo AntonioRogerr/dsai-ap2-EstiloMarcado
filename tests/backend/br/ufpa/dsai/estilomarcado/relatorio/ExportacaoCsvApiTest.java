@@ -60,6 +60,18 @@ class ExportacaoCsvApiTest extends CenarioDeRelatorio {
     }
 
     @Test
+    void porHorarioEPorDiaDaSemanaViramPlanilhas() throws Exception {
+        String[] horarios = csv(centro.admin(), exportacao("HORARIO")).split("\r\n");
+        assertEquals(4, horarios.length);
+        assertEquals("09h;2;3;1;1;0;40,0;60,0;83,3", horarios[1]);
+        assertEquals("10h;2;1;0;0;1;66,7;33,3;100,0", horarios[2]);
+        String[] dias = csv(centro.admin(), exportacao("dia-da-semana")).split("\r\n");
+        assertEquals(9, dias.length);
+        assertEquals("Segunda;2;3;1;1;0;40,0;60,0;83,3", dias[1]);
+        assertEquals("Domingo;0;0;0;0;0;;;", dias[7]);
+    }
+
+    @Test
     void faltasRecorrentesTrazemTelefoneEUltimaFalta() throws Exception {
         String csv = csv(centro.recepcao(), exportacao("FALTAS_RECORRENTES"));
         assertEquals("Joana;91988887777;3;1;0;75,0;12/10/2026 09:00", csv.split("\r\n")[1]);

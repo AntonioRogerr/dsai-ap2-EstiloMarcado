@@ -63,6 +63,26 @@ class RelatorioDeComparecimentoApiTest extends CenarioDeRelatorio {
     }
 
     @Test
+    void porDiaDaSemanaEPorHorarioMostramQuandoSeFaltaMais() throws Exception {
+        relatorio(centro.recepcao(), "2026-10-01", "2026-10-31", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.porDiaDaSemana.length()").value(7))
+                .andExpect(jsonPath("$.porDiaDaSemana[0].nome").value("Segunda"))
+                .andExpect(jsonPath("$.porDiaDaSemana[0].indicadores.realizados").value(2))
+                .andExpect(jsonPath("$.porDiaDaSemana[0].indicadores.faltas").value(3))
+                .andExpect(jsonPath("$.porDiaDaSemana[0].indicadores.futuros").value(1))
+                .andExpect(jsonPath("$.porDiaDaSemana[0].indicadores.taxaFaltas").value(0.6))
+                .andExpect(jsonPath("$.porDiaDaSemana[1].indicadores.taxaFaltas").value(0.3333))
+                .andExpect(jsonPath("$.porDiaDaSemana[1].indicadores.cancelados").value(1))
+                .andExpect(jsonPath("$.porDiaDaSemana[2].indicadores.taxaFaltas").doesNotExist())
+                .andExpect(jsonPath("$.porHorario.length()").value(2))
+                .andExpect(jsonPath("$.porHorario[0].nome").value("09h"))
+                .andExpect(jsonPath("$.porHorario[0].indicadores.faltas").value(3))
+                .andExpect(jsonPath("$.porHorario[0].indicadores.pendentes").value(1))
+                .andExpect(jsonPath("$.porHorario[1].nome").value("10h"))
+                .andExpect(jsonPath("$.porHorario[1].indicadores.taxaFaltas").value(0.3333));
+    }
+
+    @Test
     void filtrosVoltamNaRespostaERecortamTudo() throws Exception {
         como(centro.admin(), consulta("", "2026-10-01", "2026-10-31")
                 .param("profissionalId", centro.bruno().getId().toString())
