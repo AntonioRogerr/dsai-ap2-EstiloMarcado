@@ -19,10 +19,7 @@ export class RelatorioComparecimentoApi {
   }
 
   faltasDoCliente(unidadeId: number, clienteId: number, filtros: FiltrosRelatorio): Observable<FaltasDoCliente> {
-    const { de, ate, servicoId, profissionalId } = parametrosDosFiltros(filtros);
-    const params: Record<string, string> = { de, ate };
-    if (servicoId) { params['servicoId'] = servicoId; }
-    if (profissionalId) { params['profissionalId'] = profissionalId; }
+    const { agrupamento, minimoFaltas, ...params } = parametrosDosFiltros(filtros);
     return this.http.get<FaltasDoCliente>(`${this.base(unidadeId)}/clientes/${clienteId}/faltas`, { params });
   }
 

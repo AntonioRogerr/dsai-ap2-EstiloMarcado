@@ -63,17 +63,17 @@ test('mês passado em janeiro volta para dezembro do ano anterior', () => {
 test('filtros da URL sem parâmetros usam os últimos 30 dias e os padrões', () => {
   assert.deepEqual(filtrosDaUrl({}, HOJE), {
     de: '2026-09-16', ate: '2026-10-15', agrupamento: 'DIA', servicoId: null, profissionalId: null,
-    minimoFaltas: 2
+    categoriaId: null, minimoFaltas: 2
   });
 });
 
 test('filtros da URL aproveitam o que é válido', () => {
   assert.deepEqual(filtrosDaUrl({
     de: '2026-10-01', ate: '2026-10-31', agrupamento: 'semana', servicoId: '7', profissionalId: '3',
-    minimoFaltas: '4'
+    categoriaId: '12', minimoFaltas: '4'
   }, HOJE), {
     de: '2026-10-01', ate: '2026-10-31', agrupamento: 'SEMANA', servicoId: 7, profissionalId: 3,
-    minimoFaltas: 4
+    categoriaId: 12, minimoFaltas: 4
   });
 });
 
@@ -94,11 +94,12 @@ test('filtros da URL descartam valores inválidos', () => {
 test('parâmetros omitem o que está no padrão e fazem o caminho de volta', () => {
   const padrao = filtrosDaUrl({ de: '2026-10-01', ate: '2026-10-31' }, HOJE);
   assert.deepEqual(parametrosDosFiltros(padrao), { de: '2026-10-01', ate: '2026-10-31' });
-  const completo = { ...padrao, agrupamento: 'MES', servicoId: 7, profissionalId: 3, minimoFaltas: 5 };
+  const completo = { ...padrao, agrupamento: 'MES', servicoId: 7, profissionalId: 3, categoriaId: 12,
+    minimoFaltas: 5 };
   const parametros = parametrosDosFiltros(completo);
   assert.deepEqual(parametros, {
     de: '2026-10-01', ate: '2026-10-31', agrupamento: 'MES', servicoId: '7', profissionalId: '3',
-    minimoFaltas: '5'
+    categoriaId: '12', minimoFaltas: '5'
   });
   assert.deepEqual(filtrosDaUrl(parametros, HOJE), completo);
 });
@@ -289,4 +290,15 @@ test('cartões do total ganham a variação das taxas', () => {
 
 test('rótulo do período anterior em datas brasileiras', () => {
   assert.equal(rotuloPeriodoAnterior({ de: '2026-10-05', ate: '2026-10-11' }), 'Comparado a 05/10/2026 a 11/10/2026');
+});
+
+test('categoria inválida na URL é descartada', () => {
+  assert.equal(filtrosDaUrl({ categoriaId: '0' }, HOJE).categoriaId, null);
+  assert.equal(filtrosDaUrl({ categoriaId: 'cabelo' }, HOJE).categoriaId, null);
+  assert.equal(parametrosDosFiltros(filtrosDaUrl({ categoriaId: '0' }, HOJE)).categoriaId, undefined);
+});
+
+test('nome do arquivo da visão por categoria', () => {
+  assert.equal(nomeArquivoCsv('CATEGORIA', '2026-10-01', '2026-10-31'),
+    'comparecimento-categoria-2026-10-01-a-2026-10-31.csv');
 });

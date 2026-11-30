@@ -4,7 +4,7 @@
  */
 
 export type Agrupamento = 'DIA' | 'SEMANA' | 'MES';
-export type VisaoCsv = 'PROFISSIONAL' | 'SERVICO' | 'PERIODO' | 'DIA_DA_SEMANA' | 'HORARIO' | 'FALTAS_RECORRENTES';
+export type VisaoCsv = 'PROFISSIONAL' | 'SERVICO' | 'CATEGORIA' | 'PERIODO' | 'DIA_DA_SEMANA' | 'HORARIO' | 'FALTAS_RECORRENTES';
 export type Ordenacao = 'nome' | 'faltas';
 
 /** Contagens e taxas de uma linha; as taxas são frações de 0 a 1 ou nulas sem registro. */
@@ -27,13 +27,14 @@ export interface RelatorioComparecimento {
   agrupamento: Agrupamento; servicoId: number | null; profissionalId: number | null;
   total: IndicadoresRelatorio; porProfissional: LinhaRelatorio[]; porServico: LinhaRelatorio[];
   porPeriodo: LinhaPeriodo[]; porDiaDaSemana: LinhaRelatorio[]; porHorario: LinhaRelatorio[];
-  periodoAnterior: PeriodoAnterior;
+  periodoAnterior: PeriodoAnterior; categoriaId: number | null; porCategoria: LinhaRelatorio[];
+  categorias: { id: number; nome: string }[];
 }
 
 /** Mesmo recorte no período anterior de mesmo tamanho. */
 export interface PeriodoAnterior {
   de: string; ate: string; total: IndicadoresRelatorio; porProfissional: LinhaRelatorio[];
-  porServico: LinhaRelatorio[];
+  porServico: LinhaRelatorio[]; porCategoria: LinhaRelatorio[];
 }
 
 export interface FaltaDoCliente {
@@ -58,6 +59,7 @@ export interface FiltrosRelatorio {
   agrupamento: Agrupamento;
   servicoId: number | null;
   profissionalId: number | null;
+  categoriaId: number | null;
   minimoFaltas: number;
 }
 
@@ -139,6 +141,7 @@ export function filtrosDaUrl(parametros: Record<string, string | null | undefine
     agrupamento: AGRUPAMENTOS.includes(agrupamento) ? agrupamento : 'DIA',
     servicoId: inteiroPositivo(parametros['servicoId']),
     profissionalId: inteiroPositivo(parametros['profissionalId']),
+    categoriaId: inteiroPositivo(parametros['categoriaId']),
     minimoFaltas: minimo !== null && minimo >= MINIMO_FALTAS_PADRAO && minimo <= MINIMO_FALTAS_MAXIMO
       ? minimo : MINIMO_FALTAS_PADRAO
   };
@@ -150,6 +153,7 @@ export function parametrosDosFiltros(filtros: FiltrosRelatorio): Record<string, 
   if (filtros.agrupamento !== 'DIA') { parametros['agrupamento'] = filtros.agrupamento; }
   if (filtros.servicoId) { parametros['servicoId'] = String(filtros.servicoId); }
   if (filtros.profissionalId) { parametros['profissionalId'] = String(filtros.profissionalId); }
+  if (filtros.categoriaId) { parametros['categoriaId'] = String(filtros.categoriaId); }
   if (filtros.minimoFaltas !== MINIMO_FALTAS_PADRAO) { parametros['minimoFaltas'] = String(filtros.minimoFaltas); }
   return parametros;
 }
