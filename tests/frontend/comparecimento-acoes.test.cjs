@@ -174,3 +174,15 @@ test('resposta de outro atendimento não altera o item', () => {
   assert.deepEqual(lista[1], { id: 2, status: 'NAO_COMPARECEU', pendenteRegistro: false,
     registradoEm: null, observacao: null, corrigivelAte: null });
 });
+
+test('agenda da recepção mostra o bloco de comparecimento só para pendentes e registrados', () => {
+  const { mostraComparecimento } = carregarTs('src/app/comparecimento-acoes.ts');
+  assert.equal(mostraComparecimento(item('AGENDADO', { pendenteRegistro: true })), true);
+  assert.equal(mostraComparecimento(item('CONFIRMADO', { pendenteRegistro: true })), true);
+  assert.equal(mostraComparecimento(item('REALIZADO')), true);
+  assert.equal(mostraComparecimento(item('NAO_COMPARECEU')), true);
+  assert.equal(mostraComparecimento(item('AGENDADO')), false);
+  assert.equal(mostraComparecimento(item('CONFIRMADO')), false);
+  assert.equal(mostraComparecimento(item('CANCELADO')), false);
+  assert.equal(mostraComparecimento(item('CANCELADO', { pendenteRegistro: true })), false);
+});
