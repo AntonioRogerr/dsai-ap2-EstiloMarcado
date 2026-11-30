@@ -155,6 +155,11 @@ acordado (`servicoNome`). O fim do atendimento usa a duração acordada,
 como deveria. Como esta entrega não altera código de produção, os testes
 fixam só a duração, e a correção do nome fica para uma issue própria.
 
+Corrigido em `SPEC/2026-11-29-marcacao-de-comparecimento-na-agenda.md`: o
+item da agenda passa a usar `servicoNome`, e
+`PainelDoProfissionalTest.painelUsaADuracaoAcordadaMesmoDepoisDeMudarOCatalogo`
+volta a conferir o nome acordado.
+
 ## Modelo de dados
 
 Nenhuma mudança. Os testes de integração usam o PostgreSQL real com as
