@@ -104,7 +104,8 @@ export type ContextoVazio =
   | 'lista-espera-equipe'
   | 'notificacoes'
   | 'admin-sem-profissional'
-  | 'admin-sem-servico';
+  | 'admin-sem-servico'
+  | 'pendentes-registro';
 
 const ORIENTACOES: Record<ContextoVazio, OrientacaoVazia> = {
   'cliente-sem-agendamento': {
@@ -152,6 +153,11 @@ const ORIENTACOES: Record<ContextoVazio, OrientacaoVazia> = {
     titulo: 'Nenhum serviço cadastrado',
     descricao: 'Sem serviços, a recepção não consegue abrir horários para os clientes.',
     acoes: [{ rotulo: 'Adicionar serviço', destino: 'cadastro-servico' }]
+  },
+  'pendentes-registro': {
+    titulo: 'Tudo registrado',
+    descricao: 'Nenhum atendimento de ontem ficou sem registro de comparecimento.',
+    acoes: []
   }
 };
 
