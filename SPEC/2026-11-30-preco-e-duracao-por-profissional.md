@@ -68,6 +68,24 @@ também para as condições por profissional.
 - A lista de espera confere a faixa preferida com o fim do horário oferecido,
   que já usa a duração do profissional.
 
+### Faixa de preço nas vitrines
+
+- Com preços por profissional, o preço do serviço deixa de ser o único valor
+  possível. A **faixa de preço** de um serviço vai do menor ao maior preço
+  efetivo entre os profissionais **ativos e habilitados** dele.
+- A descoberta de filiais (`/api/filiais/publicas`) usa essa faixa: o "a
+  partir de" de cada serviço é o menor preço efetivo, e a faixa da filial vai
+  do menor ao maior preço efetivo entre os serviços dela.
+- O catálogo público da filial (`/api/unidades/{id}/catalogo`) traz, em cada
+  serviço, `precoMinimo` e `precoMaximo` com a mesma regra.
+- A regra fica num único trecho de SQL usado pelas duas consultas.
+
+### Concorrência
+
+- Mudar as condições de um profissional e reservar com ele ao mesmo tempo
+  trava o profissional nas duas operações. A reserva grava sempre as condições
+  de antes ou as de depois da mudança, nunca preço de uma e duração de outra.
+
 ### Permissões
 
 - Ler e alterar as condições exige o administrador da filial do serviço.
@@ -91,7 +109,9 @@ opcionais, e `atualizado_em`. Nenhuma tabela existente muda.
 | `DELETE /api/servicos/{id}/profissionais/{profissionalId}/condicoes` | admin da filial | volta ao padrão do serviço (204) |
 
 Em `ServicoResponse`, cada profissional ganha `preco` e `duracaoMinutos`
-efetivos.
+efetivos. No catálogo público, cada serviço ganha `precoMinimo` e
+`precoMaximo`; na descoberta de filiais, `precoMinimo` e `precoMaximo` passam
+a considerar os preços por profissional.
 
 ## Telas
 
