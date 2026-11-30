@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, switchMap } from 'rxjs';
-import { ImpactoDaProposta, PedidoDeSimulacao, ResultadoDaSimulacao } from './fidelidade-apresentacao';
+import { ComparacaoDeVersoes, ImpactoDaProposta, PedidoDeSimulacao, ResultadoDaSimulacao } from './fidelidade-apresentacao';
 import { OpcaoDoCatalogo, PropostaDeRegra, VersaoDeRegra } from './fidelidade-regras';
 
 export interface VariacaoParaBonus { id: number; nome: string; }
@@ -17,6 +17,10 @@ export class FidelidadeRegrasApi {
 
   publicar(estabelecimentoId: number, proposta: PropostaDeRegra): Observable<VersaoDeRegra> {
     return this.comCsrf(() => this.http.post<VersaoDeRegra>(`${this.base(estabelecimentoId)}/regras`, proposta));
+  }
+
+  comparar(estabelecimentoId: number, de: number, para: number): Observable<ComparacaoDeVersoes> {
+    return this.http.get<ComparacaoDeVersoes>(`${this.base(estabelecimentoId)}/regras/${de}/comparacao/${para}`);
   }
 
   cancelar(estabelecimentoId: number, numero: number): Observable<VersaoDeRegra> {

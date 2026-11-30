@@ -167,3 +167,37 @@ test('pedido de simulação ignora a proposta quando não escolhida ou inválida
   assert.deepEqual(pedidoDeSimulacao({ ...campos, usarProposta: false }, { programaAtivo: false }),
     { servicoId: 4, preco: 50 });
 });
+
+test('linhas da comparação com campos e bônus', () => {
+  const { linhasDaComparacao } = carregarTs('src/app/fidelidade-apresentacao.ts');
+  assert.deepEqual(linhasDaComparacao({ de: 1, para: 2, campos: [
+    { campo: 'programaAtivo', antes: true, depois: false },
+    { campo: 'pontosPorAtendimento', antes: 10, depois: 1200 },
+    { campo: 'valorDaFaixa', antes: null, depois: 10 },
+    { campo: 'limitePorAtendimento', antes: 200, depois: null }
+  ], bonus: [
+    { alvo: 'Categoria Cabelo', antes: null, depois: 3 },
+    { alvo: 'Corte', antes: 5, depois: null },
+    { alvo: 'Corte — Degradê', antes: 1, depois: 20 }
+  ] }), [
+    'Programa: ativo → pausado',
+    'Pontos por atendimento: 10 → 1.200',
+    'Valor da faixa: — → R$ 10,00',
+    'Teto por atendimento: 200 → —',
+    'Categoria Cabelo: bônus incluído, +3 pontos',
+    'Corte: bônus removido (era +5 pontos)',
+    'Corte — Degradê: +1 ponto → +20 pontos'
+  ]);
+});
+
+test('comparação sem mudanças não tem linhas', () => {
+  const { linhasDaComparacao } = carregarTs('src/app/fidelidade-apresentacao.ts');
+  assert.deepEqual(linhasDaComparacao({ de: 1, para: 1, campos: [], bonus: [] }), []);
+});
+
+test('par padrão da comparação são as duas últimas versões', () => {
+  const { parPadraoDeComparacao } = carregarTs('src/app/fidelidade-apresentacao.ts');
+  assert.deepEqual(parPadraoDeComparacao([3, 1, 2]), { de: 2, para: 3 });
+  assert.equal(parPadraoDeComparacao([1]), null);
+  assert.equal(parPadraoDeComparacao([]), null);
+});

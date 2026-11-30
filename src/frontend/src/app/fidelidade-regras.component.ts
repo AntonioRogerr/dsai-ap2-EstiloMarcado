@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 import { forkJoin, of, switchMap } from 'rxjs';
 import { EstadoListaComponent } from './estado-lista.component';
 import { EstabelecimentoService } from './estabelecimento.service';
-import { emVigorEProxima, mensagemDaApi, periodoDeVigencia, resumoDaRegra, rotuloDaSituacao, textoDoBonus,
-  instanteNaHoraLocal } from './fidelidade-apresentacao';
+import { emVigorEProxima, linhasDaComparacao, mensagemDaApi, parPadraoDeComparacao, periodoDeVigencia, resumoDaRegra,
+  rotuloDaSituacao, textoDoBonus, instanteNaHoraLocal } from './fidelidade-apresentacao';
 import { FidelidadeFormularioComponent } from './fidelidade-formulario.component';
 import { FormularioDeRegra, OpcaoDoCatalogo, VersaoDeRegra, formularioDaVersao, formularioVazio, opcoesPorFilial,
   propostaDoFormulario } from './fidelidade-regras';
@@ -73,6 +73,25 @@ import { errosDoFormulario } from './fidelidade-validacao';
         <h2 id="titulo-historico">Histórico de versões</h2>
         @if (erroCancelamento()) { <p class="notice error" role="alert">{{ erroCancelamento() }}</p> }
         @if (versoes().length === 0) { <p class="muted-copy">Nenhuma versão publicada.</p> }
+        @if (versoes().length > 1) {
+          <div class="form-grid" role="group" aria-label="Comparar versões">
+            <label>Comparar a versão <select (change)="compararDe.set(+$any($event.target).value)">
+              @for (v of versoes(); track v.numero) {
+                <option [value]="v.numero" [selected]="v.numero === compararDe()">{{ v.numero }}</option>
+              }
+            </select></label>
+            <label>com a versão <select (change)="compararPara.set(+$any($event.target).value)">
+              @for (v of versoes(); track v.numero) {
+                <option [value]="v.numero" [selected]="v.numero === compararPara()">{{ v.numero }}</option>
+              }
+            </select></label>
+            <div class="form-actions"><button class="button ghost" type="button" (click)="comparar()">Comparar</button></div>
+          </div>
+          @if (comparacao(); as linhas) {
+            @if (linhas.length) { <ul aria-live="polite">@for (l of linhas; track $index) { <li>{{ l }}</li> }</ul> }
+            @else { <p class="muted-copy" aria-live="polite">As duas versões têm a mesma regra.</p> }
+          }
+        }
         <ul class="versoes">
           @for (v of versoes(); track v.numero) {
             <li>
@@ -123,6 +142,9 @@ export class FidelidadeRegrasComponent implements OnInit {
   readonly sucesso = signal<string | null>(null);
   readonly confirmando = signal<number | null>(null);
   readonly erroCancelamento = signal<string | null>(null);
+  readonly compararDe = signal<number | null>(null);
+  readonly compararPara = signal<number | null>(null);
+  readonly comparacao = signal<string[] | null>(null);
 
   readonly emVigor = computed(() => emVigorEProxima(this.versoes()));
   /** Proposta do formulário quando ele está válido; serve à simulação e ao impacto. */
@@ -164,7 +186,7 @@ export class FidelidadeRegrasComponent implements OnInit {
       next: ({ filial, versoes, servicos, categorias, ativas }) => {
         this.estabelecimentoId.set(filial.estabelecimentoId);
         this.gestor.set(filial.principal && filial.ativa);
-        this.versoes.set(versoes);
+        this.definirVersoes(versoes);
         this.servicos.set(opcoesPorFilial(ativas.map((f, i) => ({ nome: f.nome, itens: servicos[i] ?? [] }))));
         this.categorias.set(opcoesPorFilial(ativas.map((f, i) => ({ nome: f.nome, itens: categorias[i] ?? [] }))));
         this.estado.set('conteudo');
@@ -213,7 +235,27 @@ export class FidelidadeRegrasComponent implements OnInit {
     });
   }
 
+  comparar(): void {
+    const id = this.estabelecimentoId();
+    const de = this.compararDe();
+    const para = this.compararPara();
+    if (!id || de === null || para === null) { return; }
+    this.api.comparar(id, de, para).subscribe({
+      next: comparacao => this.comparacao.set(linhasDaComparacao(comparacao)),
+      error: erro => this.erroCancelamento.set(mensagemDaApi(erro, 'Não foi possível comparar as versões.'))
+    });
+  }
+
   private recarregarHistorico(id: number): void {
-    this.api.historico(id).subscribe({ next: versoes => this.versoes.set(versoes) });
+    this.api.historico(id).subscribe({ next: versoes => this.definirVersoes(versoes) });
+  }
+
+  /** Guarda o histórico e sugere comparar a penúltima com a última versão. */
+  private definirVersoes(versoes: VersaoDeRegra[]): void {
+    this.versoes.set(versoes);
+    const par = parPadraoDeComparacao(versoes.map(v => v.numero));
+    this.compararDe.set(par?.de ?? null);
+    this.compararPara.set(par?.para ?? null);
+    this.comparacao.set(null);
   }
 }
