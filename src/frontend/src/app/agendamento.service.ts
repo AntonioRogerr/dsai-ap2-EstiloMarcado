@@ -154,6 +154,11 @@ export class AgendamentoApi {
       { params });
   }
 
+  /** Registros e correções do comparecimento com o autor, do mais antigo ao mais novo (só equipe). */
+  historicoComparecimento(id: number): Observable<{ id: number; autorNome: string }[]> {
+    return this.http.get<{ id: number; autorNome: string }[]>(`/api/agendamentos/${id}/comparecimento/historico`);
+  }
+
   pendentesDoDiaAnteriorDoProfissional(): Observable<PendentesDoDia> {
     return this.http.get<PendentesDoDia>('/api/painel/comparecimentos/pendentes/dia-anterior');
   }
