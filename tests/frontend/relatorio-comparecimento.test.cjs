@@ -5,7 +5,7 @@ const { carregarTs } = require('./carregar-ts.cjs');
 const {
   dataIso, validarPeriodo, atalhosDePeriodo, filtrosDaUrl, parametrosDosFiltros, formatarTaxa,
   avisoCobertura, cartoesDoTotal, relatorioVazio, ordenarLinhas, rotuloFaixa, larguraBarra,
-  rotuloUltimaFalta, nomeArquivoCsv, nomeDoAnexo, salvarArquivo, momentoCritico, textoMomentoCritico
+  rotuloUltimaFalta, nomeArquivoCsv, nomeDoAnexo, salvarArquivo, momentoCritico, textoMomentoCritico, variacaoPp, rotuloVariacao, variacaoDaLinha, rotuloPeriodoAnterior
 } = carregarTs('src/app/relatorio-comparecimento.ts');
 
 /** Quinta, 15/10/2026, no meio do dia local. */
@@ -252,4 +252,41 @@ test('nome do arquivo das visões por dia da semana e horário', () => {
     'comparecimento-dia-da-semana-2026-10-01-a-2026-10-31.csv');
   assert.equal(nomeArquivoCsv('HORARIO', '2026-10-01', '2026-10-31'),
     'comparecimento-horario-2026-10-01-a-2026-10-31.csv');
+});
+
+test('variação em pontos percentuais com uma casa', () => {
+  assert.equal(variacaoPp(0.75, 0.6), 15);
+  assert.equal(variacaoPp(0.5714, 0.6), -2.9);
+  assert.equal(variacaoPp(0.5, 0.5), 0);
+  assert.equal(variacaoPp(null, 0.5), null);
+  assert.equal(variacaoPp(0.5, undefined), null);
+});
+
+test('subir o comparecimento melhora e subir as faltas piora', () => {
+  assert.deepEqual(rotuloVariacao(0.75, 0.6, true), { texto: '+15,0 p.p.', tendencia: 'melhorou', descricao: 'melhorou' });
+  assert.deepEqual(rotuloVariacao(0.75, 0.6, false), { texto: '+15,0 p.p.', tendencia: 'piorou', descricao: 'piorou' });
+  assert.deepEqual(rotuloVariacao(0.4286, 0.4, true), { texto: '+2,9 p.p.', tendencia: 'melhorou', descricao: 'melhorou' });
+  assert.deepEqual(rotuloVariacao(0.3, 0.5, false), { texto: '−20,0 p.p.', tendencia: 'melhorou', descricao: 'melhorou' });
+  assert.deepEqual(rotuloVariacao(0.5, 0.5, true), { texto: '0,0 p.p.', tendencia: 'estavel', descricao: 'estável' });
+  assert.equal(rotuloVariacao(0.5, null, true), null);
+});
+
+test('variação da linha procura a mesma linha pelo id no período anterior', () => {
+  const atual = linha(7, 'Ana', indicadores(1, 3));
+  const anteriores = [linha(8, 'Bruno', indicadores(0, 1)), linha(7, 'Ana', indicadores(3, 1))];
+  assert.deepEqual(variacaoDaLinha(atual, anteriores), { texto: '+50,0 p.p.', tendencia: 'piorou', descricao: 'piorou' });
+  assert.equal(variacaoDaLinha(linha(9, 'Caio', indicadores(1, 1)), anteriores), null);
+  assert.equal(variacaoDaLinha(atual, undefined), null);
+});
+
+test('cartões do total ganham a variação das taxas', () => {
+  const cartoes = cartoesDoTotal(indicadores(3, 1), indicadores(1, 1));
+  assert.equal(cartoes.find(c => c.chave === 'comparecimento').variacao.texto, '+25,0 p.p.');
+  assert.equal(cartoes.find(c => c.chave === 'faltas').variacao.tendencia, 'melhorou');
+  assert.equal(cartoes.find(c => c.chave === 'realizados').variacao, undefined);
+  assert.equal(cartoesDoTotal(indicadores(3, 1)).find(c => c.chave === 'faltas').variacao, null);
+});
+
+test('rótulo do período anterior em datas brasileiras', () => {
+  assert.equal(rotuloPeriodoAnterior({ de: '2026-10-05', ate: '2026-10-11' }), 'Comparado a 05/10/2026 a 11/10/2026');
 });

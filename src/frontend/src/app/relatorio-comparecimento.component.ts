@@ -1,21 +1,21 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AuthService } from './auth.service';
 import { EstadoListaComponent } from './estado-lista.component';
 import { EstabelecimentoService, Profissional, ServicoPublico } from './estabelecimento.service';
 import { formatarFuso } from './fuso-apresentacao';
-import { FaltasRecorrentes, FiltrosRelatorio, Ordenacao, RelatorioComparecimento, VisaoCsv, atalhosDePeriodo,
+import { FaltasDoCliente, FaltasRecorrentes, FiltrosRelatorio, LinhaRelatorio, Ordenacao, RelatorioComparecimento, VisaoCsv, atalhosDePeriodo,
   avisoCobertura, cartoesDoTotal, filtrosDaUrl, formatarTaxa, larguraBarra, ordenarLinhas, parametrosDosFiltros,
-  momentoCritico, relatorioVazio, rotuloFaixa, rotuloUltimaFalta, salvarArquivo, textoMomentoCritico, validarPeriodo, MINIMO_FALTAS_MAXIMO, MINIMO_FALTAS_PADRAO }
+  momentoCritico, relatorioVazio, rotuloPeriodoAnterior, variacaoDaLinha, rotuloFaixa, rotuloUltimaFalta, salvarArquivo, textoMomentoCritico, validarPeriodo, MINIMO_FALTAS_MAXIMO, MINIMO_FALTAS_PADRAO }
   from './relatorio-comparecimento';
 import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
 
 @Component({
   selector: 'app-relatorio-comparecimento', standalone: true,
-  imports: [FormsModule, EstadoListaComponent], changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [FormsModule, RouterLink, EstadoListaComponent], changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .tabela-relatorio { overflow-x: auto; }
     .tabela-relatorio table { width: 100%; border-collapse: collapse; font-size: .95rem; }
@@ -24,6 +24,9 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
     .tabela-relatorio th:first-child, .tabela-relatorio td:first-child { text-align: left; white-space: normal; }
     .barra { display: inline-block; height: .5rem; border-radius: .25rem; background: var(--wine);
       vertical-align: middle; margin-right: .4rem; }
+    .melhorou { color: #295f42; } .piorou { color: #8f2435; } .estavel { color: inherit; }
+    .variacao { display: block; font-size: .85rem; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .cabecalho-visao { display: flex; align-items: center; justify-content: space-between; gap: .75rem;
       flex-wrap: wrap; }
   `],
@@ -76,8 +79,10 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
         <p class="muted-copy">Fuso da filial: {{ formatarFuso(r.fusoHorario, r.geradoEm) }}. As taxas consideram
           só atendimentos com resultado registrado.</p>
         <div class="overview-grid">
-          @for (c of cartoes(); track c.chave) { <p>{{ c.titulo }}: <strong>{{ c.valor }}</strong></p> }
+          @for (c of cartoes(); track c.chave) { <p>{{ c.titulo }}: <strong>{{ c.valor }}</strong>
+            @if (c.variacao; as v) { <span class="variacao" [class]="v.tendencia">{{ v.texto }} ({{ v.descricao }})</span> }</p> }
         </div>
+        <p class="muted-copy">{{ periodoAnterior(r) }}.</p>
         @if (aviso(); as texto) { <p class="notice" role="status">{{ texto }}</p> }
       </section>
 
@@ -96,12 +101,15 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
           }
           <div class="tabela-relatorio"><table>
             <thead><tr><th scope="col">{{ v.coluna }}</th><th scope="col">Realizados</th><th scope="col">Faltas</th>
-              <th scope="col">Pendentes</th><th scope="col">Comparecimento</th><th scope="col">Faltas (%)</th></tr></thead>
+              <th scope="col">Pendentes</th><th scope="col">Comparecimento</th><th scope="col">Faltas (%)</th>
+              @if (v.ordenavel) { <th scope="col">Faltas vs. anterior</th> }</tr></thead>
             <tbody>
               @for (l of linhas(v.visao); track l.id) {
                 <tr><td>{{ l.nome }}</td><td>{{ l.indicadores.realizados }}</td><td>{{ l.indicadores.faltas }}</td>
                   <td>{{ l.indicadores.pendentes }}</td><td>{{ taxa(l.indicadores.taxaComparecimento) }}</td>
-                  <td>{{ taxa(l.indicadores.taxaFaltas) }}</td></tr>
+                  <td>{{ taxa(l.indicadores.taxaFaltas) }}</td>
+                  @if (v.ordenavel) { <td>@if (variacao(v.visao, l); as d) {
+                    <span [class]="d.tendencia">{{ d.texto }}</span> } @else { — }</td> }</tr>
               }
             </tbody>
           </table></div>
@@ -138,15 +146,31 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
         } @else {
           <div class="tabela-relatorio"><table>
             <thead><tr><th scope="col">Cliente</th><th scope="col">Telefone</th><th scope="col">Faltas</th>
-              <th scope="col">Realizados</th><th scope="col">Faltas (%)</th><th scope="col">Última falta</th></tr></thead>
+              <th scope="col">Realizados</th><th scope="col">Faltas (%)</th><th scope="col">Última falta</th>
+              <th scope="col"><span class="sr-only">Ações</span></th></tr></thead>
             <tbody>
               @for (c of f.clientes; track c.clienteId) {
                 <tr><td>{{ c.nome }}</td><td>{{ c.telefone || '—' }}</td><td>{{ c.faltas }}</td>
                   <td>{{ c.realizados }}</td><td>{{ taxa(c.taxaFaltas) }}</td>
-                  <td>{{ ultimaFalta(c.ultimaFalta) }}</td></tr>
+                  <td>{{ ultimaFalta(c.ultimaFalta) }}</td>
+                  <td><button class="text-link" type="button" [attr.aria-expanded]="clienteAberto() === c.clienteId"
+                    (click)="verFaltas(c.clienteId)">{{ clienteAberto() === c.clienteId ? 'Ocultar' : 'Ver faltas' }}</button></td></tr>
               }
             </tbody>
           </table></div>
+          @if (faltasDoCliente(); as fc) {
+            <div class="surface-panel" role="region" [attr.aria-label]="'Faltas de ' + fc.nome">
+              <h3>Faltas de {{ fc.nome }}</h3>
+              <ul class="user-list">
+                @for (falta of fc.faltas; track falta.atendimentoId) {
+                  <li><strong>{{ ultimaFalta(falta.inicio) }}</strong> · {{ falta.servico }} com {{ falta.profissional }}
+                    @if (falta.observacao) { <span class="muted-copy"> · {{ falta.observacao }}</span> }
+                    <a class="text-link" [routerLink]="['/agendamentos', falta.atendimentoId, 'historico']">Histórico</a></li>
+                }
+              </ul>
+            </div>
+          }
+          @if (erroCliente()) { <p class="notice error" role="alert">{{ erroCliente() }}</p> }
           @if (f.limitado) { <p class="muted-copy">Mostrando os {{ f.clientes.length }} clientes com mais faltas.
             Baixe o CSV ou aumente o mínimo de faltas.</p> }
         }
@@ -187,6 +211,9 @@ export class RelatorioComparecimentoComponent {
   readonly erroDownload = signal('');
   readonly baixando = signal<VisaoCsv | null>(null);
   readonly ordem = signal<Ordenacao>('nome');
+  readonly clienteAberto = signal<number | null>(null);
+  readonly faltasDoCliente = signal<FaltasDoCliente | null>(null);
+  readonly erroCliente = signal('');
   readonly servicos = signal<ServicoPublico[]>([]);
   readonly profissionais = signal<Profissional[]>([]);
 
@@ -197,7 +224,9 @@ export class RelatorioComparecimentoComponent {
     if (!r) { return 'carregando' as const; }
     return relatorioVazio(r) ? 'sem-dados' as const : 'conteudo' as const;
   });
-  readonly cartoes = computed(() => cartoesDoTotal(this.relatorio()?.total ?? zerado()));
+  readonly cartoes = computed(() => cartoesDoTotal(this.relatorio()?.total ?? zerado(),
+    this.relatorio()?.periodoAnterior?.total));
+  readonly periodoAnterior = (r: RelatorioComparecimento) => rotuloPeriodoAnterior(r.periodoAnterior);
   readonly aviso = computed(() => avisoCobertura(this.relatorio()?.total ?? zerado()));
   readonly destaque = computed(() => {
     const r = this.relatorio();
@@ -229,6 +258,28 @@ export class RelatorioComparecimentoComponent {
     }
   }
 
+  variacao(visao: VisaoPorItem, linha: LinhaRelatorio) {
+    const anterior = this.relatorio()?.periodoAnterior;
+    return variacaoDaLinha(linha, visao === 'PROFISSIONAL' ? anterior?.porProfissional : anterior?.porServico);
+  }
+
+  /** Abre ou fecha as faltas do cliente; só uma lista aberta por vez. */
+  verFaltas(clienteId: number): void {
+    const unidadeId = this.unidadeId();
+    this.erroCliente.set('');
+    if (this.clienteAberto() === clienteId || !unidadeId) {
+      this.clienteAberto.set(null);
+      this.faltasDoCliente.set(null);
+      return;
+    }
+    this.clienteAberto.set(clienteId);
+    this.faltasDoCliente.set(null);
+    this.api.faltasDoCliente(unidadeId, clienteId, this.filtros).subscribe({
+      next: dados => { if (this.clienteAberto() === clienteId) { this.faltasDoCliente.set(dados); } },
+      error: () => this.erroCliente.set('Não foi possível carregar as faltas deste cliente.')
+    });
+  }
+
   usarAtalho(de: string, ate: string): void {
     this.filtros = { ...this.filtros, de, ate };
     this.aplicar();
@@ -251,6 +302,8 @@ export class RelatorioComparecimentoComponent {
       faltas: this.api.faltasRecorrentes(unidadeId, this.filtros) }).subscribe({
       next: ({ relatorio, faltas }) => {
         this.relatorio.set(relatorio);
+        this.clienteAberto.set(null);
+        this.faltasDoCliente.set(null);
         this.faltas.set(faltas);
         this.carregando.set(false);
       },

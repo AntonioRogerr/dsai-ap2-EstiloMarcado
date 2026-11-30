@@ -27,7 +27,21 @@ export interface RelatorioComparecimento {
   agrupamento: Agrupamento; servicoId: number | null; profissionalId: number | null;
   total: IndicadoresRelatorio; porProfissional: LinhaRelatorio[]; porServico: LinhaRelatorio[];
   porPeriodo: LinhaPeriodo[]; porDiaDaSemana: LinhaRelatorio[]; porHorario: LinhaRelatorio[];
+  periodoAnterior: PeriodoAnterior;
 }
+
+/** Mesmo recorte no período anterior de mesmo tamanho. */
+export interface PeriodoAnterior {
+  de: string; ate: string; total: IndicadoresRelatorio; porProfissional: LinhaRelatorio[];
+  porServico: LinhaRelatorio[];
+}
+
+export interface FaltaDoCliente {
+  atendimentoId: number; inicio: string; servico: string; profissional: string; registradoEm: string;
+  observacao: string | null;
+}
+
+export interface FaltasDoCliente { clienteId: number; nome: string; de: string; ate: string; faltas: FaltaDoCliente[]; }
 
 export interface ClienteFaltoso {
   clienteId: number; nome: string; telefone: string | null; faltas: number; realizados: number;
@@ -154,12 +168,15 @@ export function avisoCobertura(total: IndicadoresRelatorio): string | null {
   return `${atendimentos} registro de comparecimento. Registre os pendentes antes de tirar conclusões.`;
 }
 
-export interface CartaoTotal { chave: string; titulo: string; valor: string; }
+export interface CartaoTotal { chave: string; titulo: string; valor: string; variacao?: Variacao | null; }
 
-export function cartoesDoTotal(total: IndicadoresRelatorio): CartaoTotal[] {
+/** Cartões do total; as taxas ganham a variação quando há o total do período anterior. */
+export function cartoesDoTotal(total: IndicadoresRelatorio, anterior?: IndicadoresRelatorio): CartaoTotal[] {
   return [
-    { chave: 'comparecimento', titulo: 'Comparecimento', valor: formatarTaxa(total.taxaComparecimento) },
-    { chave: 'faltas', titulo: 'Faltas', valor: formatarTaxa(total.taxaFaltas) },
+    { chave: 'comparecimento', titulo: 'Comparecimento', valor: formatarTaxa(total.taxaComparecimento),
+      variacao: rotuloVariacao(total.taxaComparecimento, anterior?.taxaComparecimento, true) },
+    { chave: 'faltas', titulo: 'Faltas', valor: formatarTaxa(total.taxaFaltas),
+      variacao: rotuloVariacao(total.taxaFaltas, anterior?.taxaFaltas, false) },
     { chave: 'realizados', titulo: 'Realizados', valor: String(total.realizados) },
     { chave: 'faltas-qtd', titulo: 'Faltas registradas', valor: String(total.faltas) },
     { chave: 'pendentes', titulo: 'Aguardando registro', valor: String(total.pendentes) },
@@ -239,6 +256,41 @@ export function textoMomentoCritico(dia: LinhaRelatorio | null, horario: LinhaRe
   if (horario) { partes.push(`às ${horario.nome} (${formatarTaxa(horario.indicadores.taxaFaltas)})`); }
   if (partes.length === 0) { return null; }
   return `Mais faltas ${partes.join(' e ')}.`;
+}
+
+export type Tendencia = 'melhorou' | 'piorou' | 'estavel';
+export interface Variacao { texto: string; tendencia: Tendencia; descricao: string; }
+
+/** Diferença entre duas taxas em pontos percentuais, com uma casa; nula se faltar uma delas. */
+export function variacaoPp(atual: number | null | undefined, anterior: number | null | undefined): number | null {
+  if (atual === null || atual === undefined || anterior === null || anterior === undefined) { return null; }
+  return Math.round((atual - anterior) * 1000) / 10;
+}
+
+/**
+ * Variação para a tela. Na taxa de comparecimento, subir é bom; na de faltas,
+ * subir é ruim. A tendência vai em texto, não só no sinal ou na cor.
+ */
+export function rotuloVariacao(atual: number | null | undefined, anterior: number | null | undefined,
+  subirEhBom: boolean): Variacao | null {
+  const pp = variacaoPp(atual, anterior);
+  if (pp === null) { return null; }
+  const numero = Math.abs(pp).toFixed(1).replace('.', ',');
+  if (pp === 0) { return { texto: '0,0 p.p.', tendencia: 'estavel', descricao: 'estável' }; }
+  const tendencia: Tendencia = (pp > 0) === subirEhBom ? 'melhorou' : 'piorou';
+  return { texto: `${pp > 0 ? '+' : '−'}${numero} p.p.`, tendencia, descricao: tendencia };
+}
+
+/** Variação da taxa de faltas de uma linha em relação à mesma linha (mesmo id) do período anterior. */
+export function variacaoDaLinha(linha: LinhaRelatorio, anteriores: LinhaRelatorio[] | undefined): Variacao | null {
+  const anterior = anteriores?.find(outra => outra.id === linha.id);
+  return anterior ? rotuloVariacao(linha.indicadores.taxaFaltas, anterior.indicadores.taxaFaltas, false) : null;
+}
+
+/** "Comparado a 05/10/2026 a 11/10/2026". */
+export function rotuloPeriodoAnterior(anterior: PeriodoAnterior): string {
+  const data = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  return `Comparado a ${data(anterior.de)} a ${data(anterior.ate)}`;
 }
 
 /** Largura da barra do período (0 a 100) proporcional à taxa de comparecimento. */
