@@ -5,7 +5,8 @@ const { carregarTs } = require('./carregar-ts.cjs');
 const {
   dataIso, validarPeriodo, atalhosDePeriodo, filtrosDaUrl, parametrosDosFiltros, formatarTaxa,
   avisoCobertura, cartoesDoTotal, relatorioVazio, ordenarLinhas, rotuloFaixa, larguraBarra,
-  rotuloUltimaFalta, nomeArquivoCsv, nomeDoAnexo, salvarArquivo, momentoCritico, textoMomentoCritico, variacaoPp, rotuloVariacao, variacaoDaLinha, rotuloPeriodoAnterior
+  rotuloUltimaFalta, nomeArquivoCsv, nomeDoAnexo, salvarArquivo, momentoCritico, textoMomentoCritico,
+  variacaoPp, rotuloVariacao, variacaoDaLinha, rotuloPeriodoAnterior, cartoesDoRetorno, resumoRetorno
 } = carregarTs('src/app/relatorio-comparecimento.ts');
 
 /** Quinta, 15/10/2026, no meio do dia local. */
@@ -301,4 +302,26 @@ test('categoria inválida na URL é descartada', () => {
 test('nome do arquivo da visão por categoria', () => {
   assert.equal(nomeArquivoCsv('CATEGORIA', '2026-10-01', '2026-10-31'),
     'comparecimento-categoria-2026-10-01-a-2026-10-31.csv');
+});
+
+const retorno = (clientes, voltaram, reagendaram) => ({
+  clientes, voltaram, reagendaram, semRetorno: clientes - voltaram - reagendaram,
+  taxaRetorno: clientes > 0 ? voltaram / clientes : null
+});
+
+test('cartões do retorno mostram a taxa e as contagens', () => {
+  const cartoes = Object.fromEntries(cartoesDoRetorno(retorno(5, 2, 1)).map(c => [c.chave, c.valor]));
+  assert.deepEqual(cartoes, { taxa: '40,0%', clientes: '5', voltaram: '2', reagendaram: '1', 'sem-retorno': '2' });
+  assert.equal(cartoesDoRetorno(retorno(0, 0, 0))[0].valor, '—');
+});
+
+test('resumo do retorno no singular, no plural e sem faltas', () => {
+  assert.equal(resumoRetorno(retorno(5, 2, 1)), '2 de 5 clientes voltaram depois de faltar.');
+  assert.equal(resumoRetorno(retorno(1, 1, 0)), '1 de 1 cliente voltou depois de faltar.');
+  assert.equal(resumoRetorno(retorno(0, 0, 0)), 'Nenhum cliente faltou no período.');
+});
+
+test('nome do arquivo do retorno', () => {
+  assert.equal(nomeArquivoCsv('RETORNO', '2026-10-01', '2026-10-31'),
+    'comparecimento-retorno-2026-10-01-a-2026-10-31.csv');
 });

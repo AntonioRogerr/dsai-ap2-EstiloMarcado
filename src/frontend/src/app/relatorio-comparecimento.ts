@@ -4,7 +4,8 @@
  */
 
 export type Agrupamento = 'DIA' | 'SEMANA' | 'MES';
-export type VisaoCsv = 'PROFISSIONAL' | 'SERVICO' | 'CATEGORIA' | 'PERIODO' | 'DIA_DA_SEMANA' | 'HORARIO' | 'FALTAS_RECORRENTES';
+export type VisaoCsv = 'PROFISSIONAL' | 'SERVICO' | 'CATEGORIA' | 'PERIODO' | 'DIA_DA_SEMANA' | 'HORARIO' | 'FALTAS_RECORRENTES'
+  | 'RETORNO';
 export type Ordenacao = 'nome' | 'faltas';
 
 /** Contagens e taxas de uma linha; as taxas são frações de 0 a 1 ou nulas sem registro. */
@@ -35,6 +36,16 @@ export interface RelatorioComparecimento {
 export interface PeriodoAnterior {
   de: string; ate: string; total: IndicadoresRelatorio; porProfissional: LinhaRelatorio[];
   porServico: LinhaRelatorio[]; porCategoria: LinhaRelatorio[];
+}
+
+/** O que os clientes fizeram depois da última falta do período. */
+export interface RetornoDepoisDaFalta {
+  clientes: number; voltaram: number; reagendaram: number; semRetorno: number; taxaRetorno: number | null;
+}
+
+export interface Retorno {
+  de: string; ate: string; total: RetornoDepoisDaFalta;
+  porProfissional: { id: number; nome: string; retorno: RetornoDepoisDaFalta }[];
 }
 
 export interface FaltaDoCliente {
@@ -186,6 +197,24 @@ export function cartoesDoTotal(total: IndicadoresRelatorio, anterior?: Indicador
     { chave: 'pendentes', titulo: 'Aguardando registro', valor: String(total.pendentes) },
     { chave: 'cobertura', titulo: 'Cobertura do registro', valor: formatarTaxa(total.coberturaRegistro) }
   ];
+}
+
+/** Cartões do retorno; sem clientes que faltaram, a tela mostra só a frase de vazio. */
+export function cartoesDoRetorno(total: RetornoDepoisDaFalta): CartaoTotal[] {
+  return [
+    { chave: 'taxa', titulo: 'Taxa de retorno', valor: formatarTaxa(total.taxaRetorno) },
+    { chave: 'clientes', titulo: 'Clientes que faltaram', valor: String(total.clientes) },
+    { chave: 'voltaram', titulo: 'Voltaram', valor: String(total.voltaram) },
+    { chave: 'reagendaram', titulo: 'Reagendaram', valor: String(total.reagendaram) },
+    { chave: 'sem-retorno', titulo: 'Sem retorno', valor: String(total.semRetorno) }
+  ];
+}
+
+/** Frase curta do retorno: "2 de 5 clientes voltaram depois de faltar." */
+export function resumoRetorno(total: RetornoDepoisDaFalta): string {
+  if (total.clientes === 0) { return 'Nenhum cliente faltou no período.'; }
+  const clientes = total.clientes === 1 ? 'cliente voltou' : 'clientes voltaram';
+  return `${total.voltaram} de ${total.clientes} ${clientes} depois de faltar.`;
 }
 
 /** Sem nenhum atendimento no período, a tela mostra o estado vazio. */

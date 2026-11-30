@@ -1,7 +1,7 @@
 import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { ArquivoCsv, FaltasDoCliente, FaltasRecorrentes, FiltrosRelatorio, RelatorioComparecimento, VisaoCsv, nomeArquivoCsv, nomeDoAnexo,
+import { ArquivoCsv, FaltasDoCliente, FaltasRecorrentes, Retorno, FiltrosRelatorio, RelatorioComparecimento, VisaoCsv, nomeArquivoCsv, nomeDoAnexo,
   parametrosDosFiltros } from './relatorio-comparecimento';
 
 /** Chamadas do relatório de comparecimento da filial. */
@@ -16,6 +16,11 @@ export class RelatorioComparecimentoApi {
   faltasRecorrentes(unidadeId: number, filtros: FiltrosRelatorio): Observable<FaltasRecorrentes> {
     return this.http.get<FaltasRecorrentes>(`${this.base(unidadeId)}/faltas-recorrentes`,
       { params: parametrosDosFiltros(filtros) });
+  }
+
+  retorno(unidadeId: number, filtros: FiltrosRelatorio): Observable<Retorno> {
+    const { agrupamento, minimoFaltas, ...params } = parametrosDosFiltros(filtros);
+    return this.http.get<Retorno>(`${this.base(unidadeId)}/retorno`, { params });
   }
 
   faltasDoCliente(unidadeId: number, clienteId: number, filtros: FiltrosRelatorio): Observable<FaltasDoCliente> {

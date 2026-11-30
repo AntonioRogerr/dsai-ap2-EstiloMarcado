@@ -7,8 +7,8 @@ import { AuthService } from './auth.service';
 import { EstadoListaComponent } from './estado-lista.component';
 import { EstabelecimentoService, Profissional, ServicoPublico } from './estabelecimento.service';
 import { formatarFuso } from './fuso-apresentacao';
-import { FaltasDoCliente, FaltasRecorrentes, FiltrosRelatorio, LinhaRelatorio, Ordenacao, RelatorioComparecimento, VisaoCsv, atalhosDePeriodo,
-  avisoCobertura, cartoesDoTotal, filtrosDaUrl, formatarTaxa, larguraBarra, ordenarLinhas, parametrosDosFiltros,
+import { FaltasDoCliente, FaltasRecorrentes, FiltrosRelatorio, LinhaRelatorio, Ordenacao, Retorno, RelatorioComparecimento, VisaoCsv, atalhosDePeriodo,
+  avisoCobertura, cartoesDoRetorno, cartoesDoTotal, resumoRetorno, filtrosDaUrl, formatarTaxa, larguraBarra, ordenarLinhas, parametrosDosFiltros,
   momentoCritico, relatorioVazio, rotuloPeriodoAnterior, variacaoDaLinha, rotuloFaixa, rotuloUltimaFalta, salvarArquivo, textoMomentoCritico, validarPeriodo, MINIMO_FALTAS_MAXIMO, MINIMO_FALTAS_PADRAO }
   from './relatorio-comparecimento';
 import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
@@ -139,6 +139,33 @@ import { RelatorioComparecimentoApi } from './relatorio-comparecimento.service';
       </section>
     }
 
+    @if (estado() === 'conteudo' && retorno(); as rt) {
+      <section class="surface-panel" aria-labelledby="titulo-retorno">
+        <div class="cabecalho-visao"><h2 id="titulo-retorno">Retorno depois da falta</h2>
+          <button class="button ghost" type="button" [disabled]="baixando() === 'RETORNO'"
+            (click)="baixar('RETORNO')">Baixar CSV</button></div>
+        <p class="muted-copy">{{ resumoRetorno(rt.total) }} Conta a última falta de cada cliente no período e
+          qualquer atendimento realizado depois dela na filial.</p>
+        @if (rt.total.clientes > 0) {
+          <div class="overview-grid">
+            @for (c of cartoesRetorno(rt.total); track c.chave) { <p>{{ c.titulo }}: <strong>{{ c.valor }}</strong></p> }
+          </div>
+          <div class="tabela-relatorio"><table>
+            <thead><tr><th scope="col">Profissional da última falta</th><th scope="col">Clientes</th>
+              <th scope="col">Voltaram</th><th scope="col">Reagendaram</th><th scope="col">Sem retorno</th>
+              <th scope="col">Retorno</th></tr></thead>
+            <tbody>
+              @for (l of rt.porProfissional; track l.id) {
+                <tr><td>{{ l.nome }}</td><td>{{ l.retorno.clientes }}</td><td>{{ l.retorno.voltaram }}</td>
+                  <td>{{ l.retorno.reagendaram }}</td><td>{{ l.retorno.semRetorno }}</td>
+                  <td>{{ taxa(l.retorno.taxaRetorno) }}</td></tr>
+              }
+            </tbody>
+          </table></div>
+        }
+      </section>
+    }
+
     @if (estado() === 'conteudo' && faltas(); as f) {
       <section class="surface-panel" aria-labelledby="titulo-faltas">
         <div class="cabecalho-visao"><h2 id="titulo-faltas">Clientes com faltas recorrentes</h2>
@@ -210,6 +237,9 @@ export class RelatorioComparecimentoComponent {
   filtros: FiltrosRelatorio = filtrosDaUrl({}, new Date());
   readonly relatorio = signal<RelatorioComparecimento | null>(null);
   readonly faltas = signal<FaltasRecorrentes | null>(null);
+  readonly retorno = signal<Retorno | null>(null);
+  readonly cartoesRetorno = cartoesDoRetorno;
+  readonly resumoRetorno = resumoRetorno;
   readonly carregando = signal(false);
   readonly erro = signal('');
   readonly erroPeriodo = signal('');
@@ -309,8 +339,10 @@ export class RelatorioComparecimentoComponent {
     this.carregando.set(true);
     this.erro.set('');
     forkJoin({ relatorio: this.api.relatorio(unidadeId, this.filtros),
-      faltas: this.api.faltasRecorrentes(unidadeId, this.filtros) }).subscribe({
-      next: ({ relatorio, faltas }) => {
+      faltas: this.api.faltasRecorrentes(unidadeId, this.filtros),
+      retorno: this.api.retorno(unidadeId, this.filtros) }).subscribe({
+      next: ({ relatorio, faltas, retorno }) => {
+        this.retorno.set(retorno);
         this.relatorio.set(relatorio);
         this.clienteAberto.set(null);
         this.faltasDoCliente.set(null);
