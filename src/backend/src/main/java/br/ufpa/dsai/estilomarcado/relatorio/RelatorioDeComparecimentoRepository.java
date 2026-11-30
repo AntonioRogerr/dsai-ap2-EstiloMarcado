@@ -19,8 +19,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class RelatorioDeComparecimentoRepository {
 
-    /** Contagens de um dia, profissional e servico. */
-    public record Celula(LocalDate dia, long profissionalId, String profissionalNome,
+    /** Contagens de um dia, hora cheia do inicio, profissional e servico. */
+    public record Celula(LocalDate dia, int hora, long profissionalId, String profissionalNome,
                          long servicoId, String servicoNome, Indicadores indicadores) {}
 
     /** Cliente com as contagens do periodo e o inicio local da ultima falta. */
@@ -72,12 +72,13 @@ public class RelatorioDeComparecimentoRepository {
                 profissionalId, unidadeId);
     }
 
-    /** Uma linha por dia, profissional e servico com algum atendimento no recorte. */
+    /** Uma linha por dia, hora, profissional e servico com algum atendimento no recorte. */
     public List<Celula> celulas(Recorte recorte, Instant agora) {
-        String sql = "select cast(a.inicio as date) as dia, p.id as profissional_id, p.nome as profissional_nome,"
+        String sql = "select cast(a.inicio as date) as dia, cast(extract(hour from a.inicio) as integer) as hora,"
+                + " p.id as profissional_id, p.nome as profissional_nome,"
                 + " s.id as servico_id, s.nome as servico_nome, " + CONTAGENS + ATENDIMENTOS_DO_RECORTE
-                + " group by 1, 2, 3, 4, 5 order by 1, 3, 2, 5, 4";
-        return jdbc.query(sql, (r, n) -> new Celula(r.getObject("dia", LocalDate.class),
+                + " group by 1, 2, 3, 4, 5, 6 order by 1, 2, 4, 3, 6, 5";
+        return jdbc.query(sql, (r, n) -> new Celula(r.getObject("dia", LocalDate.class), r.getInt("hora"),
                         r.getLong("profissional_id"), r.getString("profissional_nome"),
                         r.getLong("servico_id"), r.getString("servico_nome"), indicadores(r)),
                 parametros(agora, recorte));

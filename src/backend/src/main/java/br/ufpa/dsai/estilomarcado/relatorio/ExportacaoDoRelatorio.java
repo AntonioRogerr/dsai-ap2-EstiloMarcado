@@ -15,17 +15,19 @@ public final class ExportacaoDoRelatorio {
 
     /** Visao exportada; cada arquivo tem uma so. */
     public enum Visao {
-        PROFISSIONAL, SERVICO, PERIODO, FALTAS_RECORRENTES;
+        PROFISSIONAL, SERVICO, PERIODO, DIA_DA_SEMANA, HORARIO, FALTAS_RECORRENTES;
+
+        private static final String OPCOES = "PROFISSIONAL, SERVICO, PERIODO, DIA_DA_SEMANA, HORARIO ou FALTAS_RECORRENTES";
 
         public static Visao doParametro(String valor) {
             if (valor == null || valor.isBlank()) {
-                throw new IllegalArgumentException("informe a visao: PROFISSIONAL, SERVICO, PERIODO ou FALTAS_RECORRENTES");
+                throw new IllegalArgumentException("informe a visao: " + OPCOES);
             }
             try {
                 return valueOf(valor.trim().toUpperCase(Locale.ROOT).replace('-', '_'));
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException(
-                        "visao invalida: use PROFISSIONAL, SERVICO, PERIODO ou FALTAS_RECORRENTES");
+                        "visao invalida: use " + OPCOES);
             }
         }
 
@@ -51,6 +53,8 @@ public final class ExportacaoDoRelatorio {
             case PROFISSIONAL -> porItem("Profissional", relatorio, relatorio.porProfissional().stream());
             case SERVICO -> porItem("Serviço", relatorio, relatorio.porServico().stream());
             case PERIODO -> porPeriodo(relatorio);
+            case DIA_DA_SEMANA -> porItem("Dia da semana", relatorio, relatorio.porDiaDaSemana().stream());
+            case HORARIO -> porItem("Horário", relatorio, relatorio.porHorario().stream());
             case FALTAS_RECORRENTES -> throw new IllegalArgumentException("faltas recorrentes tem planilha propria");
         };
     }

@@ -31,7 +31,9 @@ class ExportacaoDoRelatorioTest {
             Agrupamento.DIA, null, null, ana.somar(bruno),
             List.of(new Linha(1, "Ana", ana), new Linha(2, "Bruno", bruno)),
             List.of(new Linha(10, "Corte; degradê", ana.somar(bruno))),
-            List.of(new LinhaDoPeriodo(DE, DE, ana), new LinhaDoPeriodo(ATE, ATE, bruno)));
+            List.of(new LinhaDoPeriodo(DE, DE, ana), new LinhaDoPeriodo(ATE, ATE, bruno)),
+            List.of(new Linha(1, "Segunda", ana), new Linha(2, "Terça", bruno)),
+            List.of(new Linha(9, "09h", ana.somar(bruno))));
 
     @Test
     void porProfissionalTemUmaLinhaPorProfissionalETotal() {
@@ -58,6 +60,17 @@ class ExportacaoDoRelatorioTest {
         assertEquals("05/10/2026;05/10/2026;3;1;0;2;1;75,0;25,0;100,0", linhas[1]);
         assertEquals("06/10/2026;06/10/2026;0;0;2;0;0;;;0,0", linhas[2]);
         assertEquals("Total;;3;1;2;2;1;75,0;25,0;66,7", linhas[3]);
+    }
+
+    @Test
+    void porDiaDaSemanaEPorHorarioUsamAMesmaPlanilhaDosItens() {
+        String[] dias = ExportacaoDoRelatorio.planilha(relatorio, Visao.DIA_DA_SEMANA).texto().split("\r\n");
+        assertEquals("Dia da semana;" + COLUNAS, dias[0]);
+        assertEquals("Terça;0;0;2;0;0;;;0,0", dias[2]);
+        String[] horarios = ExportacaoDoRelatorio.planilha(relatorio, Visao.HORARIO).texto().split("\r\n");
+        assertEquals("Horário;" + COLUNAS, horarios[0]);
+        assertEquals("09h;3;1;2;2;1;75,0;25,0;66,7", horarios[1]);
+        assertEquals("Total;3;1;2;2;1;75,0;25,0;66,7", horarios[2]);
     }
 
     @Test
@@ -98,6 +111,9 @@ class ExportacaoDoRelatorioTest {
     void visaoAceitaCaixaEHifen() {
         assertEquals(Visao.FALTAS_RECORRENTES, Visao.doParametro("faltas-recorrentes"));
         assertEquals(Visao.SERVICO, Visao.doParametro(" servico "));
+        assertEquals(Visao.DIA_DA_SEMANA, Visao.doParametro("dia-da-semana"));
+        assertEquals("comparecimento-dia-da-semana-2026-10-05-a-2026-10-06.csv",
+                ExportacaoDoRelatorio.nomeDoArquivo(Visao.DIA_DA_SEMANA, DE, ATE));
         assertThrows(IllegalArgumentException.class, () -> Visao.doParametro(null));
         assertThrows(IllegalArgumentException.class, () -> Visao.doParametro("CLIENTE"));
     }
