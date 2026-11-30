@@ -13,7 +13,8 @@ levou o registro para as agendas da equipe. Agora que a falta é registrada, a
 filial consegue medir o comparecimento de verdade. Este relatório responde:
 
 - qual a taxa de comparecimento e de faltas da filial em um período;
-- como essa taxa se distribui por profissional, por serviço e ao longo do
+- como essa taxa se distribui por profissional, por serviço, por categoria de
+  serviço e ao longo do
   tempo (dia, semana ou mês);
 - em que dias da semana e horários os clientes mais faltam;
 - se a taxa melhorou ou piorou em relação ao período anterior;
@@ -50,8 +51,8 @@ filial consegue medir o comparecimento de verdade. Este relatório responde:
 
 - `de` e `ate` obrigatórios, `de <= ate`, no máximo 366 dias. Fora disso, 400.
 - O dia de um atendimento é o dia local do seu início (`inicio::date`).
-- Filtros opcionais: `servicoId` e `profissionalId`, que precisam ser da
-  filial (senão 404). Valem para todas as visões, inclusive faltas recorrentes
+- Filtros opcionais: `servicoId`, `profissionalId` e `categoriaId`, que
+  precisam ser da filial (senão 404). Valem para todas as visões, inclusive faltas recorrentes
   e CSV.
 - Agrupamento da visão por período: `DIA`, `SEMANA` (de segunda a domingo) ou
   `MES`. A primeira e a última faixa são cortadas pelo período pedido; faixas
@@ -82,6 +83,18 @@ Pendentes, futuros e cancelados não entram nas taxas.
 - Por serviço: uma linha por serviço (`servico_id`) com o nome atual do
   catálogo, em ordem alfabética. Renomear o serviço não divide o histórico em
   duas linhas.
+
+### Por categoria de serviço
+
+- Uma linha por categoria (`servico.categoria_id`, criada em
+  `SPEC/2026-11-28-categorias-e-variacoes-de-servico.md`) com algum
+  atendimento no recorte, em ordem alfabética. Serviços sem categoria somam na
+  linha "Sem categoria" (id 0), sempre a última.
+- A categoria é a atual do serviço: mover o serviço de categoria move o
+  histórico dele junto.
+- A resposta traz `categorias` (id e nome de todas as categorias da filial,
+  inclusive inativas) para a tela montar o filtro, porque a listagem de
+  categorias do catálogo é só do administrador.
 
 ### Quando os clientes faltam
 
@@ -123,7 +136,7 @@ Pendentes, futuros e cancelados não entram nas taxas.
 
 ### Exportação CSV
 
-- Uma visão por arquivo: `PROFISSIONAL`, `SERVICO`, `PERIODO`,
+- Uma visão por arquivo: `PROFISSIONAL`, `SERVICO`, `CATEGORIA`, `PERIODO`,
   `DIA_DA_SEMANA`, `HORARIO` ou `FALTAS_RECORRENTES`, com os mesmos filtros e as mesmas regras do JSON.
 - UTF-8 com BOM, separador `;`, linhas terminadas em CRLF, cabeçalho em
   português. Taxas em percentual com vírgula decimal e uma casa (`87,5`);
@@ -148,7 +161,7 @@ Pendentes, futuros e cancelados não entram nas taxas.
 
 | Método e caminho | Quem | Resposta |
 |---|---|---|
-| `GET /api/unidades/{id}/relatorios/comparecimento?de&ate&agrupamento&servicoId&profissionalId` | admin, recepção | `{geradoEm, unidadeId, fusoHorario, de, ate, agrupamento, servicoId, profissionalId, total, porProfissional, porServico, porPeriodo, porDiaDaSemana, porHorario, periodoAnterior}` |
+| `GET /api/unidades/{id}/relatorios/comparecimento?de&ate&agrupamento&servicoId&profissionalId` | admin, recepção | `{geradoEm, unidadeId, fusoHorario, de, ate, agrupamento, servicoId, profissionalId, total, porProfissional, porServico, porCategoria, porPeriodo, porDiaDaSemana, porHorario, periodoAnterior, categorias}` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/faltas-recorrentes?de&ate&minimoFaltas&servicoId&profissionalId` | admin, recepção | `{de, ate, minimoFaltas, limitado, clientes}` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/clientes/{clienteId}/faltas?de&ate&servicoId&profissionalId` | admin, recepção | `{clienteId, nome, faltas: [{atendimentoId, inicio, servico, profissional, registradoEm, observacao}]}` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/exportacao?visao&de&ate&agrupamento&minimoFaltas&servicoId&profissionalId` | admin, recepção | `text/csv` como anexo |
@@ -167,7 +180,7 @@ O relatório operacional e suas permissões não mudam.
 - Cartões do total: comparecimento, faltas, realizados, pendentes de registro
   e cobertura do registro. Com cobertura abaixo de 80%, aviso para registrar
   os pendentes antes de tirar conclusões.
-- Tabelas por profissional, por serviço e por período, com as taxas em
+- Tabelas por profissional, por serviço, por categoria e por período, com as taxas em
   percentual. Por profissional e por serviço, a tabela pode ser ordenada pela
   taxa de faltas.
 - Seção "Quando os clientes faltam", com as tabelas por dia da semana e por
