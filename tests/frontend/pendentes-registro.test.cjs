@@ -208,3 +208,44 @@ test('falha passageira do lote não recarrega e permite tentar de novo', () => {
   controle.registrar(5, [1], 'REALIZADO');
   assert.equal(chamadas.length, 2);
 });
+
+const { opcoesDeDia, diaInicial, avisoAtrasados } = carregarTs('src/app/pendentes-registro.ts');
+const atrasados = (ate, dias) => ({ ate, total: dias.reduce((s, d) => s + d.total, 0), dias });
+
+test('ontem vem sempre primeiro, seguido dos dias atrasados com pendentes', () => {
+  const opcoes = opcoesDeDia(atrasados('2026-10-08', [
+    { data: '2026-10-08', total: 1 }, { data: '2026-10-06', total: 2 }, { data: '2026-10-02', total: 1 }]));
+  assert.deepEqual(opcoes, [
+    { data: '2026-10-08', rotulo: 'Ontem (1)', total: 1 },
+    { data: '2026-10-06', rotulo: '06/10 (2)', total: 2 },
+    { data: '2026-10-02', rotulo: '02/10 (1)', total: 1 }]);
+});
+
+test('ontem aparece com zero quando só há atrasados mais antigos', () => {
+  const opcoes = opcoesDeDia(atrasados('2026-10-08', [{ data: '2026-10-05', total: 3 }]));
+  assert.deepEqual(opcoes.map(o => o.rotulo), ['Ontem (0)', '05/10 (3)']);
+  assert.deepEqual(opcoesDeDia(atrasados('2026-10-08', [])).map(o => o.rotulo), ['Ontem (0)']);
+});
+
+test('dia inicial prefere ontem, depois o atrasado mais recente', () => {
+  assert.equal(diaInicial(atrasados('2026-10-08', [{ data: '2026-10-08', total: 1 },
+    { data: '2026-10-05', total: 2 }])), '2026-10-08');
+  assert.equal(diaInicial(atrasados('2026-10-08', [{ data: '2026-10-06', total: 1 },
+    { data: '2026-10-05', total: 2 }])), '2026-10-06');
+  assert.equal(diaInicial(atrasados('2026-10-08', [])), '2026-10-08');
+});
+
+test('dia escolhido é mantido enquanto ainda tiver pendentes', () => {
+  const dados = atrasados('2026-10-08', [{ data: '2026-10-08', total: 1 }, { data: '2026-10-05', total: 2 }]);
+  assert.equal(diaInicial(dados, '2026-10-05'), '2026-10-05');
+  assert.equal(diaInicial(dados, '2026-10-03'), '2026-10-08');
+  assert.equal(diaInicial(dados, null), '2026-10-08');
+});
+
+test('aviso conta só os pendentes de antes de ontem', () => {
+  assert.equal(avisoAtrasados(atrasados('2026-10-08', [{ data: '2026-10-08', total: 4 }])), '');
+  assert.equal(avisoAtrasados(atrasados('2026-10-08', [{ data: '2026-10-08', total: 4 },
+    { data: '2026-10-05', total: 1 }])), 'Há 1 atendimento de dias anteriores sem registro.');
+  assert.equal(avisoAtrasados(atrasados('2026-10-08', [{ data: '2026-10-06', total: 2 },
+    { data: '2026-10-02', total: 1 }])), 'Há 3 atendimentos de dias anteriores sem registro.');
+});
