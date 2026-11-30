@@ -43,7 +43,7 @@ test('filtros ativos viram resumo legível e a URL omite seleções vazias', () 
 test('cada contexto vazio tem orientação curta e apenas ações permitidas', () => {
   const contextos = ['cliente-sem-agendamento', 'recepcao-sem-atendimentos',
     'profissional-sem-agenda', 'lista-espera-cliente', 'lista-espera-equipe',
-    'notificacoes', 'admin-sem-profissional', 'admin-sem-servico'];
+    'notificacoes', 'admin-sem-profissional', 'admin-sem-servico', 'pendentes-registro'];
   const destinos = new Set(['filiais', 'unidades', 'disponibilidade', 'agendar', 'periodo',
     'preferencias', 'cadastro-profissional', 'cadastro-servico']);
   for (const contexto of contextos) {
@@ -72,4 +72,11 @@ test('perfis sem permissão não recebem atalho de criação de reserva', () => 
 
   assert.equal(orientacaoVazia('lista-espera-equipe').acoes.length, 0,
     'a equipe mantém os filtros em vez de receber atalho paralelo');
+});
+
+test('lista de pendentes vazia diz que está tudo registrado, sem ação', () => {
+  const orientacao = orientacaoVazia('pendentes-registro');
+  assert.equal(orientacao.titulo, 'Tudo registrado');
+  assert.match(orientacao.descricao, /ontem/);
+  assert.deepEqual(orientacao.acoes, []);
 });
