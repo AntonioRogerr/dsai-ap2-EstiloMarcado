@@ -93,6 +93,25 @@ class PendentesAtrasadosTest extends CenarioDeComparecimento {
     }
 
     @Test
+    void janelaSegueOFusoDaFilial() throws Exception {
+        RELOGIO.reiniciar();
+        Equipe manaus = equipe("Manaus");
+        jdbc.update("update unidade set fuso_horario='America/Manaus' where id=?", manaus.unidade().getId());
+        reserva(cliente("Lia"), manaus, manaus.ana(), LocalDate.of(2026, 10, 2).atTime(10, 0));
+        reserva(cliente("Davi"), manaus, manaus.ana(), LocalDate.of(2026, 10, 9).atTime(10, 0));
+        // 03:30 UTC de sabado, 10/10: ja e sabado em Sao Paulo, ainda sexta em Manaus.
+        RELOGIO.irPara(java.time.Instant.parse("2026-10-10T03:30:00Z"));
+        daFilial(centro.recepcao(), null).andExpect(jsonPath("$.ate").value("2026-10-09"));
+        como(manaus.recepcao(), get(FILIAL, manaus.unidade().getId())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.fusoHorario").value("America/Manaus"))
+                .andExpect(jsonPath("$.de").value("2026-10-02"))
+                .andExpect(jsonPath("$.ate").value("2026-10-08"))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.dias[0].data").value("2026-10-02"));
+        como(manaus.contaAna(), get(PAINEL)).andExpect(jsonPath("$.total").value(1));
+    }
+
+    @Test
     void permissoesIguaisAsDosPendentesPorPeriodo() throws Exception {
         como(cliente("Outra"), get(FILIAL, centro.unidade().getId())).andExpect(status().isForbidden());
         como(centro.contaAna(), get(FILIAL, centro.unidade().getId())).andExpect(status().isForbidden());
