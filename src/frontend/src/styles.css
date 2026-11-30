@@ -388,6 +388,14 @@ textarea { min-height: 6rem; resize: vertical; }
 .status-chip.estado-agendado { background: #f0dcae; }
 .status-chip.estado-confirmado { background: #d9ecdf; }
 .status-chip.estado-cancelado { background: #f2dadd; }
+.status-chip.estado-realizado { background: #cfe6d6; color: #1f5133; }
+.status-chip.estado-nao-compareceu { background: #ecd3d7; color: #8f2435; }
+.status-chip.estado-pendente { background: #fbe7b5; color: #6b4a00; outline: 1px dashed #b88a1e; }
+.cal-mini-event.estado-realizado, .cal-ponto.estado-realizado, .cal-bloco.estado-realizado { background: #cfe6d6; }
+.cal-mini-event.estado-nao-compareceu, .cal-ponto.estado-nao-compareceu,
+.cal-bloco.estado-nao-compareceu { background: #ecd3d7; }
+.cal-mini-event.estado-pendente, .cal-ponto.estado-pendente, .cal-bloco.estado-pendente {
+  background: #fbe7b5; outline: 1px dashed #b88a1e; }
 
 @media (max-width: 767px) {
   .cal-celula { min-height: 62px; }
