@@ -178,3 +178,32 @@ export function textoPrazoCorrecao(corrigivelAte: string | null | undefined, fus
   const valor = (tipo: string) => partes.find(parte => parte.type === tipo)?.value ?? '';
   return `Correção até ${valor('day')}/${valor('month')} às ${valor('hour')}:${valor('minute')}`;
 }
+
+/** Campos do registro que a resposta da API traz e que a tela precisa refletir no item. */
+export interface RegistroDoAtendimento extends SituacaoAtendimento {
+  id: number;
+  registradoEm?: string | null;
+  observacao?: string | null;
+}
+
+/**
+ * Copia o resultado devolvido pela API para um item de outra listagem (por
+ * exemplo, a agenda do profissional), preservando os demais campos do item.
+ */
+export function aplicarRegistro<T extends RegistroDoAtendimento>(item: T, resposta: RegistroDoAtendimento): T {
+  if (item.id !== resposta.id) { return item; }
+  return {
+    ...item,
+    status: resposta.status,
+    pendenteRegistro: resposta.pendenteRegistro ?? false,
+    registradoEm: resposta.registradoEm ?? null,
+    observacao: resposta.observacao ?? null,
+    corrigivelAte: resposta.corrigivelAte ?? null
+  };
+}
+
+/** Lista com o item de mesmo id atualizado pela resposta da API. */
+export function aplicarRegistroNaLista<T extends RegistroDoAtendimento>(itens: readonly T[],
+  resposta: RegistroDoAtendimento): T[] {
+  return itens.map(item => aplicarRegistro(item, resposta));
+}
