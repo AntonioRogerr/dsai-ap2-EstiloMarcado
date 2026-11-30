@@ -1,0 +1,13 @@
+{
+  "origem": "026b3a24-ca71-4834-8cc0-0e6e82cc347c.jsonl",
+  "input_tokens": 426,
+  "output_tokens": 289487,
+  "cache_creation_input_tokens": 824363,
+  "cache_read_input_tokens": 63263960,
+  "total_tokens": 64378236,
+  "mensagens_do_assistente": 207,
+  "modelos": [
+    "<synthetic>",
+    "claude-opus-5-5"
+  ]
+}
