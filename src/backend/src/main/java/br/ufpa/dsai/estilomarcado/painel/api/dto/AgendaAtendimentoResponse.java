@@ -23,7 +23,7 @@ public record AgendaAtendimentoResponse(
                 atendimento.getId(),
                 atendimento.getInicio(),
                 atendimento.getInicio().plusMinutes(atendimento.getDuracaoMinutos()),
-                atendimento.getServico().getNome(),
+                atendimento.getServicoNome(),
                 atendimento.getCliente().getNome(),
                 atendimento.getStatus().name(),
                 atendimento.pendenteDeRegistro(agora));

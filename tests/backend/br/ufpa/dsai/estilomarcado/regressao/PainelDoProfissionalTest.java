@@ -64,6 +64,7 @@ class PainelDoProfissionalTest extends CenarioDeAgenda {
         var resultado = como(centro.contaAna(), get(AGENDA).param("data", SEGUNDA.toString())).andReturn();
         assertEquals(List.of("2026-10-05T09:50:00", "2026-10-05T11:30:00", "2026-10-05T15:30:00"),
                 campo(resultado, "$[*].fim"));
+        assertEquals(List.of("Escova", "Corte", "Corte"), campo(resultado, "$[*].servico"));
     }
 
     @ParameterizedTest(name = "intervalo {0} a {1} traz {2} atendimentos")
