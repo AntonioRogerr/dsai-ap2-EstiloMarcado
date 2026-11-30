@@ -1,13 +1,15 @@
 import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Observable, map } from 'rxjs';
 import { AcoesComparecimentoComponent } from './acoes-comparecimento.component';
-import { Agendamento, AgendamentoApi, PendentesDoDia } from './agendamento.service';
+import { Agendamento, AgendamentoApi, PendentesAtrasados, PendentesDoDia } from './agendamento.service';
 import { AuthService } from './auth.service';
 import { LIMITE_TEXTO, ehResultado, mensagemSucesso } from './comparecimento-acoes';
 import { Desfecho } from './comparecimento-controle';
 import { EstadoListaComponent } from './estado-lista.component';
 import { classificarLista, orientacaoVazia } from './estados-interface';
-import { ControleLote, SelecaoPendentes, agruparPorProfissional, resumoPendentes } from './pendentes-registro';
+import { ControleLote, SelecaoPendentes, agruparPorProfissional, avisoAtrasados, diaInicial, opcoesDeDia, resumoPendentes }
+  from './pendentes-registro';
 import { UiIconComponent } from './ui-icon.component';
 
 /**
@@ -27,12 +29,25 @@ import { UiIconComponent } from './ui-icon.component';
     .pendente-item app-acoes-comparecimento { grid-column: 1 / -1; }
     .lote-barra { display: grid; gap: .6rem; padding: .75rem; border-radius: .6rem; background: var(--soft); }
     .lote-barra label { display: flex; gap: .5rem; align-items: center; }
+    .dias-pendentes { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
   `],
   template: `
     <section class="surface-panel section-card" aria-labelledby="pendentes-titulo">
       <div class="section-title"><div><p class="eyebrow">Comparecimento</p>
-        <h2 id="pendentes-titulo">Pendentes de ontem</h2></div><app-icon name="clock" /></div>
+        <h2 id="pendentes-titulo">Pendentes de registro</h2></div><app-icon name="clock" /></div>
       @if (aviso()) { <p class="notice success" role="status">{{ aviso() }}</p> }
+      @if (atrasados(); as contagem) {
+        @if (avisoAtrasados(contagem); as atraso) { <p class="notice" role="status">{{ atraso }}</p> }
+        @if (opcoesDeDia(contagem).length > 1) {
+          <div class="dias-pendentes" role="group" aria-label="Dia dos pendentes">
+            @for (opcao of opcoesDeDia(contagem); track opcao.data) {
+              <button type="button" class="button small" [class.primary]="opcao.data === diaEscolhido()"
+                [class.ghost]="opcao.data !== diaEscolhido()" [attr.aria-pressed]="opcao.data === diaEscolhido()"
+                [disabled]="lote.enviando" (click)="escolherDia(opcao.data)">{{ opcao.rotulo }}</button>
+            }
+          </div>
+        }
+      }
       @switch (estado()) {
         @case ('carregando') { <app-estado-lista [estado]="'carregando'" [titulo]="'Carregando pendentes…'" /> }
         @case ('erro') {
@@ -116,6 +131,10 @@ export class PendentesRegistroComponent {
   readonly carregando = signal(false);
   readonly erro = signal('');
   readonly aviso = signal('');
+  readonly atrasados = signal<PendentesAtrasados | null>(null);
+  readonly diaEscolhido = signal<string | null>(null);
+  readonly opcoesDeDia = opcoesDeDia;
+  readonly avisoAtrasados = avisoAtrasados;
   readonly selecao = new SelecaoPendentes();
   readonly lote = new ControleLote<Agendamento>(this.api, () => { this.carregar(); this.alterado.emit(); });
   readonly vazio = orientacaoVazia('pendentes-registro');
@@ -138,22 +157,58 @@ export class PendentesRegistroComponent {
       total: this.itens().length, filtrosAtivos: this.modo() === 'filial' && this.profissionalId() !== null ? 1 : 0 });
   }
 
+  /** Consulta a contagem dos dias atrasados e, em seguida, os pendentes do dia aberto. */
   carregar(): void {
     const unidade = this.unidadeId();
-    if (this.modo() === 'filial' && !unidade) { return; }
-    const consulta = this.modo() === 'filial'
-      ? this.api.pendentesDoDiaAnteriorDaFilial(unidade!, this.profissionalId())
-      : this.api.pendentesDoDiaAnteriorDoProfissional();
+    const filial = this.modo() === 'filial';
+    if (filial && !unidade) { return; }
+    const contagem = filial ? this.api.pendentesAtrasadosDaFilial(unidade!, this.profissionalId())
+      : this.api.pendentesAtrasadosDoProfissional();
     this.carregando.set(true);
     this.erro.set('');
+    contagem.subscribe({
+      next: atrasados => {
+        this.atrasados.set(atrasados);
+        this.carregarDia(diaInicial(atrasados, this.diaEscolhido()));
+      },
+      error: e => this.falhar(e)
+    });
+  }
+
+  escolherDia(data: string): void {
+    if (data === this.diaEscolhido() || this.lote.enviando) { return; }
+    this.aviso.set('');
+    this.carregarDia(data);
+  }
+
+  /** Ontem vem da consulta do dia anterior; um dia atrasado, da consulta por período. */
+  private carregarDia(data: string): void {
+    const atrasados = this.atrasados();
+    const unidade = this.unidadeId();
+    if (!atrasados) { return; }
+    const filial = this.modo() === 'filial';
+    this.diaEscolhido.set(data);
+    const consulta: Observable<PendentesDoDia> = data === atrasados.ate
+      ? (filial ? this.api.pendentesDoDiaAnteriorDaFilial(unidade!, this.profissionalId())
+        : this.api.pendentesDoDiaAnteriorDoProfissional())
+      : (filial ? this.api.pendentesDaFilial(unidade!, data, data, this.profissionalId())
+        : this.api.pendentesDoProfissional(data, data))
+        .pipe(map(itens => ({ data, fusoHorario: atrasados.fusoHorario, itens })));
+    this.carregando.set(true);
     consulta.subscribe({
       next: resposta => {
         this.dados.set(resposta);
         this.selecao.manterSo(resposta.itens);
         this.carregando.set(false);
       },
-      error: e => { this.dados.set(null); this.erro.set(AuthService.mensagemErro(e)); this.carregando.set(false); }
+      error: e => this.falhar(e)
     });
+  }
+
+  private falhar(erro: unknown): void {
+    this.dados.set(null);
+    this.erro.set(AuthService.mensagemErro(erro));
+    this.carregando.set(false);
   }
 
   registrarLote(resultado: 'REALIZADO' | 'NAO_COMPARECEU'): void {

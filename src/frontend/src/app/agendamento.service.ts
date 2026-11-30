@@ -52,6 +52,15 @@ export interface PendentesDoDia {
   itens: Agendamento[];
 }
 
+/** Contagem de pendentes dos 7 dias anteriores a hoje, só dos dias com algum. */
+export interface PendentesAtrasados {
+  de: string;
+  ate: string;
+  fusoHorario: string;
+  total: number;
+  dias: { data: string; total: number }[];
+}
+
 export interface PainelCliente {
   agora: string;
   cliente: { nome: string; telefoneContato: string | null };
@@ -147,6 +156,29 @@ export class AgendamentoApi {
 
   pendentesDoDiaAnteriorDoProfissional(): Observable<PendentesDoDia> {
     return this.http.get<PendentesDoDia>('/api/painel/comparecimentos/pendentes/dia-anterior');
+  }
+
+  pendentesAtrasadosDaFilial(unidadeId: number, profissionalId?: number | null): Observable<PendentesAtrasados> {
+    const params: Record<string, string> = {};
+    if (profissionalId != null) { params['profissionalId'] = String(profissionalId); }
+    return this.http.get<PendentesAtrasados>(`/api/unidades/${unidadeId}/comparecimentos/pendentes/atrasados`,
+      { params });
+  }
+
+  pendentesAtrasadosDoProfissional(): Observable<PendentesAtrasados> {
+    return this.http.get<PendentesAtrasados>('/api/painel/comparecimentos/pendentes/atrasados');
+  }
+
+  /** Pendentes de um período (usado para um dia atrasado escolhido na lista). */
+  pendentesDaFilial(unidadeId: number, de: string, ate: string,
+    profissionalId?: number | null): Observable<Agendamento[]> {
+    const params: Record<string, string> = { de, ate };
+    if (profissionalId != null) { params['profissionalId'] = String(profissionalId); }
+    return this.http.get<Agendamento[]>(`/api/unidades/${unidadeId}/comparecimentos/pendentes`, { params });
+  }
+
+  pendentesDoProfissional(de: string, ate: string): Observable<Agendamento[]> {
+    return this.http.get<Agendamento[]>('/api/painel/comparecimentos/pendentes', { params: { de, ate } });
   }
 
   private mutar<T>(acao: () => Observable<T>): Observable<T> {

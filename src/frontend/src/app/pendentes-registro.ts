@@ -174,3 +174,49 @@ export class ControleLote<T> {
     if (!this.enviando) { this.confirmandoFalta = false; }
   }
 }
+
+/** Contagem por dia dos pendentes atrasados, como a API devolve. */
+export interface Atrasados {
+  ate: string;
+  total: number;
+  dias: readonly { data: string; total: number }[];
+}
+
+export interface OpcaoDia {
+  data: string;
+  rotulo: string;
+  total: number;
+}
+
+/**
+ * Dias que a equipe pode escolher: ontem sempre primeiro (mesmo sem
+ * pendentes) e depois os dias atrasados que têm pendentes, do mais recente.
+ */
+export function opcoesDeDia(atrasados: Atrasados): OpcaoDia[] {
+  const ontem = atrasados.dias.find(dia => dia.data === atrasados.ate)?.total ?? 0;
+  const opcoes: OpcaoDia[] = [{ data: atrasados.ate, rotulo: `Ontem (${ontem})`, total: ontem }];
+  for (const dia of atrasados.dias) {
+    if (dia.data === atrasados.ate || dia.total <= 0) { continue; }
+    opcoes.push({ data: dia.data, rotulo: `${formatarData(dia.data).slice(0, 5)} (${dia.total})`, total: dia.total });
+  }
+  return opcoes;
+}
+
+/**
+ * Dia que o bloco abre: o escolhido antes, se ainda tem pendentes; senão
+ * ontem, se tem; senão o dia mais recente com pendentes; senão ontem.
+ */
+export function diaInicial(atrasados: Atrasados, escolhido?: string | null): string {
+  const comPendentes = opcoesDeDia(atrasados).filter(opcao => opcao.total > 0);
+  if (escolhido && comPendentes.some(opcao => opcao.data === escolhido)) { return escolhido; }
+  return comPendentes[0]?.data ?? atrasados.ate;
+}
+
+/** Aviso dos pendentes de antes de ontem; vazio quando não há. */
+export function avisoAtrasados(atrasados: Atrasados): string {
+  const antes = atrasados.dias.filter(dia => dia.data !== atrasados.ate)
+    .reduce((soma, dia) => soma + dia.total, 0);
+  if (antes <= 0) { return ''; }
+  return antes === 1 ? 'Há 1 atendimento de dias anteriores sem registro.'
+    : `Há ${antes} atendimentos de dias anteriores sem registro.`;
+}
