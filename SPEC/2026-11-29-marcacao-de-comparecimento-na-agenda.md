@@ -173,6 +173,9 @@ administrador recebem 403 na rota do painel e a equipe de outra filial recebe
   pendentes e o aviso de atrasados.
 - **Histórico do atendimento:** nomes legíveis, autor do registro para a
   equipe, ações de comparecimento e voltar para a agenda do perfil.
+- **Relatório operacional:** cada dia com pendentes de registro ganha o atalho
+  "Registrar pendentes", que abre a agenda da filial naquele dia, mantendo o
+  filtro de profissional do relatório.
 
 ## O que não pode quebrar
 
