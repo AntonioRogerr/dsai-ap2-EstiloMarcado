@@ -56,8 +56,9 @@ partir de um instante (`vigenteDesde`). Ela contém:
   R$ 0,01 a R$ 100.000,00 e é obrigatório quando há pontos por faixa e proibido
   quando não há.
 - `bonus`: lista de até 50 bônus. Cada um vale para um serviço (pontos para
-  qualquer atendimento daquele serviço) ou para uma variação de um serviço. Os
-  pontos vão de 1 a 10.000.
+  qualquer atendimento daquele serviço), para uma variação de um serviço ou
+  para uma categoria de serviço (pontos para qualquer serviço da categoria,
+  como "Cabelo" ou "Barba"). Os pontos vão de 1 a 10.000.
 - `limitePorAtendimento`: teto opcional de pontos de um atendimento (1 a
   100.000).
 - `programaAtivo`: `false` cria uma versão de **pausa**, em que nenhum
@@ -80,9 +81,10 @@ acordado e instante:
    - `ATENDIMENTO`: `pontosPorAtendimento`;
    - `VALOR`: `floor(precoAcordado / valorDaFaixa) × pontosPorFaixa`, ou seja,
      só faixas completas contam (R$ 59,90 com faixa de R$ 10,00 são 5 faixas);
-   - `BONUS_VARIACAO` ou `BONUS_SERVICO`: o bônus **mais específico**. Se há
-     bônus para a variação do atendimento, vale só ele. Senão, vale o bônus do
-     serviço, se houver. Os dois nunca se somam.
+   - `BONUS_VARIACAO`, `BONUS_SERVICO` ou `BONUS_CATEGORIA`: o bônus **mais
+     específico**. Se há bônus para a variação do atendimento, vale só ele.
+     Senão, vale o bônus do serviço; senão, o da categoria do serviço. Nunca
+     se somam.
 5. Se a soma passa de `limitePorAtendimento`, o total fica no limite e a
    resposta informa que o teto foi aplicado.
 
@@ -125,12 +127,17 @@ O cálculo não grava nada. A carteira usará o mesmo cálculo para creditar.
   não. Senão, 400.
 - No bônus de variação, a variação precisa ser do serviço informado. Senão,
   400.
-- Um mesmo alvo (serviço, ou serviço e variação) não pode aparecer duas vezes
-  na mesma versão (400).
+- A categoria do bônus precisa ser de uma filial do estabelecimento, ativa ou
+  não. Senão, 400. Bônus de categoria não leva serviço nem variação, e bônus
+  de serviço não leva categoria (400).
+- Um mesmo alvo (serviço, serviço e variação, ou categoria) não pode aparecer
+  duas vezes na mesma versão (400).
 - Serviços e variações desativados depois da publicação continuam no bônus. A
   versão é uma fotografia e não muda.
-- A versão guarda o nome do serviço e da variação de cada bônus no momento da
-  publicação, para o histórico continuar legível.
+- A versão guarda o nome do serviço, da variação ou da categoria de cada bônus
+  no momento da publicação, para o histórico continuar legível.
+- O atendimento não grava a categoria do serviço. O bônus de categoria usa a
+  categoria que o serviço do atendimento tem no momento do cálculo.
 
 ### Variação do atendimento
 
@@ -210,6 +217,12 @@ regra_fidelidade_bonus (
 -- unico (versao_id, servico_id, coalesce(variacao_id, 0))
 ```
 
+Migration `V103__bonus_por_categoria.sql`: `regra_fidelidade_bonus` ganha
+`categoria_id` e `categoria_nome` (sem FK: a V103 também roda antes da V200
+numa base nova), `servico_id` e `servico_nome` passam a aceitar nulo, e cada
+bônus tem exatamente um alvo: serviço (com variação opcional) ou categoria.
+Uma categoria aparece no máximo uma vez por versão.
+
 Nenhuma tabela existente muda.
 
 ## API
@@ -241,7 +254,8 @@ Corpo da publicação:
   "limitePorAtendimento": 200,
   "bonus": [
     {"servicoId": 4, "pontos": 5},
-    {"servicoId": 4, "variacaoId": 9, "pontos": 15}
+    {"servicoId": 4, "variacaoId": 9, "pontos": 15},
+    {"categoriaId": 2, "pontos": 3}
   ],
   "motivo": "Lançamento do programa"
 }
