@@ -1,0 +1,160 @@
+# Relatório de comparecimento (2026-11-30)
+
+## O que é e por que existe
+
+Na entrevista, os autores da AP1 apontaram: "O painel considera realizado um
+agendamento passado que não foi cancelado. Se o cliente faltar, a reserva pode
+aparecer como realizada. Isso afeta qualquer relatório de comparecimento ou
+recompensa por visita" (resposta 2, `docs/entrevista-autores-ap1-2026-11.md`).
+
+`SPEC/2026-11-28-status-de-comparecimento.md` criou os status `REALIZADO` e
+`NAO_COMPARECEU`, e `SPEC/2026-11-29-marcacao-de-comparecimento-na-agenda.md`
+levou o registro para as agendas da equipe. Agora que a falta é registrada, a
+filial consegue medir o comparecimento de verdade. Este relatório responde:
+
+- qual a taxa de comparecimento e de faltas da filial em um período;
+- como essa taxa se distribui por profissional, por serviço e ao longo do
+  tempo (dia, semana ou mês);
+- quais clientes faltam com frequência;
+- e permite levar esses números para uma planilha (CSV).
+
+## Situação encontrada no repositório
+
+- `GET /api/unidades/{id}/relatorios/operacionais`
+  (`HistoricoRelatorioService.relatorio`) conta, por dia, agendados,
+  confirmados, cancelados, realizados, faltas, pendentes de registro e
+  correções. É só do administrador, limita o período a 90 dias, não calcula
+  taxas por profissional ou serviço, não lista clientes e não exporta.
+- O frontend calcula uma taxa de comparecimento só para o total do relatório
+  operacional (`rotuloTaxaComparecimento` em `comparecimento-apresentacao.ts`).
+- `atendimento.inicio` é a data e hora local da filial no momento da reserva;
+  `fuso_horario_agendamento` guarda o fuso. O relatório operacional já usa
+  `inicio::date` para o dia e `inicio at time zone fuso_horario_agendamento`
+  para saber se o atendimento começou.
+- `cliente` tem `nome` e `telefone_contato`; o cliente com conta tem
+  `usuario_id`. A recepção já vê nome e telefone na lista de espera.
+- O `equipeGuard` do frontend já libera recepção e administrador.
+- Não existe exportação CSV em nenhum módulo.
+
+## Regras de negócio
+
+### Quem vê
+
+- Administrador e recepção, só da própria filial (`sessao.unidadeId`).
+- Profissional e cliente recebem 403. Equipe de outra filial recebe 404, sem
+  revelar que a filial existe (mesmo comportamento do relatório operacional).
+
+### Período e filtros
+
+- `de` e `ate` obrigatórios, `de <= ate`, no máximo 366 dias. Fora disso, 400.
+- O dia de um atendimento é o dia local do seu início (`inicio::date`).
+- Filtros opcionais: `servicoId` e `profissionalId`, que precisam ser da
+  filial (senão 404). Valem para todas as visões, inclusive faltas recorrentes
+  e CSV.
+- Agrupamento da visão por período: `DIA`, `SEMANA` (de segunda a domingo) ou
+  `MES`. A primeira e a última faixa são cortadas pelo período pedido; faixas
+  sem atendimento aparecem zeradas, para o gráfico não pular datas.
+
+### Contagens e taxas
+
+Para cada linha (total, profissional, serviço, faixa de período):
+
+- `realizados`: status `REALIZADO`;
+- `faltas`: status `NAO_COMPARECEU`;
+- `pendentes`: `AGENDADO` ou `CONFIRMADO` com início já passado (no fuso da
+  reserva, pelo relógio do servidor);
+- `futuros`: `AGENDADO` ou `CONFIRMADO` que ainda não começaram;
+- `cancelados`: status `CANCELADO`;
+- `taxaComparecimento = realizados / (realizados + faltas)`;
+- `taxaFaltas = faltas / (realizados + faltas)`;
+- `coberturaRegistro = (realizados + faltas) / (realizados + faltas + pendentes)`,
+  que mostra o quanto a taxa é confiável: com muitos pendentes, ela ainda pode
+  mudar.
+
+Taxas são frações de 0 a 1 com 4 casas decimais (arredondamento meio para
+cima). Sem denominador, a taxa é nula: zero registros não é 0% nem 100%.
+Pendentes, futuros e cancelados não entram nas taxas.
+
+- Por profissional: uma linha por profissional da filial com pelo menos um
+  atendimento no período, em ordem alfabética.
+- Por serviço: uma linha por serviço (`servico_id`) com o nome atual do
+  catálogo, em ordem alfabética. Renomear o serviço não divide o histórico em
+  duas linhas.
+
+### Clientes com faltas recorrentes
+
+- Clientes com `faltas >= minimoFaltas` no período e nos filtros.
+  `minimoFaltas` é opcional, padrão 2, aceito de 2 a 20.
+- Cada item traz `clienteId`, `nome`, `telefone` (do cadastro do cliente ou,
+  se não houver, da conta), `faltas`, `realizados`, `pendentes`, `taxaFaltas` e
+  `ultimaFalta` (data e hora local do início da última falta).
+- Ordem: mais faltas primeiro, depois a falta mais recente, depois o nome.
+  No máximo 200 clientes; `limitado: true` avisa quando há mais.
+
+### Exportação CSV
+
+- Uma visão por arquivo: `PROFISSIONAL`, `SERVICO`, `PERIODO` ou
+  `FALTAS_RECORRENTES`, com os mesmos filtros e as mesmas regras do JSON.
+- UTF-8 com BOM, separador `;`, linhas terminadas em CRLF, cabeçalho em
+  português. Taxas em percentual com vírgula decimal e uma casa (`87,5`);
+  taxa nula vira célula vazia.
+- Campos com `;`, aspas ou quebra de linha vão entre aspas, com aspas
+  duplicadas (RFC 4180).
+- Texto que começa com `=`, `+`, `-`, `@`, tab ou retorno de carro ganha um
+  apóstrofo na frente, para a planilha não executar fórmula vinda de um nome de
+  cliente.
+- Nome do arquivo: `comparecimento-<visao>-<de>-a-<ate>.csv`.
+
+## Modelo de dados
+
+`V101__indices_relatorio_comparecimento.sql`, só índices:
+
+- `atendimento(cliente_id, inicio) WHERE status = 'NAO_COMPARECEU'`, para as
+  faltas recorrentes;
+- `atendimento(profissional_id, inicio)`, para as consultas do período por
+  filial (que passam por `profissional.unidade_id`).
+
+## API
+
+| Método e caminho | Quem | Resposta |
+|---|---|---|
+| `GET /api/unidades/{id}/relatorios/comparecimento?de&ate&agrupamento&servicoId&profissionalId` | admin, recepção | `{geradoEm, unidadeId, fusoHorario, de, ate, agrupamento, servicoId, profissionalId, total, porProfissional, porServico, porPeriodo}` |
+| `GET /api/unidades/{id}/relatorios/comparecimento/faltas-recorrentes?de&ate&minimoFaltas&servicoId&profissionalId` | admin, recepção | `{de, ate, minimoFaltas, limitado, clientes}` |
+| `GET /api/unidades/{id}/relatorios/comparecimento/exportacao?visao&de&ate&agrupamento&minimoFaltas&servicoId&profissionalId` | admin, recepção | `text/csv` como anexo |
+
+Todas as respostas com `Cache-Control: no-store`, como o relatório operacional.
+O relatório operacional e suas permissões não mudam.
+
+## Telas
+
+- Nova página **Relatório de comparecimento** em `/equipe/relatorios/comparecimento`
+  (`equipeGuard`), no menu da recepção e do administrador.
+- Filtros: período (com atalhos "Últimos 7 dias", "Últimos 30 dias", "Este
+  mês" e "Mês passado", no fuso do navegador), agrupamento, serviço,
+  profissional e mínimo de faltas. Os filtros ficam na URL, para o link poder
+  ser compartilhado.
+- Cartões do total: comparecimento, faltas, realizados, pendentes de registro
+  e cobertura do registro. Com cobertura abaixo de 80%, aviso para registrar
+  os pendentes antes de tirar conclusões.
+- Tabelas por profissional, por serviço e por período, com as taxas em
+  percentual. Por profissional e por serviço, a tabela pode ser ordenada pela
+  taxa de faltas.
+- Lista de clientes com faltas recorrentes, com telefone para contato.
+- Botão "Baixar CSV" em cada visão.
+- Estados: carregando, erro com "Tentar novamente", período inválido (sem
+  chamar a API) e vazio ("Nenhum atendimento no período").
+
+## O que não pode quebrar
+
+- Sequência serviço → profissional → horário, motor de disponibilidade e
+  proteção contra reservas simultâneas: o relatório só lê.
+- Permissões por perfil e filial: o relatório operacional continua só do
+  administrador; o novo só abre a própria filial.
+- Condições acordadas na reserva: nada aqui altera `servicoNome`,
+  `precoAcordado` ou `duracaoMinutos`.
+- As suítes de regressão do núcleo de agenda e de comparecimento continuam
+  passando.
+
+## Critérios de aceite
+
+- [ ] Testes das consultas com dados de fixture e das permissões
