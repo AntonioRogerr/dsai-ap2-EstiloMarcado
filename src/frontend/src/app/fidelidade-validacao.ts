@@ -78,3 +78,19 @@ function errosDosBonus(bonus: BonusNoFormulario[]): string[] {
   });
   return erros;
 }
+
+export const MAXIMO_DIAS_IMPACTO = 92;
+
+/** Período do impacto em datas locais `AAAA-MM-DD`, com a mesma regra da API; null quando válido. */
+export function erroDoPeriodoDoImpacto(de: string, ate: string): string | null {
+  const data = (valor: string) => (/^\d{4}-\d{2}-\d{2}$/.test(valor) ? new Date(`${valor}T00:00:00Z`) : null);
+  const inicio = data(de);
+  const fim = data(ate);
+  if (!inicio || !fim || Number.isNaN(inicio.getTime()) || Number.isNaN(fim.getTime())
+      || inicio.toISOString().slice(0, 10) !== de || fim.toISOString().slice(0, 10) !== ate) {
+    return 'Informe datas válidas no período.';
+  }
+  if (inicio > fim) { return 'O início do período deve ser anterior ou igual ao fim.'; }
+  const dias = Math.round((fim.getTime() - inicio.getTime()) / 86_400_000) + 1;
+  return dias > MAXIMO_DIAS_IMPACTO ? `O período pode ter no máximo ${MAXIMO_DIAS_IMPACTO} dias.` : null;
+}
