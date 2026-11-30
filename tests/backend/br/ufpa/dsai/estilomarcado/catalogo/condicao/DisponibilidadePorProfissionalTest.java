@@ -4,24 +4,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
-import br.ufpa.dsai.estilomarcado.regressao.CenarioDeAgenda;
 
 /**
  * Consulta publica de horarios com duracoes diferentes por profissional, com
  * PostgreSQL real: Ana faz o Corte no tempo do servico (30 min) e Bruno tem
  * condicoes proprias.
  */
-class DisponibilidadePorProfissionalTest extends CenarioDeAgenda {
-
-    Equipe centro;
-
-    @BeforeEach
-    void filial() {
-        centro = equipe("Centro");
-    }
+class DisponibilidadePorProfissionalTest extends CenarioDeCondicoes {
 
     @Test
     void cadaProfissionalOfereceHorariosComAPropriaDuracao() throws Exception {
@@ -71,13 +61,6 @@ class DisponibilidadePorProfissionalTest extends CenarioDeAgenda {
                 .andExpect(jsonPath("$.horarios[1].fim").value("2026-10-05T09:30:00"));
         assertEquals(inicios(centro, centro.corte(), SEGUNDA, centro.ana()),
                 inicios(centro, centro.corte(), SEGUNDA, centro.bruno()));
-    }
-
-    private void condicao(br.ufpa.dsai.estilomarcado.catalogo.model.Profissional profissional,
-                          java.math.BigDecimal preco, Integer duracao, Integer intervalo) {
-        jdbc.update("insert into condicao_profissional_servico(servico_id, profissional_id, preco, duracao_minutos,"
-                        + " intervalo_minutos) values (?, ?, ?, ?, ?)",
-                centro.corte().getId(), profissional.getId(), preco, duracao, intervalo);
     }
 
     private static org.hamcrest.Matcher<Iterable<? super String>> contem(String valor) {
