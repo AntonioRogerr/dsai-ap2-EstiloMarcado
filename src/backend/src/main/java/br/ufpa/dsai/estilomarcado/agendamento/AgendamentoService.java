@@ -97,7 +97,14 @@ public class AgendamentoService {
                            Instant registradoEm, String observacao, boolean pendenteRegistro) {}
 
     public record ClienteResumo(String nome, String telefoneContato) {}
-    public record ResumoPainel(long proximosAtivos, long realizados, long cancelados) {}
+    /**
+     * Contagens do painel do cliente. Realizado e falta vem do registro de
+     * comparecimento; um atendimento passado sem registro fica pendente.
+     */
+    public record ResumoPainel(long proximosAtivos, long realizados, long naoCompareceu,
+                               long pendentesRegistro, long cancelados) {
+        static final ResumoPainel VAZIO = new ResumoPainel(0, 0, 0, 0, 0);
+    }
     public record PainelResposta(Instant agora, ClienteResumo cliente, Resposta proximo,
                                  List<Resposta> proximos, List<Resposta> historico,
                                  ResumoPainel resumo) {}
@@ -281,7 +288,7 @@ public class AgendamentoService {
         var cliente = clientes.findByUsuarioId(sessao.id());
         if (cliente.isEmpty()) {
             return new PainelResposta(agora, dados, null, List.of(), List.of(),
-                    new ResumoPainel(0, 0, 0));
+                    ResumoPainel.VAZIO);
         }
         List<Atendimento> todos = atendimentos.buscarDoCliente(cliente.get().getId());
         List<ItemPainel> itens = todos.stream().map(a -> {
@@ -305,11 +312,17 @@ public class AgendamentoService {
                 .limit(limiteHistorico)
                 .map(item -> resposta(item.atendimento(), sessao))
                 .toList();
-        long realizados = itens.stream().filter(item -> !item.cancelado() && !item.futuro()).count();
-        long cancelados = itens.stream().filter(ItemPainel::cancelado).count();
+        long realizados = contarComStatus(todos, AtendimentoStatus.REALIZADO);
+        long faltas = contarComStatus(todos, AtendimentoStatus.NAO_COMPARECEU);
+        long pendentes = todos.stream().filter(a -> a.pendenteDeRegistro(agora)).count();
+        long cancelados = contarComStatus(todos, AtendimentoStatus.CANCELADO);
         Resposta proximo = proximos.isEmpty() ? null : proximos.get(0);
         return new PainelResposta(agora, dados, proximo, proximos, historico,
-                new ResumoPainel(ativosFuturos.size(), realizados, cancelados));
+                new ResumoPainel(ativosFuturos.size(), realizados, faltas, pendentes, cancelados));
+    }
+
+    private static long contarComStatus(List<Atendimento> todos, AtendimentoStatus status) {
+        return todos.stream().filter(a -> a.getStatus() == status).count();
     }
 
     /**
