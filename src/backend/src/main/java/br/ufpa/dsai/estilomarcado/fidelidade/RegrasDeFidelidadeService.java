@@ -106,6 +106,17 @@ public class RegrasDeFidelidadeService {
         return resposta(estabelecimentoId, buscar(estabelecimentoId, numero), clock.instant());
     }
 
+    /** Versao que valia (ou valera) no instante; agora quando omitido. */
+    @Transactional(readOnly = true)
+    public VersaoDeRegraResponse vigente(Long estabelecimentoId, Instant em) {
+        acesso.exigirEquipe(estabelecimentoId);
+        Instant agora = clock.instant();
+        Instant instante = em == null ? agora : em;
+        VersaoDeRegra versao = versoes.vigenteEm(estabelecimentoId, instante)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("nenhuma versao vigente em " + instante));
+        return resposta(estabelecimentoId, versao, agora);
+    }
+
     private VersaoDeRegra buscar(Long estabelecimentoId, int numero) {
         return versoes.findByEstabelecimentoIdAndNumero(estabelecimentoId, numero)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("versao " + numero + " nao encontrada"));

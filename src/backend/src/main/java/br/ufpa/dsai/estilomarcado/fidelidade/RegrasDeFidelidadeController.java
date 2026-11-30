@@ -1,5 +1,6 @@
 package br.ufpa.dsai.estilomarcado.fidelidade;
 
+import java.time.Instant;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,6 +28,13 @@ public class RegrasDeFidelidadeController {
     @GetMapping("/regras")
     public List<VersaoDeRegraResponse> historico(@PathVariable Long estabelecimentoId) {
         return regras.historico(estabelecimentoId);
+    }
+
+    /** Versao vigente no instante {@code em} (ISO-8601), ou agora. */
+    @GetMapping("/regras/vigente")
+    public VersaoDeRegraResponse vigente(@PathVariable Long estabelecimentoId,
+                                         @RequestParam(required = false) Instant em) {
+        return regras.vigente(estabelecimentoId, em);
     }
 
     @GetMapping("/regras/{numero:\\d+}")
