@@ -151,3 +151,26 @@ test('prazo de correção é mostrado no fuso da filial', () => {
   assert.equal(textoPrazoCorrecao(null, 'America/Sao_Paulo'), '');
   assert.equal(textoPrazoCorrecao('invalida', 'America/Sao_Paulo'), '');
 });
+
+test('resposta da API atualiza o item da agenda sem perder os outros campos', () => {
+  const { aplicarRegistro } = carregarTs('src/app/comparecimento-acoes.ts');
+  const daAgenda = { id: 7, inicio: '2026-10-05T10:00:00', servico: 'Corte', cliente: 'Joana',
+    status: 'CONFIRMADO', pendenteRegistro: true, registradoEm: null, observacao: null, corrigivelAte: null };
+  const resposta = { id: 7, status: 'REALIZADO', pendenteRegistro: false, registradoEm: '2026-10-05T13:20:00Z',
+    observacao: 'pontual', corrigivelAte: '2026-10-07T13:20:00Z', servicoNome: 'Outro nome' };
+  assert.deepEqual(aplicarRegistro(daAgenda, resposta), { ...daAgenda, status: 'REALIZADO',
+    pendenteRegistro: false, registradoEm: '2026-10-05T13:20:00Z', observacao: 'pontual',
+    corrigivelAte: '2026-10-07T13:20:00Z' });
+  assert.equal(daAgenda.status, 'CONFIRMADO');
+});
+
+test('resposta de outro atendimento não altera o item', () => {
+  const { aplicarRegistro, aplicarRegistroNaLista } = carregarTs('src/app/comparecimento-acoes.ts');
+  const a = { id: 1, status: 'AGENDADO', pendenteRegistro: true };
+  const b = { id: 2, status: 'AGENDADO', pendenteRegistro: true };
+  assert.equal(aplicarRegistro(a, { id: 2, status: 'REALIZADO' }), a);
+  const lista = aplicarRegistroNaLista([a, b], { id: 2, status: 'NAO_COMPARECEU' });
+  assert.equal(lista[0], a);
+  assert.deepEqual(lista[1], { id: 2, status: 'NAO_COMPARECEU', pendenteRegistro: false,
+    registradoEm: null, observacao: null, corrigivelAte: null });
+});

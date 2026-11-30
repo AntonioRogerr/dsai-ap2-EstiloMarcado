@@ -3,7 +3,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AgendaItem, AgendaProfissionalApi } from './agenda-profissional.service';
 import { AuthService, MeuPerfil } from './auth.service';
-import { nomeStatus } from './comparecimento-acoes';
+import { AcoesComparecimentoComponent } from './acoes-comparecimento.component';
+import { Agendamento } from './agendamento.service';
+import { aplicarRegistro, aplicarRegistroNaLista, classeSituacao, nomeSituacao } from './comparecimento-acoes';
+import { Desfecho } from './comparecimento-controle';
 import { CalendarioAgendaComponent, VisaoAgenda } from './calendario-agenda.component';
 import { EstadoListaComponent } from './estado-lista.component';
 import { classificarLista, orientacaoVazia } from './estados-interface';
@@ -65,7 +68,7 @@ export class MinhaFilialComponent implements OnInit {
 
 @Component({
   standalone: true,
-  imports: [UiIconComponent, CalendarioAgendaComponent, EstadoListaComponent, RouterLink],
+  imports: [UiIconComponent, CalendarioAgendaComponent, EstadoListaComponent, RouterLink, AcoesComparecimentoComponent],
   template: `
     <section class="page-stack">
       <div class="page-heading"><p class="eyebrow">Área profissional</p><h1>Minha agenda</h1>
@@ -101,7 +104,10 @@ export class MinhaFilialComponent implements OnInit {
                 <div class="agenda-time"><app-icon name="clock" />
                   <strong>{{ item.inicio.slice(11, 16) }}–{{ item.fim.slice(11, 16) }}</strong></div>
                 <div><h3>{{ item.servico }}</h3><p>{{ item.cliente }}</p></div>
-                <span class="status-chip">{{ nomeStatus(item.status) }}</span>
+                <span [class]="'status-chip ' + classeSituacao(item)">{{ nomeSituacao(item) }}</span>
+                @if (item.pendenteRegistro) {
+                  <button class="button ghost small" type="button" (click)="abrirItem(item)">Registrar</button>
+                }
               </article>
             }
           </div>
@@ -109,13 +115,15 @@ export class MinhaFilialComponent implements OnInit {
         }
         <p class="muted-copy">Horários no fuso da filial: {{ formatarFuso(fuso(), dia()) }}.</p>
         @if (itemSelecionado(); as item) {
-          <div class="content-card" role="status">
+          <div class="content-card" aria-live="polite">
             <h3>Atendimento #{{ item.id }}</h3>
             <p><strong>{{ item.servico }}</strong> · {{ item.cliente }}</p>
             <p>{{ item.inicio.slice(0, 10).split('-').reverse().join('/') }}
               · {{ item.inicio.slice(11, 16) }}–{{ item.fim.slice(11, 16) }}
               ({{ formatarFuso(fuso(), item.inicio) }})</p>
-            <span class="status-chip">{{ nomeStatus(item.status) }}</span>
+            <span [class]="'status-chip ' + classeSituacao(item)">{{ nomeSituacao(item) }}</span>
+            @if (item.observacao) { <p class="muted-copy">Observação: {{ item.observacao }}</p> }
+            <app-acoes-comparecimento [item]="item" [fuso]="fuso()" (concluido)="aoRegistrar($event)" />
           </div>
         }
       </article>
@@ -199,7 +207,19 @@ export class AgendaProfissionalComponent implements OnInit {
       month: 'long', year: 'numeric' }).format(new Date(`${this.dia()}T12:00:00`)));
   }
 
-  readonly nomeStatus = nomeStatus;
+  readonly nomeSituacao = nomeSituacao;
+  readonly classeSituacao = classeSituacao;
+
+  /** Aplica o resultado gravado na agenda e no detalhe; recarrega se a agenda mudou no servidor. */
+  aoRegistrar(desfecho: Desfecho<Agendamento>): void {
+    const atualizado = desfecho.atualizado;
+    if (atualizado) {
+      this.itens.update(itens => aplicarRegistroNaLista(itens, atualizado));
+      const selecionado = this.itemSelecionado();
+      if (selecionado) { this.itemSelecionado.set(aplicarRegistro(selecionado, atualizado)); }
+    }
+    if (desfecho.recarregar) { this.recarregar(); }
+  }
 
   private atualizarUrl(): void {
     void this.router.navigate([], {
