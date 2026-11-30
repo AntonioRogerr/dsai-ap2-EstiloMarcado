@@ -2,7 +2,10 @@ import { CommonModule } from '@angular/common';
 import { Component, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AcoesComparecimentoComponent } from './acoes-comparecimento.component';
 import { Agendamento, AgendamentoApi } from './agendamento.service';
+import { aplicarRegistroNaLista, classeSituacao, mostraComparecimento, nomeSituacao } from './comparecimento-acoes';
+import { Desfecho } from './comparecimento-controle';
 import { AuthService } from './auth.service';
 import { formatarData } from './data-apresentacao';
 import { EstadoListaComponent } from './estado-lista.component';
@@ -13,11 +16,11 @@ import { UiIconComponent } from './ui-icon.component';
 
 @Component({
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, UiIconComponent, EstadoListaComponent],
+  imports: [CommonModule, FormsModule, RouterLink, UiIconComponent, EstadoListaComponent, AcoesComparecimentoComponent],
   template: `
     <section class="page-stack">
       <div class="page-heading"><p class="eyebrow">Recepção</p><h1>Agenda da filial</h1>
-        <p>Confirme atendimentos e organize novos horários.</p></div>
+        <p>Confirme atendimentos, registre quem compareceu e organize novos horários.</p></div>
       @if (erro()) { <p class="notice error" role="alert">{{ erro() }}</p> }
       @if (sucesso()) { <p class="notice success" role="status">{{ sucesso() }}</p> }
       <section id="atendimentos" class="surface-panel section-card">
@@ -71,7 +74,8 @@ import { UiIconComponent } from './ui-icon.component';
             <article>
               <div><strong>{{ item.inicio.slice(11,16) }} · {{ item.servicoNome }}</strong>
                 <small>Cliente #{{ item.clienteId }} · {{ nomeProfissional(item.profissionalId) }}</small>
-                <small>{{ item.status }} · {{ item.precoAcordado | currency:'BRL' }}</small>
+                <small><span [class]="'status-chip ' + classeSituacao(item)">{{ nomeSituacao(item) }}</span>
+                  · {{ item.precoAcordado | currency:'BRL' }}</small>
                 <a class="text-link" [routerLink]="['/agendamentos', item.id, 'historico']">Ver histórico</a>
               </div>
               @if (item.status !== 'CANCELADO' && item.inicio > agoraLocal(item.fusoHorario)) {
@@ -85,6 +89,9 @@ import { UiIconComponent } from './ui-icon.component';
                   <button class="button ghost" type="button" [disabled]="enviando()"
                     (click)="cancelar(item)">Cancelar</button>
                 </div>
+              }
+              @if (mostraComparecimento(item)) {
+                <app-acoes-comparecimento [item]="item" [fuso]="item.fusoHorario" (concluido)="aoRegistrar($event)" />
               }
             </article>
           }
@@ -181,6 +188,17 @@ export class AgendaOperacionalComponent implements OnInit {
   clienteTelefone = '';
   private chaveCriacao = crypto.randomUUID();
   private pedidoDaChave = '';
+
+  readonly nomeSituacao = nomeSituacao;
+  readonly classeSituacao = classeSituacao;
+  readonly mostraComparecimento = mostraComparecimento;
+
+  /** Aplica o resultado gravado na lista do dia; recarrega se a agenda mudou no servidor. */
+  aoRegistrar(desfecho: Desfecho<Agendamento>): void {
+    const atualizado = desfecho.atualizado;
+    if (atualizado) { this.itens.update(itens => aplicarRegistroNaLista(itens, atualizado)); }
+    if (desfecho.recarregar) { this.carregar(); }
+  }
 
   private unidadeId(): number { return this.auth.sessao()?.unidadeId ?? 0; }
   agoraLocal(fuso: string): string {

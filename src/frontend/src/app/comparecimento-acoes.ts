@@ -63,6 +63,15 @@ export function acoesComparecimento(item: SituacaoAtendimento, agora: Date): Aco
   };
 }
 
+/**
+ * A lista mostra o bloco de comparecimento para quem precisa de registro ou já
+ * tem resultado (para corrigir ou ver o prazo). Reservas futuras e canceladas
+ * ficam só com as ações de confirmação, reagendamento e cancelamento.
+ */
+export function mostraComparecimento(item: SituacaoAtendimento): boolean {
+  return ehResultado(item.status) || (item.pendenteRegistro === true && item.status !== 'CANCELADO');
+}
+
 const NOMES_STATUS: Record<string, string> = {
   AGENDADO: 'Agendado',
   CONFIRMADO: 'Confirmado',
