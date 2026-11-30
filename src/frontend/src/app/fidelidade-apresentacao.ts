@@ -219,3 +219,21 @@ export function parPadraoDeComparacao(numeros: number[]): { de: number; para: nu
   const ordenados = [...numeros].sort((a, b) => a - b);
   return ordenados.length < 2 ? null : { de: ordenados[ordenados.length - 2], para: ordenados[ordenados.length - 1] };
 }
+
+/**
+ * Parcela dos atendimentos de cada dia que pontuam com a proposta, para o
+ * gráfico de colunas; dia sem atendimento fica sem valor.
+ */
+export function pontosDoImpactoPorDia(impacto: ImpactoDaProposta): { rotulo: string; valor: number | null }[] {
+  return impacto.porDia.map(dia => ({
+    rotulo: `${dia.data.slice(8, 10)}/${dia.data.slice(5, 7)}`,
+    valor: dia.numeros.atendimentos > 0
+      ? (dia.numeros.atendimentos - dia.numeros.semPontosProposta) / dia.numeros.atendimentos : null
+  }));
+}
+
+/** Só os dias com atendimento, do mais recente ao mais antigo, para a tabela. */
+export function diasComAtendimentos(impacto: ImpactoDaProposta): { data: string; numeros: NumerosDoImpacto }[] {
+  return impacto.porDia.filter(dia => dia.numeros.atendimentos > 0).reverse()
+    .map(dia => ({ data: `${dia.data.slice(8, 10)}/${dia.data.slice(5, 7)}/${dia.data.slice(0, 4)}`, numeros: dia.numeros }));
+}

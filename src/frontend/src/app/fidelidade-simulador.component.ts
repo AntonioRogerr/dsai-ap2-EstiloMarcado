@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CartaoDoImpacto, ImpactoDaProposta, ResultadoDaSimulacao, cartoesDoImpacto, diferencaComSinal,
-  explicacaoDoResultado, mensagemDaApi, pedidoDeSimulacao, periodoPadraoDoImpacto, pontos, rotuloDaLinha }
-  from './fidelidade-apresentacao';
+import { CartaoDoImpacto, ImpactoDaProposta, ResultadoDaSimulacao, cartoesDoImpacto, diasComAtendimentos,
+  diferencaComSinal, explicacaoDoResultado, mensagemDaApi, pedidoDeSimulacao, periodoPadraoDoImpacto, pontos,
+  pontosDoImpactoPorDia, rotuloDaLinha } from './fidelidade-apresentacao';
+import { GraficoBarrasComponent } from './grafico-barras.component';
 import { OpcaoDoCatalogo, PropostaDeRegra } from './fidelidade-regras';
 import { FidelidadeRegrasApi, VariacaoParaBonus } from './fidelidade-regras.service';
 
@@ -11,7 +12,7 @@ import { FidelidadeRegrasApi, VariacaoParaBonus } from './fidelidade-regras.serv
  * atendimentos realizados de um período. Nada é gravado.
  */
 @Component({
-  selector: 'app-fidelidade-simulador', standalone: true, imports: [FormsModule],
+  selector: 'app-fidelidade-simulador', standalone: true, imports: [FormsModule, GraficoBarrasComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .tabela-impacto { overflow-x: auto; }
@@ -85,6 +86,20 @@ import { FidelidadeRegrasApi, VariacaoParaBonus } from './fidelidade-regras.serv
             </table></div>
           }
         }
+        @if (i.total.atendimentos > 0) {
+          <app-grafico-barras titulo="Atendimentos que pontuam com a proposta, por dia" [pontos]="pontosPorDia(i)" />
+          <div class="tabela-impacto"><table>
+            <caption class="status">Por dia</caption>
+            <thead><tr><th scope="col">Dia</th><th scope="col">Atendimentos</th><th scope="col">Hoje</th>
+              <th scope="col">Proposta</th><th scope="col">Diferença</th></tr></thead>
+            <tbody>
+              @for (d of dias(i); track d.data) {
+                <tr><td>{{ d.data }}</td><td>{{ d.numeros.atendimentos }}</td><td>{{ d.numeros.atual }}</td>
+                  <td>{{ d.numeros.proposta }}</td><td>{{ diferenca(d.numeros.diferenca) }}</td></tr>
+              }
+            </tbody>
+          </table></div>
+        }
       }
     </section>`
 })
@@ -115,6 +130,8 @@ export class FidelidadeSimuladorComponent {
   readonly rotulo = rotuloDaLinha;
   readonly explicacao = explicacaoDoResultado;
   readonly diferenca = diferencaComSinal;
+  readonly pontosPorDia = pontosDoImpactoPorDia;
+  readonly dias = diasComAtendimentos;
 
   trocarServico(): void {
     this.variacaoId = null;
