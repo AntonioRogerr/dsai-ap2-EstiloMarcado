@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 
+import br.ufpa.dsai.estilomarcado.agendamento.PrazoDeCorrecao;
 import br.ufpa.dsai.estilomarcado.agendamento.repository.AtendimentoRepository;
 import br.ufpa.dsai.estilomarcado.autenticacao.model.PerfilUsuario;
 import br.ufpa.dsai.estilomarcado.autenticacao.security.UsuarioAtual;
@@ -24,14 +25,16 @@ public class PainelProfissionalService {
     private final ProfissionalRepository profissionalRepository;
     private final UsuarioAtual usuarioAtual;
     private final Clock clock;
+    private final PrazoDeCorrecao prazoCorrecao;
 
     public PainelProfissionalService(AtendimentoRepository atendimentoRepository,
                                     ProfissionalRepository profissionalRepository,
-                                    UsuarioAtual usuarioAtual, Clock clock) {
+                                    UsuarioAtual usuarioAtual, Clock clock, PrazoDeCorrecao prazoCorrecao) {
         this.atendimentoRepository = atendimentoRepository;
         this.profissionalRepository = profissionalRepository;
         this.usuarioAtual = usuarioAtual;
         this.clock = clock;
+        this.prazoCorrecao = prazoCorrecao;
     }
 
     @Transactional(readOnly = true)
@@ -85,7 +88,8 @@ public class PainelProfissionalService {
                 .findByProfissionalIdAndInicioGreaterThanEqualAndInicioLessThanOrderByInicioAscIdAsc(
                         profissionalId, de.atStartOfDay(), ate.plusDays(1).atStartOfDay())
                 .stream()
-                .map(atendimento -> AgendaAtendimentoResponse.from(atendimento, clock.instant()))
+                .map(atendimento -> AgendaAtendimentoResponse.from(atendimento, clock.instant(),
+                        prazoCorrecao.corrigivelAte(atendimento)))
                 .toList();
     }
 }
