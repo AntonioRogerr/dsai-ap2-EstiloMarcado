@@ -5,7 +5,7 @@ const { carregarTs } = require('./carregar-ts.cjs');
 const {
   dataIso, validarPeriodo, atalhosDePeriodo, filtrosDaUrl, parametrosDosFiltros, formatarTaxa,
   avisoCobertura, cartoesDoTotal, relatorioVazio, ordenarLinhas, rotuloFaixa, larguraBarra,
-  rotuloUltimaFalta, nomeArquivoCsv, nomeDoAnexo
+  rotuloUltimaFalta, nomeArquivoCsv, nomeDoAnexo, salvarArquivo
 } = carregarTs('src/app/relatorio-comparecimento.ts');
 
 /** Quinta, 15/10/2026, no meio do dia local. */
@@ -189,4 +189,29 @@ test('nome do anexo vem do cabeçalho e rejeita caminhos', () => {
   assert.equal(nomeDoAnexo('attachment; filename=simples.csv', 'r.csv'), 'simples.csv');
   assert.equal(nomeDoAnexo('attachment; filename="../../x.csv"', 'r.csv'), 'r.csv');
   assert.equal(nomeDoAnexo(null, 'r.csv'), 'r.csv');
+});
+
+test('salvar arquivo clica num link temporário e libera a URL depois', async () => {
+  const eventos = [];
+  const link = {
+    click: () => eventos.push(`click ${link.download} ${link.href}`),
+    remove: () => eventos.push('remove')
+  };
+  const documento = {
+    createElement: tipo => { eventos.push(`create ${tipo}`); return link; },
+    body: { appendChild: elemento => eventos.push(elemento === link ? 'append' : 'outro') }
+  };
+  const criar = URL.createObjectURL;
+  const revogar = URL.revokeObjectURL;
+  URL.createObjectURL = () => 'blob:relatorio';
+  URL.revokeObjectURL = url => eventos.push(`revoke ${url}`);
+  try {
+    salvarArquivo({ nome: 'comparecimento.csv', conteudo: new Blob(['a;b']) }, documento);
+    assert.deepEqual(eventos, ['create a', 'append', 'click comparecimento.csv blob:relatorio', 'remove']);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    assert.equal(eventos.at(-1), 'revoke blob:relatorio');
+  } finally {
+    URL.createObjectURL = criar;
+    URL.revokeObjectURL = revogar;
+  }
 });
