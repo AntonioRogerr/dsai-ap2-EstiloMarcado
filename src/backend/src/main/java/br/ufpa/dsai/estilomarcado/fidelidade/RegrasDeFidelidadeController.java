@@ -64,6 +64,12 @@ public class RegrasDeFidelidadeController {
         return regras.vigente(estabelecimentoId, em);
     }
 
+    @GetMapping("/regras/{de:\\d+}/comparacao/{para:\\d+}")
+    public ComparacaoDeVersoes.Comparacao comparar(@PathVariable Long estabelecimentoId, @PathVariable int de,
+                                                   @PathVariable int para) {
+        return regras.comparar(estabelecimentoId, de, para);
+    }
+
     @GetMapping("/regras/{numero:\\d+}")
     public VersaoDeRegraResponse versao(@PathVariable Long estabelecimentoId, @PathVariable int numero) {
         return regras.versao(estabelecimentoId, numero);
