@@ -201,3 +201,26 @@ test('par padrão da comparação são as duas últimas versões', () => {
   assert.equal(parPadraoDeComparacao([1]), null);
   assert.equal(parPadraoDeComparacao([]), null);
 });
+
+const impactoDeTresDias = () => ({
+  de: '2026-10-05', ate: '2026-10-07', total: numeros(), porFilial: [], porServico: [],
+  porDia: [
+    { data: '2026-10-05', numeros: numeros({ atendimentos: 4, atual: 40, proposta: 9, semPontosProposta: 1 }) },
+    { data: '2026-10-06', numeros: numeros() },
+    { data: '2026-10-07', numeros: numeros({ atendimentos: 2, atual: 20, proposta: 0, semPontosProposta: 2 }) }
+  ]
+});
+
+test('gráfico do impacto mostra a parcela que pontua com a proposta em cada dia', () => {
+  const { pontosDoImpactoPorDia } = carregarTs('src/app/fidelidade-apresentacao.ts');
+  assert.deepEqual(pontosDoImpactoPorDia(impactoDeTresDias()), [
+    { rotulo: '05/10', valor: 0.75 }, { rotulo: '06/10', valor: null }, { rotulo: '07/10', valor: 0 }
+  ]);
+});
+
+test('tabela do impacto por dia tem só os dias com atendimento, do mais recente', () => {
+  const { diasComAtendimentos } = carregarTs('src/app/fidelidade-apresentacao.ts');
+  const dias = diasComAtendimentos(impactoDeTresDias());
+  assert.deepEqual(dias.map(d => d.data), ['07/10/2026', '05/10/2026']);
+  assert.equal(dias[1].numeros.proposta, 9);
+});
