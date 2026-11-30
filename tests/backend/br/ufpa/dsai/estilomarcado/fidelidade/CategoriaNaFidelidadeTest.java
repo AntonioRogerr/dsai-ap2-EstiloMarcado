@@ -1,5 +1,6 @@
 package br.ufpa.dsai.estilomarcado.fidelidade;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -52,6 +53,15 @@ class CategoriaNaFidelidadeTest extends CenarioDeFidelidade {
                 .andExpect(jsonPath("$.bonus[0].servicoId").doesNotExist());
         jdbc.update("update categoria_servico set nome = 'Cabelos' where id = ?", cabelo);
         historico(centro.admin(), centro).andExpect(jsonPath("$[0].bonus[0].categoriaNome").value("Cabelo"));
+    }
+
+    @Test
+    void resumoPublicoMostraOBonusDaCategoriaSemSessao() throws Exception {
+        publicar(centro.admin(), centro, regraComCategoria(cabelo)).andExpect(status().isCreated());
+        mvc.perform(get(BASE + "/publica", estabelecimento(centro))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.bonus[0].categoriaNome").value("Cabelo"))
+                .andExpect(jsonPath("$.bonus[0].pontos").value(4))
+                .andExpect(jsonPath("$.bonus[0].servicoNome").doesNotExist());
     }
 
     @Test
