@@ -82,3 +82,16 @@ export function propostaDoFormulario(f: FormularioDeRegra): PropostaDeRegra {
   }
   return proposta;
 }
+
+export interface OpcaoDeServico { id: number; nome: string; }
+
+/**
+ * Serviços de todas as filiais para escolher o alvo de um bônus, em ordem
+ * alfabética. Com mais de uma filial, o nome leva a filial entre parênteses.
+ */
+export function opcoesDeServico(filiais: { nome: string; servicos: { id: number; nome: string }[] }[]): OpcaoDeServico[] {
+  const variasFiliais = filiais.length > 1;
+  return filiais
+    .flatMap(f => f.servicos.map(s => ({ id: s.id, nome: variasFiliais ? `${s.nome} (${f.nome})` : s.nome })))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.id - b.id);
+}

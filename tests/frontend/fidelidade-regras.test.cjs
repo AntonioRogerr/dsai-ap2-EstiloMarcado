@@ -72,3 +72,18 @@ test('proposta de pausa leva só início e motivo', () => {
   assert.deepEqual(propostaDoFormulario(formulario({ programaAtivo: false, motivo: 'Reforma', limitePorAtendimento: 9,
     bonus: [{ servicoId: 4, variacaoId: null, pontos: 5 }] })), { programaAtivo: false, motivo: 'Reforma' });
 });
+
+test('opções de serviço de uma filial só com o nome, em ordem alfabética', () => {
+  const { opcoesDeServico } = carregarTs('src/app/fidelidade-regras.ts');
+  assert.deepEqual(opcoesDeServico([{ nome: 'Centro', servicos: [{ id: 2, nome: 'Escova' }, { id: 1, nome: 'Corte' }] }]),
+    [{ id: 1, nome: 'Corte' }, { id: 2, nome: 'Escova' }]);
+});
+
+test('opções de serviço de várias filiais levam a filial no nome', () => {
+  const { opcoesDeServico } = carregarTs('src/app/fidelidade-regras.ts');
+  assert.deepEqual(opcoesDeServico([
+    { nome: 'Centro', servicos: [{ id: 1, nome: 'Corte' }] },
+    { nome: 'Bairro', servicos: [{ id: 7, nome: 'Corte' }, { id: 8, nome: 'Barba' }] },
+    { nome: 'Vazia', servicos: [] }
+  ]), [{ id: 8, nome: 'Barba (Bairro)' }, { id: 7, nome: 'Corte (Bairro)' }, { id: 1, nome: 'Corte (Centro)' }]);
+});
