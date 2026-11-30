@@ -3,6 +3,7 @@ package br.ufpa.dsai.estilomarcado.fidelidade;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,5 +38,11 @@ public class RegrasDeFidelidadeController {
     public VersaoDeRegraResponse publicar(@PathVariable Long estabelecimentoId,
                                           @RequestBody PropostaDeRegra proposta) {
         return regras.publicar(estabelecimentoId, proposta);
+    }
+
+    /** Cancela uma versao programada; a resposta e a versao com a situacao CANCELADA. */
+    @DeleteMapping("/regras/{numero:\\d+}")
+    public VersaoDeRegraResponse cancelar(@PathVariable Long estabelecimentoId, @PathVariable int numero) {
+        return regras.cancelar(estabelecimentoId, numero);
     }
 }
