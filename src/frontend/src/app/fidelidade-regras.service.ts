@@ -1,14 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, switchMap } from 'rxjs';
-import { ImpactoDaProposta, ResultadoDaSimulacao } from './fidelidade-apresentacao';
+import { ImpactoDaProposta, PedidoDeSimulacao, ResultadoDaSimulacao } from './fidelidade-apresentacao';
 import { PropostaDeRegra, VersaoDeRegra } from './fidelidade-regras';
 
 export interface VariacaoParaBonus { id: number; nome: string; }
-
-export interface PedidoDeSimulacao {
-  servicoId: number; variacaoId?: number; preco: number; instante?: string; proposta?: PropostaDeRegra;
-}
 
 /** Chamadas das regras de fidelidade de um estabelecimento. */
 @Injectable({ providedIn: 'root' })

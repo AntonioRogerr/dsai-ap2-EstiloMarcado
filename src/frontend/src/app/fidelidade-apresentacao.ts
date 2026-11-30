@@ -2,7 +2,7 @@
  * Textos da tela de regras de fidelidade: resumo da regra, situação, vigência,
  * linhas da simulação e cartões do impacto. Sem Angular.
  */
-import { BonusDaVersao, Situacao, VersaoDeRegra } from './fidelidade-regras';
+import { BonusDaVersao, PropostaDeRegra, Situacao, VersaoDeRegra, instanteLocal } from './fidelidade-regras';
 
 export type TipoDeLinha = 'ATENDIMENTO' | 'VALOR' | 'BONUS_SERVICO' | 'BONUS_VARIACAO';
 export type MotivoDosPontos = 'PONTUADO' | 'SEM_PONTOS' | 'NAO_REALIZADO' | 'SEM_REGRA' | 'PROGRAMA_PAUSADO';
@@ -149,4 +149,35 @@ export function periodoPadraoDoImpacto(hoje: Date): { de: string; ate: string } 
   const ate = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 1);
   const de = new Date(ate.getFullYear(), ate.getMonth(), ate.getDate() - 29);
   return { de: iso(de), ate: iso(ate) };
+}
+
+/** Mensagem que a API mandou no corpo do erro, ou a mensagem padrão da tela. */
+export function mensagemDaApi(erro: unknown, padrao: string): string {
+  const corpo = (erro as { error?: { mensagem?: unknown } } | null)?.error;
+  return typeof corpo?.mensagem === 'string' && corpo.mensagem.trim() ? corpo.mensagem : padrao;
+}
+
+export interface CamposDaSimulacao {
+  servicoId: number | null; variacaoId: number | null; preco: number | null; quando: string; usarProposta: boolean;
+}
+
+export interface PedidoDeSimulacao {
+  servicoId: number; variacaoId?: number; preco: number; instante?: string; proposta?: PropostaDeRegra;
+}
+
+/**
+ * Corpo da simulação a partir dos campos da tela, ou null sem serviço ou
+ * preço válido. Data vazia simula agora; a proposta só vai quando escolhida.
+ */
+export function pedidoDeSimulacao(campos: CamposDaSimulacao, proposta: PropostaDeRegra | null): PedidoDeSimulacao | null {
+  if (!campos.servicoId || campos.preco === null || Number.isNaN(campos.preco) || campos.preco < 0) { return null; }
+  const pedido: PedidoDeSimulacao = { servicoId: campos.servicoId, preco: campos.preco };
+  if (campos.variacaoId) { pedido.variacaoId = campos.variacaoId; }
+  const instante = instanteLocal(campos.quando);
+  if (instante) { pedido.instante = instante; }
+  if (campos.usarProposta && proposta) {
+    const { vigenteDesde, motivo, ...regra } = proposta;
+    pedido.proposta = regra;
+  }
+  return pedido;
 }

@@ -128,3 +128,39 @@ test('período padrão do impacto são os 30 dias até ontem', () => {
   assert.deepEqual(periodoPadraoDoImpacto(new Date(2026, 10, 30, 15, 0)), { de: '2026-10-31', ate: '2026-11-29' });
   assert.deepEqual(periodoPadraoDoImpacto(new Date(2026, 2, 1, 8, 0)), { de: '2026-01-30', ate: '2026-02-28' });
 });
+
+test('mensagem da API ou a padrão da tela', () => {
+  const { mensagemDaApi } = carregarTs('src/app/fidelidade-apresentacao.ts');
+  assert.equal(mensagemDaApi({ error: { mensagem: 'ja existe uma versao' } }, 'Falhou.'), 'ja existe uma versao');
+  assert.equal(mensagemDaApi({ error: { mensagem: '  ' } }, 'Falhou.'), 'Falhou.');
+  assert.equal(mensagemDaApi({ error: 'texto' }, 'Falhou.'), 'Falhou.');
+  assert.equal(mensagemDaApi(null, 'Falhou.'), 'Falhou.');
+});
+
+test('pedido de simulação exige serviço e preço não negativo', () => {
+  const { pedidoDeSimulacao } = carregarTs('src/app/fidelidade-apresentacao.ts');
+  const campos = { servicoId: 4, variacaoId: null, preco: 50, quando: '', usarProposta: false };
+  assert.equal(pedidoDeSimulacao({ ...campos, servicoId: null }, null), null);
+  assert.equal(pedidoDeSimulacao({ ...campos, preco: null }, null), null);
+  assert.equal(pedidoDeSimulacao({ ...campos, preco: -1 }, null), null);
+  assert.deepEqual(pedidoDeSimulacao({ ...campos, preco: 0 }, null), { servicoId: 4, preco: 0 });
+});
+
+test('pedido de simulação com variação, data local e proposta sem início nem motivo', () => {
+  const { pedidoDeSimulacao } = carregarTs('src/app/fidelidade-apresentacao.ts');
+  const proposta = { programaAtivo: true, pontosPorAtendimento: 5, vigenteDesde: '2026-12-01T03:00:00.000Z',
+    motivo: 'Natal' };
+  assert.deepEqual(pedidoDeSimulacao({ servicoId: 4, variacaoId: 9, preco: 80, quando: '2026-12-10T10:00',
+    usarProposta: true }, proposta), {
+    servicoId: 4, variacaoId: 9, preco: 80, instante: new Date(2026, 11, 10, 10, 0).toISOString(),
+    proposta: { programaAtivo: true, pontosPorAtendimento: 5 }
+  });
+});
+
+test('pedido de simulação ignora a proposta quando não escolhida ou inválida', () => {
+  const { pedidoDeSimulacao } = carregarTs('src/app/fidelidade-apresentacao.ts');
+  const campos = { servicoId: 4, variacaoId: null, preco: 50, quando: '', usarProposta: true };
+  assert.deepEqual(pedidoDeSimulacao(campos, null), { servicoId: 4, preco: 50 });
+  assert.deepEqual(pedidoDeSimulacao({ ...campos, usarProposta: false }, { programaAtivo: false }),
+    { servicoId: 4, preco: 50 });
+});
