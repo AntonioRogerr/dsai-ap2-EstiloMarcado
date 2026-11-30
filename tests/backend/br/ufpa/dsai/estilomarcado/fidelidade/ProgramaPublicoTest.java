@@ -86,6 +86,15 @@ class ProgramaPublicoTest extends CenarioDeFidelidade {
     }
 
     @Test
+    void semSessaoOResumoAbreMasAsRegrasDaEquipeNao() throws Exception {
+        publicar(centro.admin(), centro, "{\"pontosPorAtendimento\": 10}").andExpect(status().isCreated());
+        mvc.perform(get(BASE + "/publica", estabelecimento(centro))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.pontosPorAtendimento").value(10));
+        mvc.perform(get(BASE + "/regras", estabelecimento(centro))).andExpect(status().isUnauthorized());
+        mvc.perform(get(BASE + "/regras/vigente", estabelecimento(centro))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void umaFilialAtivaBastaParaOProgramaSerPublico() throws Exception {
         jdbc.update("update unidade set ativa = false where id = ?", centro.unidade().getId());
         publica(centro).andExpect(status().isOk()).andExpect(jsonPath("$.estabelecimentoNome").value("Centro"));
