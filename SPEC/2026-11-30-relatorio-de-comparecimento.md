@@ -15,6 +15,7 @@ filial consegue medir o comparecimento de verdade. Este relatório responde:
 - qual a taxa de comparecimento e de faltas da filial em um período;
 - como essa taxa se distribui por profissional, por serviço e ao longo do
   tempo (dia, semana ou mês);
+- em que dias da semana e horários os clientes mais faltam;
 - quais clientes faltam com frequência;
 - e permite levar esses números para uma planilha (CSV).
 
@@ -81,6 +82,18 @@ Pendentes, futuros e cancelados não entram nas taxas.
   catálogo, em ordem alfabética. Renomear o serviço não divide o histórico em
   duas linhas.
 
+### Quando os clientes faltam
+
+- **Por dia da semana:** sete linhas, de segunda a domingo, sempre presentes
+  (zeradas quando não há atendimento), pelo dia local do início.
+- **Por horário:** uma linha por hora cheia do início local (`09h` conta de
+  09:00 a 09:59) com algum atendimento no recorte, em ordem de hora.
+- As duas visões usam as mesmas contagens, taxas e filtros das outras.
+- **Momento crítico:** a tela destaca o dia da semana e o horário com a maior
+  taxa de faltas, considerando só linhas com pelo menos 3 atendimentos
+  registrados (menos que isso é ruído). Empate: mais faltas, depois o primeiro
+  da ordem. Sem linha elegível, não há destaque.
+
 ### Clientes com faltas recorrentes
 
 - Clientes com `faltas >= minimoFaltas` no período e nos filtros.
@@ -93,8 +106,8 @@ Pendentes, futuros e cancelados não entram nas taxas.
 
 ### Exportação CSV
 
-- Uma visão por arquivo: `PROFISSIONAL`, `SERVICO`, `PERIODO` ou
-  `FALTAS_RECORRENTES`, com os mesmos filtros e as mesmas regras do JSON.
+- Uma visão por arquivo: `PROFISSIONAL`, `SERVICO`, `PERIODO`,
+  `DIA_DA_SEMANA`, `HORARIO` ou `FALTAS_RECORRENTES`, com os mesmos filtros e as mesmas regras do JSON.
 - UTF-8 com BOM, separador `;`, linhas terminadas em CRLF, cabeçalho em
   português. Taxas em percentual com vírgula decimal e uma casa (`87,5`);
   taxa nula vira célula vazia.
@@ -118,7 +131,7 @@ Pendentes, futuros e cancelados não entram nas taxas.
 
 | Método e caminho | Quem | Resposta |
 |---|---|---|
-| `GET /api/unidades/{id}/relatorios/comparecimento?de&ate&agrupamento&servicoId&profissionalId` | admin, recepção | `{geradoEm, unidadeId, fusoHorario, de, ate, agrupamento, servicoId, profissionalId, total, porProfissional, porServico, porPeriodo}` |
+| `GET /api/unidades/{id}/relatorios/comparecimento?de&ate&agrupamento&servicoId&profissionalId` | admin, recepção | `{geradoEm, unidadeId, fusoHorario, de, ate, agrupamento, servicoId, profissionalId, total, porProfissional, porServico, porPeriodo, porDiaDaSemana, porHorario}` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/faltas-recorrentes?de&ate&minimoFaltas&servicoId&profissionalId` | admin, recepção | `{de, ate, minimoFaltas, limitado, clientes}` |
 | `GET /api/unidades/{id}/relatorios/comparecimento/exportacao?visao&de&ate&agrupamento&minimoFaltas&servicoId&profissionalId` | admin, recepção | `text/csv` como anexo |
 
@@ -139,6 +152,8 @@ O relatório operacional e suas permissões não mudam.
 - Tabelas por profissional, por serviço e por período, com as taxas em
   percentual. Por profissional e por serviço, a tabela pode ser ordenada pela
   taxa de faltas.
+- Seção "Quando os clientes faltam", com as tabelas por dia da semana e por
+  horário e o destaque do momento crítico.
 - Lista de clientes com faltas recorrentes, com telefone para contato.
 - Botão "Baixar CSV" em cada visão.
 - Estados: carregando, erro com "Tentar novamente", período inválido (sem
