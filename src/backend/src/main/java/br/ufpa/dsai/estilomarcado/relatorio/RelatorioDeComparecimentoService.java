@@ -22,6 +22,7 @@ import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.ClienteComFaltas;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.FaltaDoCliente;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.Recorte;
+import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.RetornoPorProfissional;
 
 /**
  * Relatorio de comparecimento da filial: taxas por profissional, servico e
@@ -59,6 +60,9 @@ public class RelatorioDeComparecimentoService {
 
     public record FaltasDoCliente(long clienteId, String nome, LocalDate de, LocalDate ate,
                                   List<FaltaDoCliente> faltas) {}
+
+    public record Retorno(Instant geradoEm, long unidadeId, LocalDate de, LocalDate ate, RetornoDepoisDaFalta total,
+                          List<RetornoPorProfissional> porProfissional) {}
 
     private final RelatorioDeComparecimentoRepository consultas;
     private final UsuarioAtual atual;
@@ -115,6 +119,15 @@ public class RelatorioDeComparecimentoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("cliente nao encontrado"));
         return new FaltasDoCliente(clienteId, nome, filtros.de(), filtros.ate(),
                 consultas.faltasDoCliente(recorte, clienteId));
+    }
+
+    @Transactional(readOnly = true)
+    public Retorno retorno(long unidadeId, Filtros filtros) {
+        Recorte recorte = recortar(unidadeId, filtros);
+        List<RetornoPorProfissional> linhas = consultas.retornoDepoisDaFalta(recorte);
+        RetornoDepoisDaFalta total = linhas.stream().map(RetornoPorProfissional::retorno)
+                .reduce(RetornoDepoisDaFalta.ZERO, RetornoDepoisDaFalta::somar);
+        return new Retorno(clock.instant(), unidadeId, filtros.de(), filtros.ate(), total, linhas);
     }
 
     static int minimoFaltas(Integer pedido) {

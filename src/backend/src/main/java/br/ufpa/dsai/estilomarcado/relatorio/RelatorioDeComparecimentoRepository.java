@@ -24,6 +24,9 @@ public class RelatorioDeComparecimentoRepository {
                          long servicoId, String servicoNome, long categoriaId, String categoriaNome,
                          Indicadores indicadores) {}
 
+    /** Retorno dos clientes cuja ultima falta no recorte foi com o profissional. */
+    public record RetornoPorProfissional(long id, String nome, RetornoDepoisDaFalta retorno) {}
+
     /** Categoria de servico da filial, para o filtro da tela. */
     public record Categoria(long id, String nome) {}
 
@@ -155,6 +158,36 @@ public class RelatorioDeComparecimentoRepository {
         return jdbc.query(sql, (r, n) -> new FaltaDoCliente(r.getLong("id"),
                 r.getObject("inicio", LocalDateTime.class), r.getString("servico"), r.getString("profissional"),
                 r.getTimestamp("registrado_em").toInstant(), r.getString("observacao")), todos);
+    }
+
+    /**
+     * Para cada cliente com falta no recorte, olha a ultima falta e procura, na
+     * mesma filial e depois dela, um atendimento realizado (voltou) ou marcado
+     * (reagendou). Agrupa pelo profissional da ultima falta.
+     */
+    public List<RetornoPorProfissional> retornoDepoisDaFalta(Recorte recorte) {
+        String depoisDaFalta = """
+                exists (select 1 from atendimento b join profissional pb on pb.id = b.profissional_id
+                  where b.cliente_id = ultima.cliente_id and pb.unidade_id = ? and b.inicio > ultima.inicio
+                    and b.status in (%s))
+                """;
+        String voltou = depoisDaFalta.formatted("'REALIZADO'");
+        String marcou = depoisDaFalta.formatted("'AGENDADO','CONFIRMADO'");
+        String sql = "with faltas as (select a.cliente_id, a.inicio, p.id as profissional_id,"
+                + " p.nome as profissional_nome, row_number() over (partition by a.cliente_id"
+                + " order by a.inicio desc, a.id desc) as ordem " + ATENDIMENTOS_DO_RECORTE
+                + " and a.status = 'NAO_COMPARECEU'), ultima as (select * from faltas where ordem = 1)"
+                + " select profissional_id, profissional_nome, count(*) as clientes,"
+                + " count(*) filter (where " + voltou + ") as voltaram,"
+                + " count(*) filter (where not " + voltou + " and " + marcou + ") as reagendaram"
+                + " from ultima group by profissional_id, profissional_nome"
+                + " order by lower(profissional_nome), profissional_id";
+        Object[] filtro = filtro(recorte);
+        Object[] todos = java.util.Arrays.copyOf(filtro, filtro.length + 3);
+        java.util.Arrays.fill(todos, filtro.length, todos.length, recorte.unidadeId());
+        return jdbc.query(sql, (r, n) -> new RetornoPorProfissional(r.getLong("profissional_id"),
+                r.getString("profissional_nome"), RetornoDepoisDaFalta.de(r.getLong("clientes"),
+                        r.getLong("voltaram"), r.getLong("reagendaram"))), todos);
     }
 
     private static Indicadores indicadores(java.sql.ResultSet r) throws java.sql.SQLException {

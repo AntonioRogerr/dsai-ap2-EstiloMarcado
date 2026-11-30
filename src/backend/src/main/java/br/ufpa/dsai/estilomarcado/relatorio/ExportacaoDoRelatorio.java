@@ -8,16 +8,18 @@ import br.ufpa.dsai.estilomarcado.relatorio.MontagemDoRelatorio.Linha;
 import br.ufpa.dsai.estilomarcado.relatorio.MontagemDoRelatorio.LinhaDoPeriodo;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.ClienteFaltoso;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.FaltasRecorrentes;
+import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.RetornoPorProfissional;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.Relatorio;
+import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.Retorno;
 
 /** Converte cada visao do relatorio de comparecimento numa planilha CSV. */
 public final class ExportacaoDoRelatorio {
 
     /** Visao exportada; cada arquivo tem uma so. */
     public enum Visao {
-        PROFISSIONAL, SERVICO, CATEGORIA, PERIODO, DIA_DA_SEMANA, HORARIO, FALTAS_RECORRENTES;
+        PROFISSIONAL, SERVICO, CATEGORIA, PERIODO, DIA_DA_SEMANA, HORARIO, FALTAS_RECORRENTES, RETORNO;
 
-        private static final String OPCOES = "PROFISSIONAL, SERVICO, CATEGORIA, PERIODO, DIA_DA_SEMANA, HORARIO ou FALTAS_RECORRENTES";
+        private static final String OPCOES = "PROFISSIONAL, SERVICO, CATEGORIA, PERIODO, DIA_DA_SEMANA, HORARIO, FALTAS_RECORRENTES ou RETORNO";
 
         public static Visao doParametro(String valor) {
             if (valor == null || valor.isBlank()) {
@@ -56,7 +58,7 @@ public final class ExportacaoDoRelatorio {
             case PERIODO -> porPeriodo(relatorio);
             case DIA_DA_SEMANA -> porItem("Dia da semana", relatorio, relatorio.porDiaDaSemana().stream());
             case HORARIO -> porItem("Horário", relatorio, relatorio.porHorario().stream());
-            case FALTAS_RECORRENTES -> throw new IllegalArgumentException("faltas recorrentes tem planilha propria");
+            case FALTAS_RECORRENTES, RETORNO -> throw new IllegalArgumentException(visao + " tem planilha propria");
         };
     }
 
@@ -68,6 +70,21 @@ public final class ExportacaoDoRelatorio {
                     cliente.pendentes(), PlanilhaCsv.percentual(cliente.taxaFaltas()), cliente.ultimaFalta());
         }
         return planilha;
+    }
+
+    /** Retorno por profissional da ultima falta, com a linha de total no fim. */
+    public static PlanilhaCsv planilha(Retorno retorno) {
+        var planilha = new PlanilhaCsv("Profissional", "Clientes que faltaram", "Voltaram", "Reagendaram",
+                "Sem retorno", "Retorno (%)");
+        for (RetornoPorProfissional linha : retorno.porProfissional()) {
+            planilha.linha(celulas(linha.retorno(), linha.nome()));
+        }
+        return planilha.linha(celulas(retorno.total(), "Total"));
+    }
+
+    private static Object[] celulas(RetornoDepoisDaFalta r, String nome) {
+        return new Object[] {nome, r.clientes(), r.voltaram(), r.reagendaram(), r.semRetorno(),
+                PlanilhaCsv.percentual(r.taxaRetorno())};
     }
 
     private static PlanilhaCsv porItem(String titulo, Relatorio relatorio, Stream<Linha> linhas) {
