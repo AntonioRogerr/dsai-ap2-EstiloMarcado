@@ -1,0 +1,41 @@
+package br.ufpa.dsai.estilomarcado.fidelidade;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Versoes de regra do programa de fidelidade de um estabelecimento. */
+@RestController
+@RequestMapping("/api/estabelecimentos/{estabelecimentoId}/fidelidade")
+public class RegrasDeFidelidadeController {
+
+    private final RegrasDeFidelidadeService regras;
+
+    public RegrasDeFidelidadeController(RegrasDeFidelidadeService regras) {
+        this.regras = regras;
+    }
+
+    @GetMapping("/regras")
+    public List<VersaoDeRegraResponse> historico(@PathVariable Long estabelecimentoId) {
+        return regras.historico(estabelecimentoId);
+    }
+
+    @GetMapping("/regras/{numero:\\d+}")
+    public VersaoDeRegraResponse versao(@PathVariable Long estabelecimentoId, @PathVariable int numero) {
+        return regras.versao(estabelecimentoId, numero);
+    }
+
+    @PostMapping("/regras")
+    @ResponseStatus(HttpStatus.CREATED)
+    public VersaoDeRegraResponse publicar(@PathVariable Long estabelecimentoId,
+                                          @RequestBody PropostaDeRegra proposta) {
+        return regras.publicar(estabelecimentoId, proposta);
+    }
+}
