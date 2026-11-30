@@ -130,3 +130,81 @@ test('mensagem de sucesso do lote concorda com a quantidade', () => {
   assert.equal(sucessoDoLote(1, 'NAO_COMPARECEU'), '1 falta registrada.');
   assert.equal(sucessoDoLote(2, 'NAO_COMPARECEU'), '2 faltas registradas.');
 });
+
+const { ControleLote } = carregarTs('src/app/pendentes-registro.ts');
+
+function loteFalso() {
+  const chamadas = [];
+  const concluidos = [];
+  const api = {
+    registrarComparecimentoEmLote: (...args) => ({ subscribe(observador) { chamadas.push({ args, ...observador }); } })
+  };
+  return { chamadas, concluidos, controle: new ControleLote(api, registrados => concluidos.push(registrados)) };
+}
+
+test('lote de comparecimento envia direto e recarrega a lista no fim', () => {
+  const { chamadas, concluidos, controle } = loteFalso();
+  controle.observacao = ' turma da manhã ';
+  controle.registrar(5, [1, 3], 'REALIZADO');
+  assert.deepEqual(chamadas[0].args, [5, 'REALIZADO', [1, 3], 'turma da manhã']);
+  assert.equal(controle.enviando, true);
+  chamadas[0].next([{ id: 1 }, { id: 3 }]);
+  assert.equal(controle.enviando, false);
+  assert.equal(controle.sucesso, '2 comparecimentos registrados.');
+  assert.equal(controle.observacao, '');
+  assert.deepEqual(concluidos, [[{ id: 1 }, { id: 3 }]]);
+});
+
+test('lote de falta só envia depois de confirmar', () => {
+  const { chamadas, controle } = loteFalso();
+  controle.registrar(5, [2], 'NAO_COMPARECEU');
+  assert.equal(controle.confirmandoFalta, true);
+  assert.equal(chamadas.length, 0);
+  controle.registrar(5, [2], 'NAO_COMPARECEU');
+  assert.deepEqual(chamadas[0].args, [5, 'NAO_COMPARECEU', [2], undefined]);
+  chamadas[0].next([{ id: 2 }]);
+  assert.equal(controle.confirmandoFalta, false);
+  assert.equal(controle.sucesso, '1 falta registrada.');
+});
+
+test('cancelar a confirmação do lote de falta não envia nada', () => {
+  const { chamadas, controle } = loteFalso();
+  controle.registrar(5, [2], 'NAO_COMPARECEU');
+  controle.cancelarFalta();
+  assert.equal(controle.confirmandoFalta, false);
+  assert.equal(chamadas.length, 0);
+});
+
+test('lote sem seleção não chama a API', () => {
+  const { chamadas, controle } = loteFalso();
+  controle.registrar(5, [], 'REALIZADO');
+  assert.equal(controle.erro, 'Selecione pelo menos um atendimento.');
+  controle.registrar(5, [], 'NAO_COMPARECEU');
+  assert.equal(controle.confirmandoFalta, false);
+  assert.equal(chamadas.length, 0);
+});
+
+test('lote em andamento ignora novos cliques', () => {
+  const { chamadas, controle } = loteFalso();
+  controle.registrar(5, [1], 'REALIZADO');
+  controle.registrar(5, [1], 'REALIZADO');
+  assert.equal(chamadas.length, 1);
+});
+
+test('lote recusado mostra o atendimento que travou e recarrega quando a agenda mudou', () => {
+  const { chamadas, concluidos, controle } = loteFalso();
+  controle.registrar(5, [1, 2], 'REALIZADO');
+  chamadas[0].error({ status: 409, error: { codigo: 'AGENDAMENTO_CANCELADO', mensagem: 'atendimento 2: cancelado' } });
+  assert.equal(controle.enviando, false);
+  assert.match(controle.erro, /^Nada foi registrado\. Atendimento #2:/);
+  assert.deepEqual(concluidos, [[]]);
+});
+
+test('falha passageira do lote não recarrega e permite tentar de novo', () => {
+  const { chamadas, concluidos, controle } = loteFalso();
+  controle.registrar(5, [1], 'REALIZADO');
+  chamadas[0].error({ status: 503, error: null });
+  assert.deepEqual(concluidos, []);
+  controle.registrar(5, [1], 'REALIZADO');
+  assert.equal(chamadas.length, 2);
+});
