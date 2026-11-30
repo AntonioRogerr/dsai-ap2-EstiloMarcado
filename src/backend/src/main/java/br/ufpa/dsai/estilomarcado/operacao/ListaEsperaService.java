@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.ufpa.dsai.estilomarcado.agendamento.AgendamentoConflitoException;
+import br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesDoAtendimento;
 import br.ufpa.dsai.estilomarcado.agendamento.AgendamentoService;
 import br.ufpa.dsai.estilomarcado.agendamento.AgendamentoService.Criacao;
 import br.ufpa.dsai.estilomarcado.agendamento.AgendamentoService.Resposta;
@@ -63,11 +64,13 @@ public class ListaEsperaService {
     private final AgendamentoService agendamentos;
     private final NotificacaoService notificacoes;
     private final Clock clock;
+    private final CondicoesDoAtendimento condicoes;
 
     public ListaEsperaService(JdbcTemplate jdbc, UsuarioAtual atual, UsuarioRepository usuarios,
             ClienteRepository clientes, UnidadeRepository unidades, ServicoRepository servicos,
             ProfissionalRepository profissionais, MotorDisponibilidadeService motor,
-            AgendamentoService agendamentos, NotificacaoService notificacoes, Clock clock) {
+            AgendamentoService agendamentos, NotificacaoService notificacoes, Clock clock,
+            CondicoesDoAtendimento condicoes) {
         this.jdbc = jdbc;
         this.atual = atual;
         this.usuarios = usuarios;
@@ -79,6 +82,7 @@ public class ListaEsperaService {
         this.agendamentos = agendamentos;
         this.notificacoes = notificacoes;
         this.clock = clock;
+        this.condicoes = condicoes;
     }
 
     @Transactional
@@ -264,10 +268,10 @@ public class ListaEsperaService {
 
     private boolean tentarOferecer(Solicitacao s, LocalDate dia) {
         var horarios = motor.consultar(s.unidadeId(), s.servicoId(), dia, s.profissionalId()).horarios();
-        int duracao = servicos.findById(s.servicoId()).orElseThrow(this::naoEncontrado).getDuracaoMinutos();
         for (var h : horarios) {
+            // O fim ja vem com a duracao do profissional do horario.
             if (s.horaInicio() != null && (h.inicio().toLocalTime().isBefore(s.horaInicio())
-                    || h.inicio().plusMinutes(duracao).toLocalTime().isAfter(s.horaFim()))) continue;
+                    || h.fim().toLocalTime().isAfter(s.horaFim()))) continue;
             Boolean jaOfertado = jdbc.queryForObject("""
                     select exists(select 1 from lista_espera_oferta
                       where lista_espera_id=? and profissional_id=? and inicio=?)
@@ -375,7 +379,8 @@ public class ListaEsperaService {
                 || s.profissionalId() != null && !s.profissionalId().equals(profissionalId)) {
             throw conflito("PREFERENCIA_INCOMPATIVEL");
         }
-        int duracao = servicos.findById(s.servicoId()).orElseThrow(this::naoEncontrado).getDuracaoMinutos();
+        int duracao = condicoes.para(servicos.findById(s.servicoId()).orElseThrow(this::naoEncontrado),
+                profissionais.findById(profissionalId).orElseThrow(this::naoEncontrado)).duracaoMinutos();
         if (s.horaInicio() != null && (inicio.toLocalTime().isBefore(s.horaInicio())
                 || inicio.plusMinutes(duracao).toLocalTime().isAfter(s.horaFim()))) {
             throw conflito("PREFERENCIA_INCOMPATIVEL");
