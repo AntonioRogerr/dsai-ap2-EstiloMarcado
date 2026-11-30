@@ -170,6 +170,7 @@ export class AppComponent implements OnInit {
       case 'RECEPCAO': return [
         { texto: 'Agenda da filial', icone: 'calendar', destino: '/equipe/agendamentos' },
         { texto: 'Fila de espera', icone: 'clock', destino: '/equipe/lista-espera' },
+        { texto: 'Comparecimento', icone: 'sparkles', destino: '/equipe/relatorios/comparecimento' },
         { texto: 'Notificações', icone: 'mail', destino: '/notificacoes' },
         { texto: 'Minha filial', icone: 'building', destino: '/minha-filial' },
         { texto: 'Meu perfil', icone: 'user', destino: '/conta' }
@@ -179,6 +180,7 @@ export class AppComponent implements OnInit {
         { texto: 'Agendamentos', icone: 'calendar', destino: '/equipe/agendamentos' },
         { texto: 'Fila e encaixes', icone: 'clock', destino: '/equipe/lista-espera' },
         { texto: 'Relatórios', icone: 'sparkles', destino: '/administracao/relatorios' },
+        { texto: 'Comparecimento', icone: 'sparkles', destino: '/equipe/relatorios/comparecimento' },
         { texto: 'Notificações', icone: 'mail', destino: '/notificacoes' },
         { texto: 'Minha filial', icone: 'building', destino: '/administracao/estabelecimento', fragmento: 'filial' },
         { texto: 'Profissionais', icone: 'scissors', destino: '/administracao/estabelecimento', fragmento: 'profissionais' },
