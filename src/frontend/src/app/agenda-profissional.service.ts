@@ -9,6 +9,10 @@ export interface AgendaItem {
   servico: string;
   cliente: string;
   status: string;
+  pendenteRegistro?: boolean;
+  registradoEm?: string | null;
+  observacao?: string | null;
+  corrigivelAte?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

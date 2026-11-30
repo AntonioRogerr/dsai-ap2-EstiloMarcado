@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, HostListener, Input, OnChanges,
   OnInit, Output, SimpleChanges } from '@angular/core';
 import { AgendaItem } from './agenda-profissional.service';
+import { nomeStatus } from './comparecimento-acoes';
 
 export type VisaoAgenda = 'MES' | 'SEMANA' | 'DIA';
 
@@ -387,9 +388,7 @@ export class CalendarioAgendaComponent implements OnChanges, OnInit {
     return { MES: 'Mês', SEMANA: 'Semana', DIA: 'Dia' }[visao];
   }
 
-  nomeStatus(status: string): string {
-    return { AGENDADO: 'Agendado', CONFIRMADO: 'Confirmado', CANCELADO: 'Cancelado' }[status] ?? status;
-  }
+  readonly nomeStatus = nomeStatus;
 
   private capitalizar(texto: string): string {
     return texto.charAt(0).toUpperCase() + texto.slice(1);

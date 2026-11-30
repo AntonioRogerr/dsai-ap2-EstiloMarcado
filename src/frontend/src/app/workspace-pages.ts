@@ -3,6 +3,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
 import { AgendaItem, AgendaProfissionalApi } from './agenda-profissional.service';
 import { AuthService, MeuPerfil } from './auth.service';
+import { nomeStatus } from './comparecimento-acoes';
 import { CalendarioAgendaComponent, VisaoAgenda } from './calendario-agenda.component';
 import { EstadoListaComponent } from './estado-lista.component';
 import { classificarLista, orientacaoVazia } from './estados-interface';
@@ -198,9 +199,7 @@ export class AgendaProfissionalComponent implements OnInit {
       month: 'long', year: 'numeric' }).format(new Date(`${this.dia()}T12:00:00`)));
   }
 
-  nomeStatus(status: string): string {
-    return { AGENDADO: 'Agendado', CONFIRMADO: 'Confirmado', CANCELADO: 'Cancelado' }[status] ?? status;
-  }
+  readonly nomeStatus = nomeStatus;
 
   private atualizarUrl(): void {
     void this.router.navigate([], {
