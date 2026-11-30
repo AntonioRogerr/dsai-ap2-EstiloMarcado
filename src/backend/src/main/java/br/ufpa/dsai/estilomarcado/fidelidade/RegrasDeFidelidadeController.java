@@ -20,9 +20,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class RegrasDeFidelidadeController {
 
     private final RegrasDeFidelidadeService regras;
+    private final ProgramaPublicoService publico;
 
-    public RegrasDeFidelidadeController(RegrasDeFidelidadeService regras) {
+    public RegrasDeFidelidadeController(RegrasDeFidelidadeService regras, ProgramaPublicoService publico) {
         this.regras = regras;
+        this.publico = publico;
+    }
+
+    /** Resumo das regras de agora, aberto a qualquer pessoa. */
+    @GetMapping("/publica")
+    public ProgramaPublicoResponse publica(@PathVariable Long estabelecimentoId) {
+        return publico.consultar(estabelecimentoId);
     }
 
     @GetMapping("/regras")
