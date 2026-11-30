@@ -24,12 +24,13 @@ class ConcorrenciaDasCondicoesTest extends CenarioDeCondicoes {
             jdbc.update("delete from condicao_profissional_servico");
             condicao(centro.bruno(), new BigDecimal("80.00"), 60, null);
             LocalDateTime inicio = SEGUNDA.plusDays(rodada).atTime(9, 0);
+            String nomeDoCliente = "Cliente " + rodada;
 
             List<Integer> respostas = Largada.disputar(2, i -> i == 0
                     ? como(centro.admin(), put("/api/servicos/{s}/profissionais/{p}/condicoes", centro.corte().getId(),
                             centro.bruno().getId()), "{\"preco\":120.00,\"duracaoMinutos\":90}")
                             .andReturn().getResponse().getStatus()
-                    : reservar(cliente("Cliente " + rodada), centro, centro.bruno(), inicio)
+                    : reservar(cliente(nomeDoCliente), centro, centro.bruno(), inicio)
                             .andReturn().getResponse().getStatus());
 
             assertEquals(List.of(200, 201), respostas, "rodada " + rodada);
