@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.*;
 
 import javax.imageio.ImageIO;
 
@@ -201,6 +202,37 @@ class FotoVariacaoIntegrationTest extends ApiDoCatalogoTeste {
     }
 
     @Test
+    void doisDeletesSimultaneosDaMesmaFotoRespondem204E404NuncaErro() throws Exception {
+        for (int rodada = 0; rodada < 3; rodada++) {
+            long foto = idDe(foto(ImagensDeTeste.png(300, 300), "Rodada " + rodada).andReturn().getResponse()
+                    .getContentAsString());
+
+            List<Integer> respostas = simultaneos(() -> apagar(foto), () -> apagar(foto));
+
+            assertEquals(List.of(204, 404), respostas.stream().sorted().toList(), "rodada " + rodada);
+        }
+    }
+
+    @Test
+    void apagarACapaEOutraFotoAoMesmoTempoDeixaAVariacaoComCapa() throws Exception {
+        for (int rodada = 0; rodada < 3; rodada++) {
+            long capa = idDe(foto(ImagensDeTeste.png(300, 300), "Capa " + rodada).andReturn().getResponse()
+                    .getContentAsString());
+            long segunda = idDe(foto(ImagensDeTeste.png(300, 300), "Segunda " + rodada).andReturn().getResponse()
+                    .getContentAsString());
+            long terceira = idDe(foto(ImagensDeTeste.png(300, 300), "Terceira " + rodada).andReturn().getResponse()
+                    .getContentAsString());
+
+            assertEquals(List.of(204, 204), simultaneos(() -> apagar(capa), () -> apagar(segunda)));
+
+            listarComoAdmin()
+                    .andExpect(jsonPath("$[*].id", contains((int) terceira)))
+                    .andExpect(jsonPath("$[0].capa").value(true));
+            apagar(terceira);
+        }
+    }
+
+    @Test
     void variacaoInativaEscondeAsFotosDoPublicoMasNaoDoAdministrador() throws Exception {
         long foto = idDe(foto(ImagensDeTeste.png(300, 300), "Vista frontal").andReturn().getResponse()
                 .getContentAsString());
@@ -266,6 +298,35 @@ class FotoVariacaoIntegrationTest extends ApiDoCatalogoTeste {
     private ResultActions foto(byte[] bytes, String textoAlternativo) throws Exception {
         return mvc.perform(multipart("/api/variacoes/{id}/fotos", degrade).file(arquivo(bytes))
                 .param("textoAlternativo", textoAlternativo).with(administradorDa(centro.getId())).with(csrf()));
+    }
+
+    private int apagar(long foto) throws Exception {
+        return mvc.perform(delete("/api/fotos/{id}", foto).with(administradorDa(centro.getId())).with(csrf()))
+                .andReturn().getResponse().getStatus();
+    }
+
+    /** Solta as requisicoes juntas, cada uma na propria thread, e devolve os status na ordem dada. */
+    @SafeVarargs
+    private static List<Integer> simultaneos(Callable<Integer>... requisicoes) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(requisicoes.length);
+        try {
+            CountDownLatch largada = new CountDownLatch(1);
+            List<Future<Integer>> pendentes = new ArrayList<>();
+            for (Callable<Integer> requisicao : requisicoes) {
+                pendentes.add(executor.submit(() -> {
+                    largada.await();
+                    return requisicao.call();
+                }));
+            }
+            largada.countDown();
+            List<Integer> status = new ArrayList<>();
+            for (Future<Integer> pendente : pendentes) {
+                status.add(pendente.get(60, TimeUnit.SECONDS));
+            }
+            return status;
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     private int[] dimensoes(String rota, long foto) throws Exception {

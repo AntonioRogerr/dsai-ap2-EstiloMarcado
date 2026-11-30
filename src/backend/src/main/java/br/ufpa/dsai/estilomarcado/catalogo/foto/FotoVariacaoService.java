@@ -200,9 +200,16 @@ public class FotoVariacaoService {
         return variacao;
     }
 
-    /** Trava a variacao da foto e le a foto de novo, ja sob a trava. */
+    /**
+     * Trava a variacao da foto e so entao le a foto. A primeira consulta busca
+     * apenas o id da variacao: se carregasse a foto, o findById depois da trava
+     * devolveria a mesma instancia em memoria, com o estado de antes da trava.
+     * Foto apagada por outra transacao enquanto esperava a trava responde 404.
+     */
     private FotoVariacao travarFoto(Long fotoId) {
-        travarVariacao(buscarFoto(fotoId).getVariacao().getId());
+        Long variacaoId = fotos.variacaoDaFoto(fotoId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("foto " + fotoId + " nao encontrada"));
+        travarVariacao(variacaoId);
         return buscarFoto(fotoId);
     }
 

@@ -167,8 +167,9 @@ class FotoVariacaoServiceTest {
         for (Integer ordem : new Integer[] {null, -1, 1000}) {
             assertThrows(IllegalArgumentException.class, () -> service.descrever(10L, "Vista frontal", ordem));
         }
-        when(fotos.findById(99L)).thenReturn(Optional.empty());
+        when(fotos.variacaoDaFoto(99L)).thenReturn(Optional.empty());
         assertThrows(RecursoNaoEncontradoException.class, () -> service.descrever(99L, "Vista frontal", 1));
+        verify(variacoes, never()).travar(any());
     }
 
     @Test
@@ -235,6 +236,7 @@ class FotoVariacaoServiceTest {
         foto.marcarCapa(capa);
         ReflectionTestUtils.setField(foto, "id", id);
         lenient().when(fotos.findById(id)).thenReturn(Optional.of(foto));
+        lenient().when(fotos.variacaoDaFoto(id)).thenReturn(Optional.of(5L));
         return foto;
     }
     @Test
@@ -298,5 +300,29 @@ class FotoVariacaoServiceTest {
         var paraOAdministrador = service.miniatura(15L, true);
         assertArrayEquals(new byte[] {9}, paraOAdministrador.bytes());
         assertFalse(paraOAdministrador.publica());
+    }
+    @Test
+    void fotoApagadaPorOutraTransacaoEnquantoEsperavaATravaResponde404() {
+        // A primeira consulta ainda acha a foto; depois da trava, ela ja foi apagada.
+        when(fotos.variacaoDaFoto(16L)).thenReturn(Optional.of(5L));
+        when(fotos.findById(16L)).thenReturn(Optional.empty());
+
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.apagar(16L));
+        assertThrows(RecursoNaoEncontradoException.class, () -> service.definirCapa(16L));
+        verify(fotos, never()).delete(any());
+        verifyNoInteractions(armazenamento);
+    }
+
+    @Test
+    void fotoSoELidaDepoisDeTravarAVariacao() {
+        foto(17L, false, 1);
+
+        service.apagar(17L);
+
+        var ordem = inOrder(fotos, variacoes);
+        ordem.verify(fotos).variacaoDaFoto(17L);
+        ordem.verify(variacoes).travar(5L);
+        ordem.verify(fotos).findById(17L);
+        verify(fotos, times(1)).findById(17L);
     }
 }
