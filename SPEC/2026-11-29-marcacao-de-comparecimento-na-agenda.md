@@ -107,6 +107,37 @@ painéis que ainda mostravam informação errada:
 - Estados da lista: carregando, erro com "Tentar novamente", vazio com a
   mensagem "Tudo registrado" e conteúdo.
 
+### Pendentes atrasados
+
+- Um atendimento sem registro de dias antes de ontem não pode sumir da vista
+  da equipe: sem o registro, a falta ou o comparecimento nunca chegam ao
+  relatório nem à fidelidade.
+- O backend conta os pendentes dos 7 dias anteriores a hoje (de hoje − 7 até
+  ontem), no fuso da filial, e devolve a contagem por dia, só dos dias com
+  pendentes, do mais recente ao mais antigo.
+- O bloco de pendentes mostra esses dias como opções ("Ontem (2)", "03/10 (1)").
+  Escolher um dia carrega os pendentes daquele dia pela consulta por período
+  que já existe; as ações e o lote funcionam do mesmo modo.
+- O bloco abre no dia anterior. Se ontem não tem pendentes mas outro dia
+  tem, ele abre no dia mais recente com pendentes e avisa quantos estão
+  atrasados no total.
+
+### Histórico do atendimento
+
+- A linha do tempo (`/agendamentos/:id/historico`) mostra cada evento com nome
+  legível (Criação, Confirmação, Cancelamento, Reagendamento, Comparecimento,
+  Falta, Correção do registro) e os estados com os mesmos nomes das agendas.
+- O horário só aparece nos eventos que o definem ou mudam (criação e
+  reagendamento).
+- Para a equipe, os eventos de comparecimento mostram quem registrou ou
+  corrigiu, usando `GET /api/agendamentos/{id}/comparecimento/historico`. O
+  cliente continua vendo a linha do tempo sem o autor.
+- A equipe vê no topo a situação atual e as mesmas ações Compareceu, Faltou e
+  Corrigir; depois de uma ação, a linha do tempo é recarregada.
+- O botão de voltar leva cada perfil à sua agenda: cliente para "Meus
+  agendamentos", profissional para "Minha agenda", recepção e administrador
+  para a agenda da filial.
+
 ## Modelo de dados
 
 Sem migration. Os campos já existem desde `V100__comparecimento.sql`.
@@ -120,6 +151,8 @@ Sem migration. Os campos já existem desde `V100__comparecimento.sql`.
 | respostas de agendamento (`Resposta`) | equipe | ganham `corrigivelAte` |
 | `GET /api/unidades/{id}/comparecimentos/pendentes/dia-anterior?profissionalId` | recepção, admin | novo: `{data, fusoHorario, itens}` com os pendentes do dia anterior da filial |
 | `GET /api/painel/comparecimentos/pendentes/dia-anterior` | profissional | novo: o mesmo formato, só da própria agenda |
+| `GET /api/unidades/{id}/comparecimentos/pendentes/atrasados?profissionalId` | recepção, admin | novo: `{de, ate, fusoHorario, total, dias: [{data, total}]}` dos 7 dias anteriores a hoje |
+| `GET /api/painel/comparecimentos/pendentes/atrasados` | profissional | novo: o mesmo formato, só da própria agenda |
 
 As permissões dos endpoints novos são as mesmas dos pendentes por período:
 cliente recebe 403, profissional recebe 403 na rota da filial, recepção e
@@ -136,6 +169,10 @@ administrador recebem 403 na rota do painel e a equipe de outra filial recebe
   Faltou e Corrigir. Acima do calendário fica o bloco "Pendentes de ontem".
 - **Agenda da recepção:** os atendimentos passados ganham as mesmas ações. O
   bloco "Pendentes de ontem" permite selecionar vários e registrar em lote.
+- **Bloco de pendentes:** ganha a escolha do dia entre os 7 anteriores com
+  pendentes e o aviso de atrasados.
+- **Histórico do atendimento:** nomes legíveis, autor do registro para a
+  equipe, ações de comparecimento e voltar para a agenda do perfil.
 
 ## O que não pode quebrar
 
