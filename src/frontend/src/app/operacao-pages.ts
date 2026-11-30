@@ -3,7 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
+import { AcoesComparecimentoComponent } from './acoes-comparecimento.component';
+import { Agendamento, AgendamentoApi } from './agendamento.service';
 import { AuthService } from './auth.service';
+import { classeSituacao, nomeSituacao } from './comparecimento-acoes';
+import { EventoAgendamento, EventoComAutor, RegistroComAutor, comAutores, destinoVoltar, ehEquipe,
+  mostraHorario, nomeEvento, rotuloMotivo, transicao } from './historico-apresentacao';
 import { resumoComparecimento, rotuloTaxaComparecimento } from './comparecimento-apresentacao';
 import { formatarData as dataLocal, formatarDataHora as dataHoraLocal } from './data-apresentacao';
 import { EstadoListaComponent } from './estado-lista.component';
@@ -29,8 +34,7 @@ interface Indicadores { agendados: number; confirmados: number; cancelados: numb
   correcoesRegistro: number; }
 interface Relatorio { geradoEm: string; fusoHorario: string; total: Indicadores;
   dias: { data: string; indicadores: Indicadores }[]; }
-interface Evento { id: number; tipo: string; ocorridoEm: string; estadoAnterior: string | null;
-  estadoNovo: string; inicioAnterior: string | null; inicioNovo: string; motivo: string | null; }
+type Evento = EventoAgendamento;
 interface PreferenciasNotificacao { lembretes: boolean; avisosLista: boolean; }
 
 const formatadoresInstante = new Map<string, Intl.DateTimeFormat>();
@@ -579,35 +583,70 @@ export class NotificacoesComponent {
 }
 
 @Component({
-  selector: 'app-historico-agendamento', standalone: true, imports: [RouterLink],
+  selector: 'app-historico-agendamento', standalone: true, imports: [RouterLink, AcoesComparecimentoComponent],
   providers: [OperacaoApi], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="page-stack"><header class="page-heading"><p class="eyebrow">Agendamento</p>
-    <h1>Histórico #{{ id }}</h1><p>Registro de criação, confirmação, cancelamento e reagendamento.</p></header>
+    <h1>Histórico #{{ id }}</h1><p>Criação, confirmação, cancelamento, reagendamento e comparecimento.</p></header>
+    @if (equipe && atendimento(); as atual) {
+      <section class="surface-panel section-card" aria-label="Situação atual">
+        <h2>{{ atual.servicoNome }}</h2>
+        <p>{{ dataHoraLocal(atual.inicio) }} ·
+          <span [class]="'status-chip ' + classeSituacao(atual)">{{ nomeSituacao(atual) }}</span></p>
+        @if (atual.observacao) { <p class="muted-copy">Observação: {{ atual.observacao }}</p> }
+        <app-acoes-comparecimento [item]="atual" [fuso]="atual.fusoHorario" (concluido)="carregar()" />
+      </section>
+    }
     <section class="surface-panel"><h2>Linha do tempo</h2>
       <p class="muted-copy">Eventos deste atendimento, do mais antigo ao mais recente.</p>
       <div class="user-list">
       @for (evento of eventos(); track evento.id) {
-        <article><div><strong>{{ evento.tipo }}</strong><small>{{ instanteLocal(evento.ocorridoEm) }} ·
-          {{ evento.estadoAnterior || 'Novo' }} → {{ evento.estadoNovo }}</small>
-          <small>Horário: {{ evento.inicioAnterior ? dataHoraLocal(evento.inicioAnterior) : '—' }}
-            → {{ dataHoraLocal(evento.inicioNovo) }}</small>
-          @if (evento.motivo) { <small>Motivo: {{ evento.motivo }}</small> }</div></article>
+        <article><div><strong>{{ nomeEvento(evento.tipo) }}</strong>
+          <small>{{ instanteLocal(evento.ocorridoEm) }} · {{ transicao(evento) }}</small>
+          @if (mostraHorario(evento)) {
+            <small>Horário: {{ evento.inicioAnterior ? dataHoraLocal(evento.inicioAnterior) + ' → ' : '' }}{{
+              dataHoraLocal(evento.inicioNovo) }}</small>
+          }
+          @if (evento.autorNome) { <small>Registrado por {{ evento.autorNome }}</small> }
+          @if (evento.motivo) { <small>{{ rotuloMotivo(evento.tipo) }}: {{ evento.motivo }}</small> }</div></article>
       } @empty { <p class="muted-copy">Nenhum evento encontrado.</p> }
     </div></section>
-    <a routerLink="/meus-agendamentos" class="button ghost">Voltar aos agendamentos</a>
+    <a [routerLink]="voltar.rota" class="button ghost">{{ voltar.rotulo }}</a>
     @if (erro()) { <p class="notice error" role="alert">{{ erro() }}</p> }
   </div>`
 })
 export class HistoricoAgendamentoComponent {
   readonly instanteLocal = instanteLocal;
   readonly dataHoraLocal = dataHoraLocal;
+  readonly nomeEvento = nomeEvento;
+  readonly transicao = transicao;
+  readonly mostraHorario = mostraHorario;
+  readonly rotuloMotivo = rotuloMotivo;
+  readonly nomeSituacao = nomeSituacao;
+  readonly classeSituacao = classeSituacao;
   private readonly api = inject(OperacaoApi);
+  private readonly agendamentos = inject(AgendamentoApi);
   private readonly rota = inject(ActivatedRoute);
+  private readonly perfil = inject(AuthService).sessao()?.perfil;
+  readonly equipe = ehEquipe(this.perfil);
+  readonly voltar = destinoVoltar(this.perfil);
   readonly id = Number(this.rota.snapshot.paramMap.get('id'));
-  readonly eventos = signal<Evento[]>([]);
+  readonly eventos = signal<EventoComAutor[]>([]);
+  readonly atendimento = signal<Agendamento | null>(null);
   readonly erro = signal('');
-  constructor() { this.api.eventos(this.id).subscribe({ next: eventos => this.eventos.set(eventos),
-    error: () => this.erro.set('Histórico não disponível para esta conta.') }); }
+  constructor() { this.carregar(); }
+
+  /** Linha do tempo; para a equipe, também quem registrou o comparecimento e a situação atual. */
+  carregar(): void {
+    const registros: Observable<RegistroComAutor[]> = this.equipe
+      ? this.agendamentos.historicoComparecimento(this.id).pipe(catchError(() => of([]))) : of([]);
+    forkJoin({ eventos: this.api.eventos(this.id), registros }).subscribe({
+      next: ({ eventos, registros: autores }) => this.eventos.set(comAutores(eventos, autores)),
+      error: () => this.erro.set('Histórico não disponível para esta conta.')
+    });
+    if (this.equipe) {
+      this.agendamentos.detalhe(this.id).subscribe({ next: atual => this.atendimento.set(atual), error: () => { } });
+    }
+  }
 }
 
 @Component({
