@@ -22,12 +22,21 @@ public class RegrasDeFidelidadeController {
     private final RegrasDeFidelidadeService regras;
     private final ProgramaPublicoService publico;
     private final SimulacaoService simulacao;
+    private final ImpactoService impacto;
 
     public RegrasDeFidelidadeController(RegrasDeFidelidadeService regras, ProgramaPublicoService publico,
-                                        SimulacaoService simulacao) {
+                                        SimulacaoService simulacao, ImpactoService impacto) {
         this.regras = regras;
         this.publico = publico;
         this.simulacao = simulacao;
+        this.impacto = impacto;
+    }
+
+    /** Pontos atuais e propostos dos atendimentos realizados de um periodo. */
+    @PostMapping("/impacto")
+    public ImpactoDaProposta.Resultado impacto(@PathVariable Long estabelecimentoId,
+                                               @RequestBody ImpactoService.Pedido pedido) {
+        return impacto.impacto(estabelecimentoId, pedido);
     }
 
     /** Pontos de um atendimento hipotetico pela regra vigente ou por uma proposta. */
