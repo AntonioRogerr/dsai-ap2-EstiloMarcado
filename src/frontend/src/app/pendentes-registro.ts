@@ -1,5 +1,6 @@
 import { FalhaComparecimento, ResultadoComparecimento, falhaComparecimento, textoOpcional, validarObservacao }
   from './comparecimento-acoes';
+import { Assinavel } from './comparecimento-controle';
 import { formatarData } from './data-apresentacao';
 
 /** O mínimo de um pendente que a lista precisa para agrupar e selecionar. */
@@ -115,4 +116,61 @@ export function sucessoDoLote(total: number, resultado: ResultadoComparecimento)
     return total === 1 ? '1 comparecimento registrado.' : `${total} comparecimentos registrados.`;
   }
   return total === 1 ? '1 falta registrada.' : `${total} faltas registradas.`;
+}
+
+/** Chamada do lote; a `AgendamentoApi` cumpre este contrato. */
+export interface PortaLote<T> {
+  registrarComparecimentoEmLote(unidadeId: number, resultado: ResultadoComparecimento,
+    atendimentoIds: number[], observacao?: string): Assinavel<T[]>;
+}
+
+/**
+ * Envio do registro em lote: Compareceu envia direto, Faltou pede
+ * confirmação e um lote em andamento ignora novos cliques. Depois de
+ * qualquer resposta, a lista é recarregada para refletir o servidor.
+ */
+export class ControleLote<T> {
+  enviando = false;
+  confirmandoFalta = false;
+  observacao = '';
+  erro = '';
+  sucesso = '';
+
+  constructor(private readonly porta: PortaLote<T>,
+              private readonly aoConcluir: (registrados: T[]) => void) { }
+
+  registrar(unidadeId: number, ids: readonly number[], resultado: ResultadoComparecimento): void {
+    if (this.enviando) { return; }
+    this.erro = '';
+    this.sucesso = '';
+    if (resultado === 'NAO_COMPARECEU' && !this.confirmandoFalta) {
+      if (ids.length === 0) { this.erro = 'Selecione pelo menos um atendimento.'; return; }
+      this.confirmandoFalta = true;
+      return;
+    }
+    const pedido = pedidoLote(ids, resultado, this.observacao);
+    if (typeof pedido === 'string') { this.erro = pedido; return; }
+    this.enviando = true;
+    this.porta.registrarComparecimentoEmLote(unidadeId, pedido.resultado, pedido.atendimentoIds,
+      pedido.observacao).subscribe({
+      next: registrados => {
+        this.enviando = false;
+        this.confirmandoFalta = false;
+        this.observacao = '';
+        this.sucesso = sucessoDoLote(registrados.length, resultado);
+        this.aoConcluir(registrados);
+      },
+      error: erro => {
+        this.enviando = false;
+        this.confirmandoFalta = false;
+        const falha = falhaDoLote(erro);
+        this.erro = falha.mensagem;
+        if (falha.recarregar) { this.aoConcluir([]); }
+      }
+    });
+  }
+
+  cancelarFalta(): void {
+    if (!this.enviando) { this.confirmandoFalta = false; }
+  }
 }
