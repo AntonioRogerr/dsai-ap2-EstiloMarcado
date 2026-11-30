@@ -64,6 +64,19 @@ public class ComparecimentoController {
                 .body(service.pendentesDaUnidade(unidadeId, de, ate, profissionalId));
     }
 
+    @GetMapping("/api/unidades/{unidadeId}/comparecimentos/pendentes/dia-anterior")
+    public ResponseEntity<ComparecimentoService.PendentesDoDia> pendentesDoDiaAnteriorDaUnidade(
+            @PathVariable Long unidadeId, @RequestParam(required = false) Long profissionalId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.pendentesDoDiaAnteriorDaUnidade(unidadeId, profissionalId));
+    }
+
+    @GetMapping("/api/painel/comparecimentos/pendentes/dia-anterior")
+    public ResponseEntity<ComparecimentoService.PendentesDoDia> pendentesDoDiaAnteriorDoProfissional() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.pendentesDoDiaAnteriorDoProfissional());
+    }
+
     @GetMapping("/api/painel/comparecimentos/pendentes")
     public ResponseEntity<List<Resposta>> pendentesDoProfissional(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,

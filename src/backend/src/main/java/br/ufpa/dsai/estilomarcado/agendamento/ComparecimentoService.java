@@ -3,6 +3,7 @@ package br.ufpa.dsai.estilomarcado.agendamento;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,6 +24,8 @@ import br.ufpa.dsai.estilomarcado.autenticacao.repository.UsuarioRepository;
 import br.ufpa.dsai.estilomarcado.autenticacao.security.UsuarioAtual;
 import br.ufpa.dsai.estilomarcado.autenticacao.security.UsuarioPrincipal;
 import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoException;
+import br.ufpa.dsai.estilomarcado.catalogo.model.Unidade;
+import br.ufpa.dsai.estilomarcado.catalogo.repository.UnidadeRepository;
 import br.ufpa.dsai.estilomarcado.painel.service.PainelProfissionalService;
 
 /**
@@ -45,11 +48,12 @@ public class ComparecimentoService {
     private final ApplicationEventPublisher publicador;
     private final PainelProfissionalService painel;
     private final JdbcTemplate jdbc;
+    private final UnidadeRepository unidades;
 
     public ComparecimentoService(AgendamentoService agenda, AtendimentoRepository atendimentos,
                                  UsuarioRepository usuarios, UsuarioAtual atual, Clock clock,
                                  ApplicationEventPublisher publicador, PainelProfissionalService painel,
-                                 JdbcTemplate jdbc, PrazoDeCorrecao prazoCorrecao) {
+                                 JdbcTemplate jdbc, PrazoDeCorrecao prazoCorrecao, UnidadeRepository unidades) {
         this.agenda = agenda;
         this.atendimentos = atendimentos;
         this.usuarios = usuarios;
@@ -59,6 +63,7 @@ public class ComparecimentoService {
         this.publicador = publicador;
         this.painel = painel;
         this.jdbc = jdbc;
+        this.unidades = unidades;
     }
 
     /**
@@ -216,6 +221,39 @@ public class ComparecimentoService {
         UsuarioPrincipal sessao = atual.get();
         Long profissionalId = painel.profissionalDaSessao().getId();
         return pendentes(sessao, null, profissionalId, de, ate);
+    }
+
+    /** Pendentes de um dia no calendario da filial, com o fuso usado no calculo. */
+    public record PendentesDoDia(LocalDate data, String fusoHorario, List<Resposta> itens) {}
+
+    /** Pendentes da filial no dia anterior ao de hoje no fuso da filial. */
+    @Transactional(readOnly = true)
+    public PendentesDoDia pendentesDoDiaAnteriorDaUnidade(Long unidadeId, Long profissionalId) {
+        UsuarioPrincipal sessao = atual.get();
+        agenda.exigirEquipe(sessao, unidadeId);
+        Unidade unidade = unidades.findById(unidadeId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("filial nao encontrada"));
+        return doDiaAnterior(sessao, unidade, unidadeId, profissionalId);
+    }
+
+    /** Pendentes da agenda do profissional da sessao no dia anterior, no fuso da filial dele. */
+    @Transactional(readOnly = true)
+    public PendentesDoDia pendentesDoDiaAnteriorDoProfissional() {
+        UsuarioPrincipal sessao = atual.get();
+        var profissional = painel.profissionalDaSessao();
+        return doDiaAnterior(sessao, profissional.getUnidade(), null, profissional.getId());
+    }
+
+    private PendentesDoDia doDiaAnterior(UsuarioPrincipal sessao, Unidade unidade, Long unidadeId,
+                                         Long profissionalId) {
+        LocalDate ontem = diaAnterior(clock.instant(), unidade.getFusoHorario());
+        return new PendentesDoDia(ontem, unidade.getFusoHorario(),
+                pendentes(sessao, unidadeId, profissionalId, ontem, ontem));
+    }
+
+    /** Dia de calendario anterior ao instante informado, no fuso da filial. */
+    static LocalDate diaAnterior(Instant agora, String fusoHorario) {
+        return agora.atZone(ZoneId.of(fusoHorario)).toLocalDate().minusDays(1);
     }
 
     private List<Resposta> pendentes(UsuarioPrincipal sessao, Long unidadeId, Long profissionalId,
