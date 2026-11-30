@@ -7,6 +7,8 @@ import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -38,6 +40,8 @@ public class ComparecimentoService {
     static final int LIMITE_TEXTO = 500;
     static final int MINIMO_MOTIVO = 3;
     static final int LIMITE_LOTE = 100;
+    /** Quantos dias antes de hoje entram nos pendentes atrasados. */
+    static final int DIAS_ATRASADOS = 7;
 
     private final AgendamentoService agenda;
     private final AtendimentoRepository atendimentos;
@@ -230,10 +234,7 @@ public class ComparecimentoService {
     @Transactional(readOnly = true)
     public PendentesDoDia pendentesDoDiaAnteriorDaUnidade(Long unidadeId, Long profissionalId) {
         UsuarioPrincipal sessao = atual.get();
-        agenda.exigirEquipe(sessao, unidadeId);
-        Unidade unidade = unidades.findById(unidadeId)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("filial nao encontrada"));
-        return doDiaAnterior(sessao, unidade, unidadeId, profissionalId);
+        return doDiaAnterior(sessao, unidadeDaEquipe(sessao, unidadeId), unidadeId, profissionalId);
     }
 
     /** Pendentes da agenda do profissional da sessao no dia anterior, no fuso da filial dele. */
@@ -242,6 +243,48 @@ public class ComparecimentoService {
         UsuarioPrincipal sessao = atual.get();
         var profissional = painel.profissionalDaSessao();
         return doDiaAnterior(sessao, profissional.getUnidade(), null, profissional.getId());
+    }
+
+    /** Quantos pendentes ficaram em cada dia, entre os dias atrasados. */
+    public record DiaComPendentes(LocalDate data, long total) {}
+
+    /** Pendentes dos dias anteriores a hoje, do mais recente ao mais antigo, so dos dias com algum. */
+    public record PendentesAtrasados(LocalDate de, LocalDate ate, String fusoHorario, long total,
+                                     List<DiaComPendentes> dias) {}
+
+    /** Pendentes da filial nos 7 dias anteriores a hoje, no fuso da filial. */
+    @Transactional(readOnly = true)
+    public PendentesAtrasados pendentesAtrasadosDaUnidade(Long unidadeId, Long profissionalId) {
+        UsuarioPrincipal sessao = atual.get();
+        return atrasados(sessao, unidadeDaEquipe(sessao, unidadeId), unidadeId, profissionalId);
+    }
+
+    /** Pendentes da agenda do profissional da sessao nos 7 dias anteriores a hoje. */
+    @Transactional(readOnly = true)
+    public PendentesAtrasados pendentesAtrasadosDoProfissional() {
+        UsuarioPrincipal sessao = atual.get();
+        var profissional = painel.profissionalDaSessao();
+        return atrasados(sessao, profissional.getUnidade(), null, profissional.getId());
+    }
+
+    private PendentesAtrasados atrasados(UsuarioPrincipal sessao, Unidade unidade, Long unidadeId,
+                                         Long profissionalId) {
+        LocalDate ate = diaAnterior(clock.instant(), unidade.getFusoHorario());
+        LocalDate de = ate.minusDays(DIAS_ATRASADOS - 1L);
+        TreeMap<LocalDate, Long> porDia = pendentes(sessao, unidadeId, profissionalId, de, ate).stream()
+                .collect(Collectors.groupingBy(item -> item.inicio().toLocalDate(), TreeMap::new,
+                        Collectors.counting()));
+        List<DiaComPendentes> dias = porDia.descendingMap().entrySet().stream()
+                .map(dia -> new DiaComPendentes(dia.getKey(), dia.getValue()))
+                .toList();
+        long total = dias.stream().mapToLong(DiaComPendentes::total).sum();
+        return new PendentesAtrasados(de, ate, unidade.getFusoHorario(), total, dias);
+    }
+
+    private Unidade unidadeDaEquipe(UsuarioPrincipal sessao, Long unidadeId) {
+        agenda.exigirEquipe(sessao, unidadeId);
+        return unidades.findById(unidadeId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("filial nao encontrada"));
     }
 
     private PendentesDoDia doDiaAnterior(UsuarioPrincipal sessao, Unidade unidade, Long unidadeId,

@@ -71,6 +71,19 @@ public class ComparecimentoController {
                 .body(service.pendentesDoDiaAnteriorDaUnidade(unidadeId, profissionalId));
     }
 
+    @GetMapping("/api/unidades/{unidadeId}/comparecimentos/pendentes/atrasados")
+    public ResponseEntity<ComparecimentoService.PendentesAtrasados> pendentesAtrasadosDaUnidade(
+            @PathVariable Long unidadeId, @RequestParam(required = false) Long profissionalId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.pendentesAtrasadosDaUnidade(unidadeId, profissionalId));
+    }
+
+    @GetMapping("/api/painel/comparecimentos/pendentes/atrasados")
+    public ResponseEntity<ComparecimentoService.PendentesAtrasados> pendentesAtrasadosDoProfissional() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(service.pendentesAtrasadosDoProfissional());
+    }
+
     @GetMapping("/api/painel/comparecimentos/pendentes/dia-anterior")
     public ResponseEntity<ComparecimentoService.PendentesDoDia> pendentesDoDiaAnteriorDoProfissional() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
