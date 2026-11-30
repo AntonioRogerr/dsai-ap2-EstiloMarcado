@@ -20,6 +20,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.ufpa.dsai.estilomarcado.agendamento.model.Atendimento;
+import br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesDoAtendimento;
+import br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesEfetivas;
 import br.ufpa.dsai.estilomarcado.agendamento.model.AtendimentoStatus;
 import br.ufpa.dsai.estilomarcado.agendamento.model.Cliente;
 import br.ufpa.dsai.estilomarcado.agendamento.repository.AtendimentoRepository;
@@ -60,12 +62,13 @@ public class AgendamentoService {
     private final EntityManager entityManager;
     private final ObjectMapper mapper;
     private final NotificacaoService notificacoes;
+    private final CondicoesDoAtendimento condicoes;
 
     public AgendamentoService(AtendimentoRepository atendimentos, PreReservaOcupacao preReservas, ClienteRepository clientes,
             UsuarioRepository usuarios, ProfissionalRepository profissionais, ServicoRepository servicos,
             UsuarioAtual atual, CalculadoraJanelas janelas, CalculadoraHorarios horarios,
             JdbcTemplate jdbc, Clock clock, EntityManager entityManager, ObjectMapper mapper,
-            NotificacaoService notificacoes) {
+            NotificacaoService notificacoes, CondicoesDoAtendimento condicoes) {
         this.atendimentos = atendimentos;
         this.preReservas = preReservas;
         this.clientes = clientes;
@@ -80,6 +83,7 @@ public class AgendamentoService {
         this.entityManager = entityManager;
         this.mapper = mapper;
         this.notificacoes = notificacoes;
+        this.condicoes = condicoes;
     }
 
     public record Criacao(Long servicoId, Long profissionalId, LocalDateTime inicio,
@@ -137,11 +141,12 @@ public class AgendamentoService {
         Servico servico = servicos.findById(pedido.servicoId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("servico nao encontrado"));
         validarCatalogo(unidadeId, profissional, servico);
-        validarHorario(profissional, pedido.inicio(), servico.getDuracaoMinutos(),
-                servico.getIntervaloMinutos() == null ? 0 : servico.getIntervaloMinutos(), null);
+        // Tempo e preco de quem vai atender, gravados no snapshot da reserva.
+        CondicoesEfetivas efetivas = condicoes.para(servico, profissional);
+        validarHorario(profissional, pedido.inicio(), efetivas.duracaoMinutos(), efetivas.intervaloMinutos(), null);
         Cliente cliente = resolverCliente(sessao, autor, unidadeId, pedido);
         Atendimento atendimento = atendimentos.saveAndFlush(new Atendimento(profissional, servico, cliente,
-                pedido.inicio(), AtendimentoStatus.AGENDADO));
+                pedido.inicio(), AtendimentoStatus.AGENDADO, efetivas));
         evento(atendimento, autor, "CRIACAO", null, null);
         Resposta resultado = resposta(atendimento, sessao);
         jdbc.update("update agendamento_idempotencia set atendimento_id=?, resposta_json=? where usuario_id=? and chave=?",

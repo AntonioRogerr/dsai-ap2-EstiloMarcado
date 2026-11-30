@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.Instant;
 import java.math.BigDecimal;
 import br.ufpa.dsai.estilomarcado.autenticacao.model.Usuario;
+import br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesEfetivas;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 
@@ -94,17 +95,27 @@ public class Atendimento {
         // Construtor protegido exigido pelo JPA.
     }
 
+    /** Reserva com as condicoes do proprio servico, sem nada especifico do profissional. */
     public Atendimento(Profissional profissional, Servico servico, Cliente cliente,
                        LocalDateTime inicio, AtendimentoStatus status) {
+        this(profissional, servico, cliente, inicio, status, CondicoesEfetivas.doServico(servico));
+    }
+
+    /**
+     * Reserva que grava no snapshot as condicoes efetivas do profissional
+     * naquele momento; mudancas posteriores no catalogo nao a alteram.
+     */
+    public Atendimento(Profissional profissional, Servico servico, Cliente cliente,
+                       LocalDateTime inicio, AtendimentoStatus status, CondicoesEfetivas condicoes) {
         this.profissional = profissional;
         this.servico = servico;
         this.cliente = cliente;
         this.inicio = inicio;
         this.status = status;
-        this.duracaoMinutos = servico.getDuracaoMinutos();
-        this.intervaloMinutos = servico.getIntervaloMinutos() == null ? 0 : servico.getIntervaloMinutos();
+        this.duracaoMinutos = condicoes.duracaoMinutos();
+        this.intervaloMinutos = condicoes.intervaloMinutos();
         this.servicoNome = servico.getNome();
-        this.precoAcordado = servico.getPreco();
+        this.precoAcordado = condicoes.preco();
         this.fusoHorarioAgendamento = servico.getUnidade().getFusoHorario();
     }
 
