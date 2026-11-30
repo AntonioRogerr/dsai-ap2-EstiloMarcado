@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, HostListener, Input, OnChanges,
   OnInit, Output, SimpleChanges } from '@angular/core';
 import { AgendaItem } from './agenda-profissional.service';
-import { nomeStatus } from './comparecimento-acoes';
+import { classeSituacao, nomeSituacao } from './comparecimento-acoes';
 
 export type VisaoAgenda = 'MES' | 'SEMANA' | 'DIA';
 
@@ -106,7 +106,7 @@ function minutosDe(hora: string): number {
                 @if (celula.total) {
                   <span class="cal-celula-eventos" aria-hidden="true">
                     @for (item of celula.eventos; track item.id) {
-                      <span [class]="'cal-mini-event estado-' + item.status.toLowerCase()">
+                      <span [class]="'cal-mini-event ' + classeSituacao(item)">
                         {{ item.inicio.slice(11, 16) }} {{ item.servico }}
                       </span>
                     }
@@ -114,7 +114,7 @@ function minutosDe(hora: string): number {
                   <span class="cal-celula-total">{{ celula.total }} atendimento{{ celula.total > 1 ? 's' : '' }}</span>
                   <span class="cal-pontos">
                     @for (estado of celula.estados; track estado) {
-                      <i [class]="'cal-ponto estado-' + estado.toLowerCase()"></i>
+                      <i [class]="'cal-ponto ' + classeSituacao({ status: estado })"></i>
                     }
                   </span>
                 }
@@ -140,7 +140,7 @@ function minutosDe(hora: string): number {
           @for (dia of diasSemana(); track dia.dia) {
             <div class="cal-coluna" [style.height.px]="alturaCorpoPx()">
               @for (item of itensDoDia(dia.dia); track item.id) {
-                <button type="button" [class]="'cal-bloco estado-' + item.status.toLowerCase()"
+                <button type="button" [class]="'cal-bloco ' + classeSituacao(item)"
                   [style.top.%]="topo(item)" [style.height.%]="altura(item)"
                   [attr.aria-label]="rotuloItem(item)" (click)="selecionarItem(item)">
                   <span>{{ item.inicio.slice(11, 16) }}–{{ item.fim.slice(11, 16) }}</span>
@@ -170,7 +170,7 @@ function minutosDe(hora: string): number {
               [attr.aria-label]="rotuloItem(item)" (click)="selecionarItem(item)">
               <span class="cal-dia-hora">{{ item.inicio.slice(11, 16) }}–{{ item.fim.slice(11, 16) }}</span>
               <span class="cal-dia-texto"><strong>{{ item.servico }}</strong><small>{{ item.cliente }}</small></span>
-              <span [class]="'status-chip estado-' + item.status.toLowerCase()">{{ nomeStatus(item.status) }}</span>
+              <span [class]="'status-chip ' + classeSituacao(item)">{{ nomeSituacao(item) }}</span>
             </button>
           } @empty {
             <p class="muted-copy">{{ carregando ? 'Carregando…' : 'Nenhum atendimento neste dia.' }}</p>
@@ -381,14 +381,15 @@ export class CalendarioAgendaComponent implements OnChanges, OnInit {
 
   rotuloItem(item: AgendaItem): string {
     return `${item.inicio.slice(11, 16)} às ${item.fim.slice(11, 16)}, ${item.servico}, ` +
-      `${item.cliente}, ${this.nomeStatus(item.status)}`;
+      `${item.cliente}, ${this.nomeSituacao(item)}`;
   }
 
   rotuloVisao(visao: VisaoAgenda): string {
     return { MES: 'Mês', SEMANA: 'Semana', DIA: 'Dia' }[visao];
   }
 
-  readonly nomeStatus = nomeStatus;
+  readonly nomeSituacao = nomeSituacao;
+  readonly classeSituacao = classeSituacao;
 
   private capitalizar(texto: string): string {
     return texto.charAt(0).toUpperCase() + texto.slice(1);
