@@ -71,3 +71,10 @@ test('atalho do relatório só aparece em dia com pendentes e leva o filtro de p
   assert.deepEqual(destinoRegistroPendentes('2026-10-05', indicadores(1, 0, 1), 7),
     { data: '2026-10-05', profissionalId: 7 });
 });
+
+test('cliente sem atendimentos vê os cartões zerados, sem o de aguardando registro', () => {
+  const cartoes = cartoesResumoCliente(resumoCliente(0, 0, 0, 0, 0));
+  assert.deepEqual(cartoes.map(c => c.chave), ['proximos', 'realizados', 'faltas', 'cancelados']);
+  assert.ok(cartoes.every(c => c.valor === 0 && !c.dica));
+  assert.equal(trajetoriaCliente(resumoCliente(0, 0, 0, 0, 0)), '');
+});
