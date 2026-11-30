@@ -16,6 +16,7 @@ import { MeusAgendamentosComponent } from './app/agendamento-pages';
 import { AgendaOperacionalComponent } from './app/agenda-operacional.component';
 import { FiliaisPublicasComponent } from './app/filiais-publicas.component';
 import { CheckoutComponent } from './app/checkout.component';
+import { RelatorioComparecimentoComponent } from './app/relatorio-comparecimento.component';
 import { FilaEquipeComponent, HistoricoAgendamentoComponent, ListaEsperaComponent, NotificacoesComponent,
   RelatorioOperacionalComponent } from './app/operacao-pages';
 
@@ -37,6 +38,8 @@ const routes: Routes = [
   { path: 'agendamentos/:id/historico', component: HistoricoAgendamentoComponent,
     canActivate: [autenticadoGuard] },
   { path: 'equipe/lista-espera', component: FilaEquipeComponent, canActivate: [equipeGuard] },
+  { path: 'equipe/relatorios/comparecimento', component: RelatorioComparecimentoComponent,
+    canActivate: [equipeGuard] },
   { path: 'administracao/relatorios', component: RelatorioOperacionalComponent,
     canActivate: [administradorGuard] },
   { path: 'minha-filial', component: MinhaFilialComponent, canActivate: [internoGuard] },
