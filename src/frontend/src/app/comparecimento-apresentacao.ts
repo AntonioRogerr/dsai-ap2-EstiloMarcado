@@ -29,3 +29,45 @@ export function resumoComparecimento(indicadores: IndicadoresComparecimento): st
   if (indicadores.pendentesRegistro > 0) partes.push(`Pendentes de registro ${indicadores.pendentesRegistro}`);
   return partes.length === 0 ? 'Sem atendimentos passados' : partes.join(' · ');
 }
+
+/** Resumo do painel do cliente devolvido por `GET /api/me/painel`. */
+export interface ResumoCliente extends IndicadoresComparecimento {
+  proximosAtivos: number;
+  cancelados: number;
+}
+
+export interface CartaoResumo {
+  chave: 'proximos' | 'realizados' | 'faltas' | 'pendentes' | 'cancelados';
+  titulo: string;
+  valor: number;
+  /** Explica o número quando ele pode surpreender o cliente. */
+  dica?: string;
+}
+
+/**
+ * Cartões do resumo do cliente. "Realizados" conta só o que a equipe registrou
+ * como comparecimento; atendimentos passados sem registro aparecem à parte.
+ * O cartão de pendentes só aparece quando há algum, para não poluir o painel.
+ */
+export function cartoesResumoCliente(resumo: ResumoCliente): CartaoResumo[] {
+  const cartoes: CartaoResumo[] = [
+    { chave: 'proximos', titulo: 'Próximos atendimentos', valor: resumo.proximosAtivos },
+    { chave: 'realizados', titulo: 'Realizados', valor: resumo.realizados },
+    { chave: 'faltas', titulo: 'Faltas', valor: resumo.naoCompareceu }
+  ];
+  if (resumo.pendentesRegistro > 0) {
+    cartoes.push({ chave: 'pendentes', titulo: 'Aguardando registro', valor: resumo.pendentesRegistro,
+      dica: 'A equipe ainda vai registrar se você compareceu.' });
+  }
+  cartoes.push({ chave: 'cancelados', titulo: 'Cancelados', valor: resumo.cancelados });
+  return cartoes;
+}
+
+/** Frase da trajetória do cliente; vazia enquanto não houver resultado registrado. */
+export function trajetoriaCliente(resumo: IndicadoresComparecimento): string {
+  const registrados = resumo.realizados + resumo.naoCompareceu;
+  if (registrados === 0) { return ''; }
+  const atendimentos = registrados === 1 ? 'atendimento registrado' : 'atendimentos registrados';
+  return `Você compareceu a ${resumo.realizados} de ${registrados} ${atendimentos} `
+    + `(${rotuloTaxaComparecimento(resumo)}).`;
+}
