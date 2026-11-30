@@ -5,8 +5,10 @@
 
 export type Situacao = 'PROGRAMADA' | 'VIGENTE' | 'ENCERRADA' | 'CANCELADA';
 
+/** Bônus gravado numa versão: de um serviço (com variação opcional) ou de uma categoria. */
 export interface BonusDaVersao {
-  servicoId: number; servicoNome: string; variacaoId: number | null; variacaoNome: string | null; pontos: number;
+  servicoId: number | null; servicoNome: string | null; variacaoId: number | null; variacaoNome: string | null;
+  categoriaId: number | null; categoriaNome: string | null; pontos: number;
 }
 
 export interface VersaoDeRegra {
@@ -20,10 +22,20 @@ export interface VersaoDeRegra {
 export interface PropostaDeRegra {
   vigenteDesde?: string; programaAtivo: boolean; pontosPorAtendimento?: number; pontosPorFaixa?: number;
   valorDaFaixa?: number; limitePorAtendimento?: number;
-  bonus?: { servicoId: number; variacaoId?: number; pontos: number }[]; motivo?: string;
+  bonus?: { servicoId?: number; variacaoId?: number; categoriaId?: number; pontos: number }[]; motivo?: string;
 }
 
-export interface BonusNoFormulario { servicoId: number | null; variacaoId: number | null; pontos: number | null; }
+export type AlvoDoBonus = 'SERVICO' | 'CATEGORIA';
+
+export interface BonusNoFormulario {
+  alvo: AlvoDoBonus; servicoId: number | null; variacaoId: number | null; categoriaId: number | null;
+  pontos: number | null;
+}
+
+/** Linha nova de bônus no formulário. */
+export function bonusVazio(alvo: AlvoDoBonus = 'SERVICO'): BonusNoFormulario {
+  return { alvo, servicoId: null, variacaoId: null, categoriaId: null, pontos: null };
+}
 
 /** Estado do formulário; `vigenteDesde` no formato do `<input type="datetime-local">`. */
 export interface FormularioDeRegra {
@@ -46,7 +58,8 @@ export function formularioDaVersao(versao: VersaoDeRegra): FormularioDeRegra {
     pontosPorFaixa: versao.pontosPorFaixa || null,
     valorDaFaixa: versao.valorDaFaixa,
     limitePorAtendimento: versao.limitePorAtendimento,
-    bonus: versao.bonus.map(b => ({ servicoId: b.servicoId, variacaoId: b.variacaoId, pontos: b.pontos }))
+    bonus: versao.bonus.map(b => ({ alvo: b.categoriaId ? 'CATEGORIA' as const : 'SERVICO' as const,
+      servicoId: b.servicoId, variacaoId: b.variacaoId, categoriaId: b.categoriaId, pontos: b.pontos }))
   };
 }
 
@@ -75,23 +88,24 @@ export function propostaDoFormulario(f: FormularioDeRegra): PropostaDeRegra {
   }
   if (preenchido(f.limitePorAtendimento)) { proposta.limitePorAtendimento = f.limitePorAtendimento; }
   if (f.bonus.length) {
-    proposta.bonus = f.bonus.map(b => ({
-      servicoId: b.servicoId as number, ...(b.variacaoId ? { variacaoId: b.variacaoId } : {}),
-      pontos: b.pontos as number
-    }));
+    proposta.bonus = f.bonus.map(b => b.alvo === 'CATEGORIA'
+      ? { categoriaId: b.categoriaId as number, pontos: b.pontos as number }
+      : { servicoId: b.servicoId as number, ...(b.variacaoId ? { variacaoId: b.variacaoId } : {}),
+        pontos: b.pontos as number });
   }
   return proposta;
 }
 
-export interface OpcaoDeServico { id: number; nome: string; }
+export interface OpcaoDoCatalogo { id: number; nome: string; }
 
 /**
- * Serviços de todas as filiais para escolher o alvo de um bônus, em ordem
- * alfabética. Com mais de uma filial, o nome leva a filial entre parênteses.
+ * Serviços ou categorias de todas as filiais para escolher o alvo de um
+ * bônus, em ordem alfabética. Com mais de uma filial, o nome leva a filial
+ * entre parênteses.
  */
-export function opcoesDeServico(filiais: { nome: string; servicos: { id: number; nome: string }[] }[]): OpcaoDeServico[] {
+export function opcoesPorFilial(filiais: { nome: string; itens: { id: number; nome: string }[] }[]): OpcaoDoCatalogo[] {
   const variasFiliais = filiais.length > 1;
   return filiais
-    .flatMap(f => f.servicos.map(s => ({ id: s.id, nome: variasFiliais ? `${s.nome} (${f.nome})` : s.nome })))
+    .flatMap(f => f.itens.map(s => ({ id: s.id, nome: variasFiliais ? `${s.nome} (${f.nome})` : s.nome })))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR') || a.id - b.id);
 }

@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { CartaoDoImpacto, ImpactoDaProposta, ResultadoDaSimulacao, cartoesDoImpacto, diferencaComSinal,
   explicacaoDoResultado, mensagemDaApi, pedidoDeSimulacao, periodoPadraoDoImpacto, pontos, rotuloDaLinha }
   from './fidelidade-apresentacao';
-import { OpcaoDeServico, PropostaDeRegra } from './fidelidade-regras';
+import { OpcaoDoCatalogo, PropostaDeRegra } from './fidelidade-regras';
 import { FidelidadeRegrasApi, VariacaoParaBonus } from './fidelidade-regras.service';
 
 /**
@@ -92,7 +92,7 @@ export class FidelidadeSimuladorComponent {
   private readonly api = inject(FidelidadeRegrasApi);
 
   readonly estabelecimentoId = input.required<number>();
-  readonly servicos = input<OpcaoDeServico[]>([]);
+  readonly servicos = input<OpcaoDoCatalogo[]>([]);
   /** Proposta válida do formulário, ou null enquanto ele tiver erros. */
   readonly proposta = input<PropostaDeRegra | null>(null);
 
