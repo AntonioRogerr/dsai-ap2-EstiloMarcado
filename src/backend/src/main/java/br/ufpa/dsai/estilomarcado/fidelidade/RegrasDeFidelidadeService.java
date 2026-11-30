@@ -68,6 +68,27 @@ public class RegrasDeFidelidadeService {
         return resposta(estabelecimentoId, versao, agora);
     }
 
+    /**
+     * Cancela uma versao que ainda nao comecou. A anterior volta a valer ate a
+     * proxima nao cancelada. Versao que ja comecou so e substituida por outra.
+     */
+    @Transactional
+    public VersaoDeRegraResponse cancelar(Long estabelecimentoId, int numero) {
+        UsuarioPrincipal sessao = acesso.exigirGestor(estabelecimentoId);
+        entityManager.find(Estabelecimento.class, estabelecimentoId, LockModeType.PESSIMISTIC_WRITE);
+        VersaoDeRegra versao = buscar(estabelecimentoId, numero);
+        Instant agora = clock.instant();
+        if (versao.isCancelada()) {
+            throw new ConflitoException("versao " + numero + " ja cancelada");
+        }
+        if (!versao.getVigenteDesde().isAfter(agora)) {
+            throw new ConflitoException("versao " + numero + " ja comecou; publique uma nova versao para mudar a regra");
+        }
+        versao.cancelar(usuarios.getReferenceById(sessao.id()), agora);
+        versoes.saveAndFlush(versao);
+        return resposta(estabelecimentoId, versao, agora);
+    }
+
     /** Todas as versoes, da mais nova para a mais antiga, com a situacao de agora. */
     @Transactional(readOnly = true)
     public List<VersaoDeRegraResponse> historico(Long estabelecimentoId) {
@@ -82,9 +103,12 @@ public class RegrasDeFidelidadeService {
     @Transactional(readOnly = true)
     public VersaoDeRegraResponse versao(Long estabelecimentoId, int numero) {
         acesso.exigirEquipe(estabelecimentoId);
-        VersaoDeRegra versao = versoes.findByEstabelecimentoIdAndNumero(estabelecimentoId, numero)
+        return resposta(estabelecimentoId, buscar(estabelecimentoId, numero), clock.instant());
+    }
+
+    private VersaoDeRegra buscar(Long estabelecimentoId, int numero) {
+        return versoes.findByEstabelecimentoIdAndNumero(estabelecimentoId, numero)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("versao " + numero + " nao encontrada"));
-        return resposta(estabelecimentoId, versao, clock.instant());
     }
 
     private VersaoDeRegraResponse resposta(Long estabelecimentoId, VersaoDeRegra versao, Instant agora) {
