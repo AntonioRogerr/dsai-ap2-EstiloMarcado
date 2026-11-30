@@ -104,6 +104,15 @@ public class RegrasDeFidelidadeService {
         return resposta(estabelecimentoId, buscar(estabelecimentoId, numero), clock.instant());
     }
 
+    /** O que mudou da versao {@code de} para a versao {@code para}, para quem pode ver o historico. */
+    @Transactional(readOnly = true)
+    public ComparacaoDeVersoes.Comparacao comparar(Long estabelecimentoId, int de, int para) {
+        acesso.exigirEquipe(estabelecimentoId);
+        Instant agora = clock.instant();
+        return ComparacaoDeVersoes.comparar(resposta(estabelecimentoId, buscar(estabelecimentoId, de), agora),
+                resposta(estabelecimentoId, buscar(estabelecimentoId, para), agora));
+    }
+
     /** Versao que valia (ou valera) no instante; agora quando omitido. */
     @Transactional(readOnly = true)
     public VersaoDeRegraResponse vigente(Long estabelecimentoId, Instant em) {
