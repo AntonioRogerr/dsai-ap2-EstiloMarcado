@@ -27,6 +27,10 @@ public class RelatorioDeComparecimentoRepository {
     public record ClienteComFaltas(long clienteId, String nome, String telefone, long faltas,
                                    long realizados, long pendentes, LocalDateTime ultimaFalta) {}
 
+    /** Uma falta registrada, com o servico acordado na reserva. */
+    public record FaltaDoCliente(long atendimentoId, LocalDateTime inicio, String servico, String profissional,
+                                 Instant registradoEm, String observacao) {}
+
     /** Recorte comum as consultas: filial, periodo e filtros opcionais. */
     public record Recorte(long unidadeId, PeriodoDoRelatorio periodo, Long servicoId, Long profissionalId) {}
 
@@ -104,6 +108,28 @@ public class RelatorioDeComparecimentoRepository {
                 r.getObject("ultima_falta", LocalDateTime.class)), todos);
     }
 
+    /** Nome do cliente se ele tem algum atendimento na filial; vazio caso contrario. */
+    public Optional<String> nomeDoClienteNaFilial(long clienteId, long unidadeId) {
+        return jdbc.query("""
+                select c.nome from cliente c where c.id = ? and exists (
+                  select 1 from atendimento a join profissional p on p.id = a.profissional_id
+                  where a.cliente_id = c.id and p.unidade_id = ?)
+                """, (r, n) -> r.getString(1), clienteId, unidadeId).stream().findFirst();
+    }
+
+    /** Faltas do cliente no recorte, da mais recente para a mais antiga. */
+    public List<FaltaDoCliente> faltasDoCliente(Recorte recorte, long clienteId) {
+        String sql = "select a.id, a.inicio, coalesce(a.servico_nome, s.nome) as servico, p.nome as profissional,"
+                + " a.registrado_em, a.observacao " + ATENDIMENTOS_DO_RECORTE
+                + " and a.cliente_id = ? and a.status = 'NAO_COMPARECEU' order by a.inicio desc, a.id desc";
+        Object[] filtro = filtro(recorte);
+        Object[] todos = java.util.Arrays.copyOf(filtro, filtro.length + 1);
+        todos[filtro.length] = clienteId;
+        return jdbc.query(sql, (r, n) -> new FaltaDoCliente(r.getLong("id"),
+                r.getObject("inicio", LocalDateTime.class), r.getString("servico"), r.getString("profissional"),
+                r.getTimestamp("registrado_em").toInstant(), r.getString("observacao")), todos);
+    }
+
     private static Indicadores indicadores(java.sql.ResultSet r) throws java.sql.SQLException {
         return Indicadores.de(r.getLong("realizados"), r.getLong("faltas"), r.getLong("pendentes"),
                 r.getLong("futuros"), r.getLong("cancelados"));
@@ -112,7 +138,17 @@ public class RelatorioDeComparecimentoRepository {
     /** Agora duas vezes (pendentes e futuros), depois a filial, o periodo e os filtros. */
     private static Object[] parametros(Instant agora, Recorte recorte) {
         OffsetDateTime utc = agora.atOffset(ZoneOffset.UTC);
-        return new Object[] {utc, utc, recorte.unidadeId(),
+        Object[] filtro = filtro(recorte);
+        Object[] todos = new Object[filtro.length + 2];
+        todos[0] = utc;
+        todos[1] = utc;
+        System.arraycopy(filtro, 0, todos, 2, filtro.length);
+        return todos;
+    }
+
+    /** Parametros de {@link #ATENDIMENTOS_DO_RECORTE}: filial, periodo e filtros. */
+    private static Object[] filtro(Recorte recorte) {
+        return new Object[] {recorte.unidadeId(),
                 recorte.periodo().de().atStartOfDay(), recorte.periodo().ate().plusDays(1).atStartOfDay(),
                 recorte.servicoId(), recorte.servicoId(), recorte.profissionalId(), recorte.profissionalId()};
     }

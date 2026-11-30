@@ -18,6 +18,7 @@ import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoExc
 import br.ufpa.dsai.estilomarcado.relatorio.MontagemDoRelatorio.Linha;
 import br.ufpa.dsai.estilomarcado.relatorio.MontagemDoRelatorio.LinhaDoPeriodo;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.ClienteComFaltas;
+import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.FaltaDoCliente;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.Recorte;
 
 /**
@@ -50,6 +51,9 @@ public class RelatorioDeComparecimentoService {
     public record FaltasRecorrentes(Instant geradoEm, long unidadeId, LocalDate de, LocalDate ate,
                                     int minimoFaltas, Long servicoId, Long profissionalId, boolean limitado,
                                     List<ClienteFaltoso> clientes) {}
+
+    public record FaltasDoCliente(long clienteId, String nome, LocalDate de, LocalDate ate,
+                                  List<FaltaDoCliente> faltas) {}
 
     private final RelatorioDeComparecimentoRepository consultas;
     private final UsuarioAtual atual;
@@ -93,6 +97,16 @@ public class RelatorioDeComparecimentoService {
                 .toList();
         return new FaltasRecorrentes(agora, unidadeId, filtros.de(), filtros.ate(), minimo, filtros.servicoId(),
                 filtros.profissionalId(), limitado, clientes);
+    }
+
+    /** Faltas de um cliente que ja foi atendido (ou agendado) na filial. */
+    @Transactional(readOnly = true)
+    public FaltasDoCliente faltasDoCliente(long unidadeId, long clienteId, Filtros filtros) {
+        Recorte recorte = recortar(unidadeId, filtros);
+        String nome = consultas.nomeDoClienteNaFilial(clienteId, unidadeId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("cliente nao encontrado"));
+        return new FaltasDoCliente(clienteId, nome, filtros.de(), filtros.ate(),
+                consultas.faltasDoCliente(recorte, clienteId));
     }
 
     static int minimoFaltas(Integer pedido) {

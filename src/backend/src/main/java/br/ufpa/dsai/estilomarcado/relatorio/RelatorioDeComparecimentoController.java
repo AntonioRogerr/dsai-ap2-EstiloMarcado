@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.ufpa.dsai.estilomarcado.relatorio.ExportacaoDoRelatorio.Visao;
+import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.FaltasDoCliente;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.FaltasRecorrentes;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.Filtros;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.Relatorio;
@@ -52,6 +53,16 @@ public class RelatorioDeComparecimentoController {
             @RequestParam(required = false) Long profissionalId) {
         return semCache(service.faltasRecorrentes(unidadeId, new Filtros(de, ate, servicoId, profissionalId),
                 minimoFaltas));
+    }
+
+    @GetMapping("/clientes/{clienteId}/faltas")
+    public ResponseEntity<FaltasDoCliente> faltasDoCliente(@PathVariable long unidadeId, @PathVariable long clienteId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @RequestParam(required = false) Long servicoId,
+            @RequestParam(required = false) Long profissionalId) {
+        return semCache(service.faltasDoCliente(unidadeId, clienteId,
+                new Filtros(de, ate, servicoId, profissionalId)));
     }
 
     /** Uma visao por arquivo, com os mesmos filtros e regras das consultas JSON. */
