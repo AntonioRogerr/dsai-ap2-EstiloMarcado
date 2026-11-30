@@ -258,8 +258,32 @@ repetido e cancelamento fora do prazo.
 
 ## Telas
 
-Nenhuma nesta entrega. A configuração pelo administrador e a visão do cliente
-ficam na issue das telas de fidelidade, que usará esta API.
+Nova página `/administracao/fidelidade`, no menu do administrador como
+"Fidelidade" (rota protegida pelo `administradorGuard`). A visão do cliente
+(saldo, extrato, recompensas) e o relatório de pontos ficam na issue das telas
+de fidelidade.
+
+- **Regra em vigor**: resumo em texto da versão vigente ("10 pontos por
+  atendimento · 1 ponto a cada R$ 10,00 · teto de 200 por atendimento"), com
+  o início e, se houver, a próxima troca. Sem versão: aviso de que o programa
+  ainda não foi configurado.
+- **Histórico**: cada versão com número, situação (programada, vigente,
+  encerrada, cancelada), período de vigência na hora local, bônus com os
+  nomes gravados, motivo e autoria. Versão programada tem o botão "Cancelar".
+- **Nova versão** (só o administrador da filial principal; os outros veem o
+  aviso de que só ela altera o programa): começar agora ou numa data e hora,
+  programa ativo ou pausa, pontos por atendimento, pontos por faixa e valor da
+  faixa, teto, bônus por serviço ou variação (serviços das filiais ativas do
+  estabelecimento e variações ativas de cada um) e motivo. A tela confere as
+  mesmas regras de forma da API antes de enviar e mostra o erro da API se ela
+  recusar.
+- **Simulação**: serviço, variação opcional, preço e data; calcula pela regra
+  vigente ou pela proposta que está no formulário, com as linhas do cálculo.
+- **Impacto**: período (padrão: últimos 30 dias) e a proposta do formulário;
+  cartões com atendimentos, pontos atuais, pontos propostos e diferença, e as
+  tabelas por filial e por serviço.
+- Datas e horas aparecem na hora local do navegador; valores em reais no
+  formato brasileiro.
 
 ## O que não pode quebrar
 
