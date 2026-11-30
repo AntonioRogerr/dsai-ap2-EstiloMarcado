@@ -17,6 +17,7 @@ import { AgendaOperacionalComponent } from './app/agenda-operacional.component';
 import { FiliaisPublicasComponent } from './app/filiais-publicas.component';
 import { CheckoutComponent } from './app/checkout.component';
 import { RelatorioComparecimentoComponent } from './app/relatorio-comparecimento.component';
+import { FidelidadeRegrasComponent } from './app/fidelidade-regras.component';
 import { FilaEquipeComponent, HistoricoAgendamentoComponent, ListaEsperaComponent, NotificacoesComponent,
   RelatorioOperacionalComponent } from './app/operacao-pages';
 
@@ -42,6 +43,7 @@ const routes: Routes = [
     canActivate: [equipeGuard] },
   { path: 'administracao/relatorios', component: RelatorioOperacionalComponent,
     canActivate: [administradorGuard] },
+  { path: 'administracao/fidelidade', component: FidelidadeRegrasComponent, canActivate: [administradorGuard] },
   { path: 'minha-filial', component: MinhaFilialComponent, canActivate: [internoGuard] },
   { path: 'equipe/agendamentos', component: AgendaOperacionalComponent, canActivate: [equipeGuard] },
   { path: 'profissional/agenda', component: AgendaProfissionalComponent,

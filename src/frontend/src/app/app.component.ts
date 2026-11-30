@@ -181,6 +181,7 @@ export class AppComponent implements OnInit {
         { texto: 'Fila e encaixes', icone: 'clock', destino: '/equipe/lista-espera' },
         { texto: 'Relatórios', icone: 'sparkles', destino: '/administracao/relatorios' },
         { texto: 'Comparecimento', icone: 'sparkles', destino: '/equipe/relatorios/comparecimento' },
+        { texto: 'Fidelidade', icone: 'sparkles', destino: '/administracao/fidelidade' },
         { texto: 'Notificações', icone: 'mail', destino: '/notificacoes' },
         { texto: 'Minha filial', icone: 'building', destino: '/administracao/estabelecimento', fragmento: 'filial' },
         { texto: 'Profissionais', icone: 'scissors', destino: '/administracao/estabelecimento', fragmento: 'profissionais' },
