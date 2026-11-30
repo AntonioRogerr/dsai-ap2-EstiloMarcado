@@ -4,7 +4,7 @@
  */
 import { BonusDaVersao, PropostaDeRegra, Situacao, VersaoDeRegra, instanteLocal } from './fidelidade-regras';
 
-export type TipoDeLinha = 'ATENDIMENTO' | 'VALOR' | 'BONUS_SERVICO' | 'BONUS_VARIACAO';
+export type TipoDeLinha = 'ATENDIMENTO' | 'VALOR' | 'BONUS_SERVICO' | 'BONUS_VARIACAO' | 'BONUS_CATEGORIA';
 export type MotivoDosPontos = 'PONTUADO' | 'SEM_PONTOS' | 'NAO_REALIZADO' | 'SEM_REGRA' | 'PROGRAMA_PAUSADO';
 
 export interface LinhaDosPontos { tipo: TipoDeLinha; quantidade: number; pontos: number; }
@@ -65,7 +65,8 @@ export function resumoDaRegra(regra: Configuracao): string {
 }
 
 export function textoDoBonus(bonus: BonusDaVersao): string {
-  const alvo = bonus.variacaoNome ? `${bonus.servicoNome} — ${bonus.variacaoNome}` : bonus.servicoNome;
+  const alvo = bonus.categoriaNome ? `Categoria ${bonus.categoriaNome}`
+    : bonus.variacaoNome ? `${bonus.servicoNome} — ${bonus.variacaoNome}` : bonus.servicoNome;
   return `${alvo}: +${pontos(bonus.pontos)}`;
 }
 
@@ -104,6 +105,7 @@ export function rotuloDaLinha(linha: LinhaDosPontos): string {
     case 'VALOR': return linha.quantidade === 1 ? '1 faixa de valor' : `${inteiros.format(linha.quantidade)} faixas de valor`;
     case 'BONUS_SERVICO': return 'Bônus do serviço';
     case 'BONUS_VARIACAO': return 'Bônus da variação';
+    case 'BONUS_CATEGORIA': return 'Bônus da categoria';
   }
 }
 

@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, switchMap } from 'rxjs';
+import { Observable, map, switchMap } from 'rxjs';
 import { ImpactoDaProposta, PedidoDeSimulacao, ResultadoDaSimulacao } from './fidelidade-apresentacao';
-import { PropostaDeRegra, VersaoDeRegra } from './fidelidade-regras';
+import { OpcaoDoCatalogo, PropostaDeRegra, VersaoDeRegra } from './fidelidade-regras';
 
 export interface VariacaoParaBonus { id: number; nome: string; }
 
@@ -31,6 +31,12 @@ export class FidelidadeRegrasApi {
   impacto(estabelecimentoId: number, de: string, ate: string, proposta: PropostaDeRegra): Observable<ImpactoDaProposta> {
     return this.comCsrf(() => this.http.post<ImpactoDaProposta>(`${this.base(estabelecimentoId)}/impacto`,
       { de, ate, proposta }));
+  }
+
+  /** Categorias públicas da filial, para escolher o alvo de um bônus. */
+  categorias(unidadeId: number): Observable<OpcaoDoCatalogo[]> {
+    return this.http.get<{ categorias: OpcaoDoCatalogo[] }>(`/api/unidades/${unidadeId}/catalogo`)
+      .pipe(map(catalogo => catalogo.categorias.map(({ id, nome }) => ({ id, nome }))));
   }
 
   /** Variações ativas do serviço, para escolher o alvo de um bônus. */

@@ -5,7 +5,7 @@ import { EstabelecimentoService } from './estabelecimento.service';
 import { emVigorEProxima, mensagemDaApi, periodoDeVigencia, resumoDaRegra, rotuloDaSituacao, textoDoBonus,
   instanteNaHoraLocal } from './fidelidade-apresentacao';
 import { FidelidadeFormularioComponent } from './fidelidade-formulario.component';
-import { FormularioDeRegra, OpcaoDeServico, VersaoDeRegra, formularioDaVersao, formularioVazio, opcoesDeServico,
+import { FormularioDeRegra, OpcaoDoCatalogo, VersaoDeRegra, formularioDaVersao, formularioVazio, opcoesPorFilial,
   propostaDoFormulario } from './fidelidade-regras';
 import { FidelidadeRegrasApi } from './fidelidade-regras.service';
 import { FidelidadeSimuladorComponent } from './fidelidade-simulador.component';
@@ -57,7 +57,8 @@ import { errosDoFormulario } from './fidelidade-validacao';
             <button class="button ghost" type="button" (click)="partirDe(v)">Partir da regra em vigor</button>
           }
           @if (sucesso()) { <p class="notice" role="status">{{ sucesso() }}</p> }
-          <app-fidelidade-formulario [formulario]="formulario()" [servicos]="servicos()" [revisao]="revisao()"
+          <app-fidelidade-formulario [formulario]="formulario()" [servicos]="servicos()" [categorias]="categorias()"
+            [revisao]="revisao()"
             [enviando]="publicando()" [erroDaApi]="erroPublicacao()" (alterado)="alterou()" (enviar)="publicar()" />
         } @else {
           <p class="muted-copy">Só o administrador da filial principal altera o programa. Você pode consultar as
@@ -113,7 +114,8 @@ export class FidelidadeRegrasComponent implements OnInit {
   readonly estabelecimentoId = signal<number | null>(null);
   readonly gestor = signal(false);
   readonly versoes = signal<VersaoDeRegra[]>([]);
-  readonly servicos = signal<OpcaoDeServico[]>([]);
+  readonly servicos = signal<OpcaoDoCatalogo[]>([]);
+  readonly categorias = signal<OpcaoDoCatalogo[]>([]);
   readonly formulario = signal<FormularioDeRegra>(formularioVazio());
   readonly revisao = signal(0);
   readonly publicando = signal(false);
@@ -154,15 +156,17 @@ export class FidelidadeRegrasComponent implements OnInit {
         return forkJoin({
           filial: of(filial), versoes: of(versoes),
           servicos: ativas.length ? forkJoin(ativas.map(f => this.estabelecimentos.servicosDisponiveis(f.id))) : of([]),
+          categorias: ativas.length ? forkJoin(ativas.map(f => this.api.categorias(f.id))) : of([]),
           ativas: of(ativas)
         });
       })
     ).subscribe({
-      next: ({ filial, versoes, servicos, ativas }) => {
+      next: ({ filial, versoes, servicos, categorias, ativas }) => {
         this.estabelecimentoId.set(filial.estabelecimentoId);
         this.gestor.set(filial.principal && filial.ativa);
         this.versoes.set(versoes);
-        this.servicos.set(opcoesDeServico(ativas.map((f, i) => ({ nome: f.nome, servicos: servicos[i] ?? [] }))));
+        this.servicos.set(opcoesPorFilial(ativas.map((f, i) => ({ nome: f.nome, itens: servicos[i] ?? [] }))));
+        this.categorias.set(opcoesPorFilial(ativas.map((f, i) => ({ nome: f.nome, itens: categorias[i] ?? [] }))));
         this.estado.set('conteudo');
       },
       error: erro => { this.erro.set(mensagemDaApi(erro, 'Tente de novo em instantes.')); this.estado.set('erro'); }

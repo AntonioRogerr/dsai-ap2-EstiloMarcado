@@ -2,18 +2,20 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const { carregarTs } = require('./carregar-ts.cjs');
 
-const { formularioVazio } = carregarTs('src/app/fidelidade-regras.ts');
+const { formularioVazio, bonusVazio } = carregarTs('src/app/fidelidade-regras.ts');
 const { errosDoFormulario } = carregarTs('src/app/fidelidade-validacao.ts');
 
 /** Segunda, 30/11/2026, 15:00 na hora local. */
 const AGORA = new Date(2026, 10, 30, 15, 0);
 
 const formulario = (campos = {}) => ({ ...formularioVazio(), pontosPorAtendimento: 10, ...campos });
+const bonus = (servicoId, variacaoId, pontos) => ({ ...bonusVazio(), servicoId, variacaoId, pontos });
+const daCategoria = (categoriaId, pontos) => ({ ...bonusVazio('CATEGORIA'), categoriaId, pontos });
 
 test('formulário completo e válido não tem erros', () => {
   assert.deepEqual(errosDoFormulario(formulario({
     pontosPorFaixa: 1, valorDaFaixa: 10.5, limitePorAtendimento: 100,
-    bonus: [{ servicoId: 4, variacaoId: null, pontos: 5 }, { servicoId: 4, variacaoId: 9, pontos: 15 }]
+    bonus: [bonus(4, null, 5), bonus(4, 9, 15), daCategoria(2, 3)]
   }), AGORA), []);
 });
 
@@ -24,7 +26,7 @@ test('regra que não dá pontos é recusada', () => {
 
 test('só bônus já é uma regra', () => {
   assert.deepEqual(errosDoFormulario(formulario({ pontosPorAtendimento: 0,
-    bonus: [{ servicoId: 4, variacaoId: null, pontos: 5 }] }), AGORA), []);
+    bonus: [bonus(4, null, 5)] }), AGORA), []);
 });
 
 test('pontos fora do intervalo ou fracionários', () => {
@@ -53,18 +55,15 @@ test('teto fora do intervalo', () => {
 
 test('bônus sem serviço, sem pontos ou repetido', () => {
   const erros = errosDoFormulario(formulario({ bonus: [
-    { servicoId: null, variacaoId: null, pontos: 5 },
-    { servicoId: 4, variacaoId: null, pontos: null },
-    { servicoId: 4, variacaoId: 9, pontos: 3 },
-    { servicoId: 4, variacaoId: 9, pontos: 6 }
+    bonus(null, null, 5), bonus(4, null, null), bonus(4, 9, 3), bonus(4, 9, 6)
   ] }), AGORA);
   assert.deepEqual(erros, ['Bônus 1: escolha o serviço.', 'Bônus 2: pontos de 1 a 10000.',
-    'Bônus 4: o mesmo serviço ou variação já tem bônus.']);
+    'Bônus 4: o mesmo serviço, variação ou categoria já tem bônus.']);
 });
 
 test('mais de 50 bônus', () => {
-  const bonus = Array.from({ length: 51 }, (_, i) => ({ servicoId: i + 1, variacaoId: null, pontos: 1 }));
-  assert.deepEqual(errosDoFormulario(formulario({ bonus }), AGORA), ['No máximo 50 bônus por versão.']);
+  const lista = Array.from({ length: 51 }, (_, i) => bonus(i + 1, null, 1));
+  assert.deepEqual(errosDoFormulario(formulario({ bonus: lista }), AGORA), ['No máximo 50 bônus por versão.']);
 });
 
 test('início informado precisa ser válido, futuro e até um ano', () => {
@@ -81,4 +80,19 @@ test('pausa ignora pontos e só confere início e motivo', () => {
   assert.deepEqual(errosDoFormulario(formulario({ programaAtivo: false, pontosPorAtendimento: 99999 }), AGORA), []);
   assert.deepEqual(errosDoFormulario(formulario({ programaAtivo: false, motivo: 'x'.repeat(501) }), AGORA),
     ['O motivo tem no máximo 500 caracteres.']);
+});
+
+test('bônus de categoria precisa da categoria e não repete', () => {
+  assert.deepEqual(errosDoFormulario(formulario({ bonus: [daCategoria(null, 3)] }), AGORA),
+    ['Bônus 1: escolha a categoria.']);
+  assert.deepEqual(errosDoFormulario(formulario({ bonus: [daCategoria(2, 3), daCategoria(2, 4)] }), AGORA),
+    ['Bônus 2: o mesmo serviço, variação ou categoria já tem bônus.']);
+});
+
+test('serviço e categoria com o mesmo id são alvos diferentes', () => {
+  assert.deepEqual(errosDoFormulario(formulario({ bonus: [bonus(2, null, 1), daCategoria(2, 1)] }), AGORA), []);
+});
+
+test('só bônus de categoria já é uma regra', () => {
+  assert.deepEqual(errosDoFormulario(formulario({ pontosPorAtendimento: null, bonus: [daCategoria(2, 3)] }), AGORA), []);
 });

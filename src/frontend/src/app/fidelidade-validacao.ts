@@ -64,12 +64,16 @@ function errosDosBonus(bonus: BonusNoFormulario[]): string[] {
   const alvos = new Set<string>();
   bonus.forEach((item, indice) => {
     const posicao = `Bônus ${indice + 1}`;
-    if (!preenchido(item.servicoId)) { erros.push(`${posicao}: escolha o serviço.`); return; }
+    const categoria = item.alvo === 'CATEGORIA';
+    if (categoria ? !preenchido(item.categoriaId) : !preenchido(item.servicoId)) {
+      erros.push(`${posicao}: escolha ${categoria ? 'a categoria' : 'o serviço'}.`);
+      return;
+    }
     if (!preenchido(item.pontos) || !inteiroEntre(item.pontos, 1, MAXIMO_PONTOS)) {
       erros.push(`${posicao}: pontos de 1 a ${MAXIMO_PONTOS}.`);
     }
-    const alvo = `${item.servicoId}:${item.variacaoId ?? ''}`;
-    if (alvos.has(alvo)) { erros.push(`${posicao}: o mesmo serviço ou variação já tem bônus.`); }
+    const alvo = categoria ? `c:${item.categoriaId}` : `s:${item.servicoId}:${item.variacaoId ?? ''}`;
+    if (alvos.has(alvo)) { erros.push(`${posicao}: o mesmo serviço, variação ou categoria já tem bônus.`); }
     alvos.add(alvo);
   });
   return erros;

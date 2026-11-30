@@ -54,6 +54,8 @@ test('resumo da pausa', () => {
 test('texto do bônus de serviço e de variação', () => {
   assert.equal(textoDoBonus({ servicoNome: 'Corte', variacaoNome: null, pontos: 5 }), 'Corte: +5 pontos');
   assert.equal(textoDoBonus({ servicoNome: 'Corte', variacaoNome: 'Degradê', pontos: 1 }), 'Corte — Degradê: +1 ponto');
+  assert.equal(textoDoBonus({ servicoNome: null, variacaoNome: null, categoriaNome: 'Cabelo', pontos: 4 }),
+    'Categoria Cabelo: +4 pontos');
 });
 
 test('rótulo e classe de cada situação', () => {
@@ -87,6 +89,7 @@ test('rótulo de cada linha do cálculo', () => {
   assert.equal(rotuloDaLinha({ tipo: 'VALOR', quantidade: 1500, pontos: 1 }), '1.500 faixas de valor');
   assert.equal(rotuloDaLinha({ tipo: 'BONUS_SERVICO', quantidade: 1, pontos: 5 }), 'Bônus do serviço');
   assert.equal(rotuloDaLinha({ tipo: 'BONUS_VARIACAO', quantidade: 1, pontos: 5 }), 'Bônus da variação');
+  assert.equal(rotuloDaLinha({ tipo: 'BONUS_CATEGORIA', quantidade: 1, pontos: 5 }), 'Bônus da categoria');
 });
 
 test('explicação do resultado da simulação', () => {

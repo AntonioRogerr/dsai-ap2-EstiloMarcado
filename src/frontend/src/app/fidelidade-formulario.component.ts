@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { BonusNoFormulario, FormularioDeRegra, OpcaoDeServico } from './fidelidade-regras';
+import { BonusNoFormulario, FormularioDeRegra, OpcaoDoCatalogo, bonusVazio } from './fidelidade-regras';
 import { FidelidadeRegrasApi, VariacaoParaBonus } from './fidelidade-regras.service';
 import { errosDoFormulario, LIMITE_MOTIVO, MAXIMO_BONUS } from './fidelidade-validacao';
 
@@ -13,7 +13,7 @@ import { errosDoFormulario, LIMITE_MOTIVO, MAXIMO_BONUS } from './fidelidade-val
   selector: 'app-fidelidade-formulario', standalone: true, imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
-    .bonus-linha { display: grid; grid-template-columns: 2fr 2fr 1fr auto; gap: .6rem; align-items: end; }
+    .bonus-linha { display: grid; grid-template-columns: 1fr 2fr 2fr 1fr auto; gap: .6rem; align-items: end; }
     .bonus-lista { display: grid; gap: .6rem; margin: .6rem 0; }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     @media (max-width: 720px) { .bonus-linha { grid-template-columns: 1fr; } }
@@ -48,18 +48,30 @@ import { errosDoFormulario, LIMITE_MOTIVO, MAXIMO_BONUS } from './fidelidade-val
 
       <fieldset>
         <legend>Bônus por serviço ou variação</legend>
-        <p class="field-help">O bônus da variação substitui o do serviço; os dois não se somam.</p>
+        <p class="field-help">O bônus mais específico vale sozinho: o da variação, senão o do serviço, senão o da
+          categoria do serviço.</p>
         <div class="bonus-lista">
           @for (b of formulario().bonus; track $index; let i = $index) {
             <div class="bonus-linha">
-              <label>Serviço <select [name]="'servico' + i" [(ngModel)]="b.servicoId" (ngModelChange)="trocarServico(b)">
-                <option [ngValue]="null">Escolha…</option>
-                @for (s of servicos(); track s.id) { <option [ngValue]="s.id">{{ s.nome }}</option> }
+              <label>Vale para <select [name]="'alvo' + i" [(ngModel)]="b.alvo" (ngModelChange)="trocarAlvo(b)">
+                <option value="SERVICO">Serviço</option><option value="CATEGORIA">Categoria</option>
               </select></label>
-              <label>Variação <select [name]="'variacao' + i" [(ngModel)]="b.variacaoId" [disabled]="!b.servicoId">
-                <option [ngValue]="null">Qualquer variação</option>
-                @for (v of variacoesDe(b.servicoId); track v.id) { <option [ngValue]="v.id">{{ v.nome }}</option> }
-              </select></label>
+              @if (b.alvo === 'CATEGORIA') {
+                <label>Categoria <select [name]="'categoria' + i" [(ngModel)]="b.categoriaId">
+                  <option [ngValue]="null">Escolha…</option>
+                  @for (c of categorias(); track c.id) { <option [ngValue]="c.id">{{ c.nome }}</option> }
+                </select></label>
+                <span></span>
+              } @else {
+                <label>Serviço <select [name]="'servico' + i" [(ngModel)]="b.servicoId" (ngModelChange)="trocarServico(b)">
+                  <option [ngValue]="null">Escolha…</option>
+                  @for (s of servicos(); track s.id) { <option [ngValue]="s.id">{{ s.nome }}</option> }
+                </select></label>
+                <label>Variação <select [name]="'variacao' + i" [(ngModel)]="b.variacaoId" [disabled]="!b.servicoId">
+                  <option [ngValue]="null">Qualquer variação</option>
+                  @for (v of variacoesDe(b.servicoId); track v.id) { <option [ngValue]="v.id">{{ v.nome }}</option> }
+                </select></label>
+              }
               <label>Pontos <input type="number" [name]="'pontos' + i" min="1" step="1" [(ngModel)]="b.pontos"></label>
               <button class="button ghost" type="button" (click)="removerBonus(i)"
                 [attr.aria-label]="'Remover bônus ' + (i + 1)">Remover</button>
@@ -88,7 +100,8 @@ export class FidelidadeFormularioComponent {
   private readonly api = inject(FidelidadeRegrasApi);
 
   readonly formulario = input.required<FormularioDeRegra>();
-  readonly servicos = input<OpcaoDeServico[]>([]);
+  readonly servicos = input<OpcaoDoCatalogo[]>([]);
+  readonly categorias = input<OpcaoDoCatalogo[]>([]);
   readonly enviando = input(false);
   readonly erroDaApi = input<string | null>(null);
   /** Muda a cada alteração do formulário, para a página recalcular o que depende dele. */
@@ -108,7 +121,7 @@ export class FidelidadeFormularioComponent {
   }
 
   adicionarBonus(): void {
-    this.formulario().bonus.push({ servicoId: null, variacaoId: null, pontos: null });
+    this.formulario().bonus.push(bonusVazio());
     this.alterado.emit();
   }
 
@@ -124,6 +137,13 @@ export class FidelidadeFormularioComponent {
       const servicos = this.formulario().bonus.map(b => b.servicoId).filter((id): id is number => id !== null);
       untracked(() => servicos.forEach(id => this.carregarVariacoes(id)));
     });
+  }
+
+  /** Ao trocar entre serviço e categoria, o alvo anterior deixa de valer. */
+  trocarAlvo(bonus: BonusNoFormulario): void {
+    bonus.servicoId = null;
+    bonus.variacaoId = null;
+    bonus.categoriaId = null;
   }
 
   /** Ao trocar o serviço, a variação escolhida deixa de valer. */
