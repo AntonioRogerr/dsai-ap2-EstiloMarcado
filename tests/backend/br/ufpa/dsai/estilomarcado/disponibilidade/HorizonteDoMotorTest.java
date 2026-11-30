@@ -220,6 +220,8 @@ class HorizonteDoMotorTest {
 
     private MotorDisponibilidadeService motor(Instant agora) {
         return new MotorDisponibilidadeService(unidades, servicos, atendimentos, preReservas, regras.calculadora(),
-                new CalculadoraHorarios(), Clock.fixed(agora, ZoneOffset.UTC));
+                new CalculadoraHorarios(), Clock.fixed(agora, ZoneOffset.UTC),
+                new br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesDoAtendimento(
+                        mock(br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicaoProfissionalServicoRepository.class)));
     }
 }

@@ -16,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import br.ufpa.dsai.estilomarcado.agendamento.repository.AtendimentoRepository;
 import br.ufpa.dsai.estilomarcado.agendamento.PreReservaOcupacao;
 import br.ufpa.dsai.estilomarcado.catalogo.api.exception.RecursoNaoEncontradoException;
+import br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesDoAtendimento;
+import br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesEfetivas;
 import br.ufpa.dsai.estilomarcado.catalogo.model.Profissional;
 import br.ufpa.dsai.estilomarcado.catalogo.model.Servico;
 import br.ufpa.dsai.estilomarcado.catalogo.model.Unidade;
@@ -35,10 +37,11 @@ public class MotorDisponibilidadeService {
     private final CalculadoraJanelas janelas;
     private final CalculadoraHorarios calculadora;
     private final Clock clock;
+    private final CondicoesDoAtendimento condicoes;
 
     public MotorDisponibilidadeService(UnidadeRepository unidades, ServicoRepository servicos,
             AtendimentoRepository atendimentos, PreReservaOcupacao preReservas, CalculadoraJanelas janelas,
-            CalculadoraHorarios calculadora, Clock clock) {
+            CalculadoraHorarios calculadora, Clock clock, CondicoesDoAtendimento condicoes) {
         this.unidades = unidades;
         this.servicos = servicos;
         this.atendimentos = atendimentos;
@@ -46,6 +49,7 @@ public class MotorDisponibilidadeService {
         this.janelas = janelas;
         this.calculadora = calculadora;
         this.clock = clock;
+        this.condicoes = condicoes;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -85,24 +89,28 @@ public class MotorDisponibilidadeService {
                 elegiveis.stream().map(Profissional::getId).toList(),
                 data.atStartOfDay(), data.plusDays(1).atStartOfDay());
         Map<Long, List<JanelaTrabalho>> janelasDoDia = janelas.calcularEmLote(elegiveis, data);
+        // Cada profissional reserva o proprio tempo: duracao e intervalo efetivos dele.
+        Map<Long, CondicoesEfetivas> condicoesDoDia = elegiveis.isEmpty() ? Map.of()
+                : condicoes.porProfissional(servico);
 
         List<HorarioDisponivelResponse> horarios = elegiveis.stream()
-                .flatMap(profissional -> calculadora.calcular(data, fuso, agora,
-                                janelasDoDia.getOrDefault(profissional.getId(), List.of()),
-                                java.util.stream.Stream.concat(
-                                        ocupacoes.getOrDefault(profissional.getId(), List.<Ocupacao>of()).stream(),
-                                        ocupacoesProvisorias.getOrDefault(profissional.getId(), List.<Ocupacao>of()).stream())
-                                        .toList(),
-                                servico.getDuracaoMinutos(), intervalo(servico))
-                        .stream().map(inicio -> new HorarioDisponivelResponse(profissional.getId(),
-                                inicio, inicio.plusMinutes(servico.getDuracaoMinutos()))))
+                .flatMap(profissional -> {
+                    CondicoesEfetivas dele = condicoesDoDia.getOrDefault(profissional.getId(),
+                            CondicoesEfetivas.doServico(servico));
+                    return calculadora.calcular(data, fuso, agora,
+                                    janelasDoDia.getOrDefault(profissional.getId(), List.of()),
+                                    java.util.stream.Stream.concat(
+                                            ocupacoes.getOrDefault(profissional.getId(), List.<Ocupacao>of()).stream(),
+                                            ocupacoesProvisorias.getOrDefault(profissional.getId(), List.<Ocupacao>of())
+                                                    .stream())
+                                            .toList(),
+                                    dele.duracaoMinutos(), dele.intervaloMinutos())
+                            .stream().map(inicio -> new HorarioDisponivelResponse(profissional.getId(),
+                                    inicio, inicio.plusMinutes(dele.duracaoMinutos())));
+                })
                 .sorted(Comparator.comparing(HorarioDisponivelResponse::inicio)
                         .thenComparing(HorarioDisponivelResponse::profissionalId))
                 .distinct().toList();
         return new ConsultaHorariosResponse(unidadeId, servicoId, data, fuso.getId(), horarios);
-    }
-
-    private int intervalo(Servico servico) {
-        return servico.getIntervaloMinutos() == null ? 0 : servico.getIntervaloMinutos();
     }
 }
