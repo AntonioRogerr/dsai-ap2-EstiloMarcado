@@ -96,3 +96,19 @@ test('serviço e categoria com o mesmo id são alvos diferentes', () => {
 test('só bônus de categoria já é uma regra', () => {
   assert.deepEqual(errosDoFormulario(formulario({ pontosPorAtendimento: null, bonus: [daCategoria(2, 3)] }), AGORA), []);
 });
+
+test('período do impacto válido até 92 dias contando as duas pontas', () => {
+  const { erroDoPeriodoDoImpacto } = carregarTs('src/app/fidelidade-validacao.ts');
+  assert.equal(erroDoPeriodoDoImpacto('2026-10-05', '2026-10-05'), null);
+  assert.equal(erroDoPeriodoDoImpacto('2026-07-02', '2026-10-01'), null);
+  assert.equal(erroDoPeriodoDoImpacto('2026-07-01', '2026-10-01'), 'O período pode ter no máximo 92 dias.');
+});
+
+test('período do impacto invertido ou com datas inválidas', () => {
+  const { erroDoPeriodoDoImpacto } = carregarTs('src/app/fidelidade-validacao.ts');
+  assert.equal(erroDoPeriodoDoImpacto('2026-10-08', '2026-10-07'),
+    'O início do período deve ser anterior ou igual ao fim.');
+  for (const [de, ate] of [['', '2026-10-07'], ['2026-02-30', '2026-03-01'], ['05/10/2026', '2026-10-07']]) {
+    assert.equal(erroDoPeriodoDoImpacto(de, ate), 'Informe datas válidas no período.', de);
+  }
+});

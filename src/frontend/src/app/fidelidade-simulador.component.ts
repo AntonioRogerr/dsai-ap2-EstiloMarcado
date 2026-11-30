@@ -6,6 +6,7 @@ import { CartaoDoImpacto, ImpactoDaProposta, ResultadoDaSimulacao, cartoesDoImpa
 import { GraficoBarrasComponent } from './grafico-barras.component';
 import { OpcaoDoCatalogo, PropostaDeRegra } from './fidelidade-regras';
 import { FidelidadeRegrasApi, VariacaoParaBonus } from './fidelidade-regras.service';
+import { erroDoPeriodoDoImpacto } from './fidelidade-validacao';
 
 /**
  * Simulação de um atendimento e impacto da proposta do formulário nos
@@ -154,8 +155,8 @@ export class FidelidadeSimuladorComponent {
 
   calcularImpacto(): void {
     const proposta = this.proposta();
-    this.erroImpacto.set(null);
-    if (!proposta) { return; }
+    this.erroImpacto.set(erroDoPeriodoDoImpacto(this.de, this.ate));
+    if (!proposta || this.erroImpacto()) { return; }
     this.api.impacto(this.estabelecimentoId(), this.de, this.ate, proposta).subscribe({
       next: resultado => { this.impacto.set(resultado); this.cartoes.set(cartoesDoImpacto(resultado.total)); },
       error: erro => {
