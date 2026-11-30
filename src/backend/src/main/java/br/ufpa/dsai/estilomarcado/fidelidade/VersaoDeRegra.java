@@ -119,6 +119,11 @@ public class VersaoDeRegra {
                 limitePorAtendimento, bonus.stream().map(BonusDaVersao::comoBonus).toList());
     }
 
+    /** O que a linha do tempo precisa para saber a vigencia desta versao. */
+    public LinhaDoTempo.Marco marco() {
+        return new LinhaDoTempo.Marco(numero, vigenteDesde, isCancelada());
+    }
+
     public Long getId() { return id; }
     public Estabelecimento getEstabelecimento() { return estabelecimento; }
     public int getNumero() { return numero; }
