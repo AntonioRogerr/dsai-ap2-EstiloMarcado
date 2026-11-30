@@ -79,6 +79,24 @@ class PeriodoDoRelatorioTest {
     }
 
     @Test
+    void periodoAnteriorTemOMesmoTamanhoETerminaNaVespera() {
+        var outubro = new PeriodoDoRelatorio(PRIMEIRO_DE_OUTUBRO, LocalDate.of(2026, 10, 31));
+        assertEquals(31, outubro.dias());
+        assertEquals(new PeriodoDoRelatorio(LocalDate.of(2026, 8, 31), LocalDate.of(2026, 9, 30)), outubro.anterior());
+        var umDia = new PeriodoDoRelatorio(PRIMEIRO_DE_OUTUBRO, PRIMEIRO_DE_OUTUBRO);
+        assertEquals(new PeriodoDoRelatorio(LocalDate.of(2026, 9, 30), LocalDate.of(2026, 9, 30)), umDia.anterior());
+    }
+
+    @Test
+    void anteriorDoMaiorPeriodoAindaEValido() {
+        var ano = new PeriodoDoRelatorio(LocalDate.of(2028, 1, 1), LocalDate.of(2028, 12, 31));
+        assertEquals(366, ano.dias());
+        assertEquals(LocalDate.of(2026, 12, 31), ano.anterior().de());
+        assertEquals(LocalDate.of(2027, 12, 31), ano.anterior().ate());
+        assertEquals(366, ano.anterior().dias());
+    }
+
+    @Test
     void faixaSabeQuaisDiasContem() {
         var faixa = new Faixa(LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 11));
         assertTrue(faixa.contem(LocalDate.of(2026, 10, 5)));

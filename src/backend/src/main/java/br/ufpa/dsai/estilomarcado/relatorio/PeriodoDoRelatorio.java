@@ -25,6 +25,16 @@ public record PeriodoDoRelatorio(LocalDate de, LocalDate ate) {
         }
     }
 
+    /** Numero de dias do periodo, contando os dois limites. */
+    public long dias() {
+        return ChronoUnit.DAYS.between(de, ate) + 1;
+    }
+
+    /** Periodo de mesmo tamanho que termina na vespera de {@code de}, para comparacao. */
+    public PeriodoDoRelatorio anterior() {
+        return new PeriodoDoRelatorio(de.minusDays(dias()), de.minusDays(1));
+    }
+
     /** Faixa da visao por periodo, ja cortada pelos limites do relatorio. */
     public record Faixa(LocalDate inicio, LocalDate fim) {
         boolean contem(LocalDate dia) {

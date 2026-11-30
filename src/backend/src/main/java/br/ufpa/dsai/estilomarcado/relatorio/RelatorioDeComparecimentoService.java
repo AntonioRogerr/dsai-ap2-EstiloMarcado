@@ -38,7 +38,11 @@ public class RelatorioDeComparecimentoService {
     public record Relatorio(Instant geradoEm, long unidadeId, String fusoHorario, LocalDate de, LocalDate ate,
                             Agrupamento agrupamento, Long servicoId, Long profissionalId, Indicadores total,
                             List<Linha> porProfissional, List<Linha> porServico, List<LinhaDoPeriodo> porPeriodo,
-                            List<Linha> porDiaDaSemana, List<Linha> porHorario) {}
+                            List<Linha> porDiaDaSemana, List<Linha> porHorario, PeriodoAnterior periodoAnterior) {}
+
+    /** Mesmo recorte no periodo anterior de mesmo tamanho, para a tela calcular a variacao. */
+    public record PeriodoAnterior(LocalDate de, LocalDate ate, Indicadores total, List<Linha> porProfissional,
+                                  List<Linha> porServico) {}
 
     public record ClienteFaltoso(long clienteId, String nome, String telefone, long faltas, long realizados,
                                  long pendentes, BigDecimal taxaFaltas, LocalDateTime ultimaFalta) {}
@@ -65,10 +69,15 @@ public class RelatorioDeComparecimentoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("filial nao encontrada"));
         Instant agora = clock.instant();
         var montagem = new MontagemDoRelatorio(consultas.celulas(recorte, agora));
+        PeriodoDoRelatorio anterior = recorte.periodo().anterior();
+        var montagemAnterior = new MontagemDoRelatorio(consultas.celulas(
+                new Recorte(unidadeId, anterior, recorte.servicoId(), recorte.profissionalId()), agora));
         return new Relatorio(agora, unidadeId, fuso, filtros.de(), filtros.ate(), agrupamento,
                 filtros.servicoId(), filtros.profissionalId(), montagem.total(), montagem.porProfissional(),
                 montagem.porServico(), montagem.porPeriodo(recorte.periodo(), agrupamento),
-                montagem.porDiaDaSemana(), montagem.porHorario());
+                montagem.porDiaDaSemana(), montagem.porHorario(),
+                new PeriodoAnterior(anterior.de(), anterior.ate(), montagemAnterior.total(),
+                        montagemAnterior.porProfissional(), montagemAnterior.porServico()));
     }
 
     @Transactional(readOnly = true)
