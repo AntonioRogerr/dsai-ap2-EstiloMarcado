@@ -35,7 +35,7 @@ public record PontosCalculados(Motivo motivo, long total, long bruto, boolean te
         PROGRAMA_PAUSADO
     }
 
-    public enum TipoDeLinha { ATENDIMENTO, VALOR, BONUS_SERVICO, BONUS_VARIACAO }
+    public enum TipoDeLinha { ATENDIMENTO, VALOR, BONUS_SERVICO, BONUS_VARIACAO, BONUS_CATEGORIA }
 
     /**
      * Uma parcela do total.

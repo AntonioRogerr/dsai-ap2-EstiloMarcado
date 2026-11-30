@@ -27,13 +27,26 @@ public record RegraDeFidelidade(boolean programaAtivo, int pontosPorAtendimento,
     }
 
     /**
-     * Bonus para um servico ({@code variacaoId} nulo) ou para uma variacao
-     * especifica do servico.
+     * Bonus para um servico ({@code variacaoId} nulo), para uma variacao
+     * especifica do servico ou para uma categoria ({@code servicoId} nulo).
      */
-    public record Bonus(Long servicoId, Long variacaoId, int pontos) {
+    public record Bonus(Long servicoId, Long variacaoId, Long categoriaId, int pontos) {
+
+        /** Bonus de servico ou de variacao. */
+        public Bonus(Long servicoId, Long variacaoId, int pontos) {
+            this(servicoId, variacaoId, null, pontos);
+        }
+
+        public static Bonus daCategoria(Long categoriaId, int pontos) {
+            return new Bonus(null, null, categoriaId, pontos);
+        }
 
         public boolean daVariacao() {
             return variacaoId != null;
+        }
+
+        public boolean daCategoria() {
+            return categoriaId != null;
         }
     }
 }

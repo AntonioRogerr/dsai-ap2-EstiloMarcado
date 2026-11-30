@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import br.ufpa.dsai.estilomarcado.fidelidade.PontosCalculados.Linha;
 import br.ufpa.dsai.estilomarcado.fidelidade.PontosCalculados.Motivo;
@@ -23,10 +24,17 @@ public final class CalculoDePontos {
      * O que o calculo precisa saber do atendimento.
      *
      * @param realizado  verdadeiro so para atendimento registrado como REALIZADO
-     * @param variacaoId variacao escolhida, ou nulo quando nao se sabe
-     * @param preco      preco acordado na reserva
+     * @param variacaoId  variacao escolhida, ou nulo quando nao se sabe
+     * @param categoriaId categoria do servico, ou nulo quando ele nao tem
+     * @param preco       preco acordado na reserva
      */
-    public record Atendido(boolean realizado, Long servicoId, Long variacaoId, BigDecimal preco) {}
+    public record Atendido(boolean realizado, Long servicoId, Long variacaoId, Long categoriaId, BigDecimal preco) {
+
+        /** Atendimento de servico sem categoria. */
+        public Atendido(boolean realizado, Long servicoId, Long variacaoId, BigDecimal preco) {
+            this(realizado, servicoId, variacaoId, null, preco);
+        }
+    }
 
     /**
      * Pontos do atendimento pela regra vigente no inicio dele.
@@ -47,8 +55,7 @@ public final class CalculoDePontos {
         adicionar(linhas, TipoDeLinha.ATENDIMENTO, 1, regra.pontosPorAtendimento());
         long faixas = faixasCompletas(atendido.preco(), regra.valorDaFaixa());
         adicionar(linhas, TipoDeLinha.VALOR, faixas, faixas * regra.pontosPorFaixa());
-        bonusMaisEspecifico(regra, atendido).ifPresent(bonus -> adicionar(linhas,
-                bonus.daVariacao() ? TipoDeLinha.BONUS_VARIACAO : TipoDeLinha.BONUS_SERVICO, 1, bonus.pontos()));
+        bonusMaisEspecifico(regra, atendido).ifPresent(bonus -> adicionar(linhas, tipo(bonus), 1, bonus.pontos()));
 
         long bruto = linhas.stream().mapToLong(Linha::pontos).sum();
         Integer limite = regra.limitePorAtendimento();
@@ -70,21 +77,32 @@ public final class CalculoDePontos {
     }
 
     /**
-     * O bonus da variacao do atendimento, se houver; senao, o do servico. O
-     * bonus de variacao so vale para o servico a que pertence.
+     * O bonus da variacao do atendimento, se houver; senao, o do servico;
+     * senao, o da categoria do servico. O bonus de variacao so vale para o
+     * servico a que pertence.
      */
     static Optional<RegraDeFidelidade.Bonus> bonusMaisEspecifico(RegraDeFidelidade regra, Atendido atendido) {
-        if (atendido.servicoId() == null) {
-            return Optional.empty();
+        Optional<RegraDeFidelidade.Bonus> daVariacao = atendido.servicoId() == null || atendido.variacaoId() == null
+                ? Optional.empty()
+                : primeiro(regra, b -> atendido.servicoId().equals(b.servicoId())
+                        && atendido.variacaoId().equals(b.variacaoId()));
+        return daVariacao
+                .or(() -> atendido.servicoId() == null ? Optional.empty()
+                        : primeiro(regra, b -> !b.daVariacao() && atendido.servicoId().equals(b.servicoId())))
+                .or(() -> atendido.categoriaId() == null ? Optional.empty()
+                        : primeiro(regra, b -> atendido.categoriaId().equals(b.categoriaId())));
+    }
+
+    private static Optional<RegraDeFidelidade.Bonus> primeiro(RegraDeFidelidade regra,
+                                                              Predicate<RegraDeFidelidade.Bonus> criterio) {
+        return regra.bonus().stream().filter(criterio).findFirst();
+    }
+
+    private static TipoDeLinha tipo(RegraDeFidelidade.Bonus bonus) {
+        if (bonus.daCategoria()) {
+            return TipoDeLinha.BONUS_CATEGORIA;
         }
-        Optional<RegraDeFidelidade.Bonus> daVariacao = atendido.variacaoId() == null ? Optional.empty()
-                : regra.bonus().stream()
-                        .filter(b -> atendido.servicoId().equals(b.servicoId())
-                                && atendido.variacaoId().equals(b.variacaoId()))
-                        .findFirst();
-        return daVariacao.or(() -> regra.bonus().stream()
-                .filter(b -> !b.daVariacao() && atendido.servicoId().equals(b.servicoId()))
-                .findFirst());
+        return bonus.daVariacao() ? TipoDeLinha.BONUS_VARIACAO : TipoDeLinha.BONUS_SERVICO;
     }
 
     private static void adicionar(List<Linha> linhas, TipoDeLinha tipo, long quantidade, long pontos) {
