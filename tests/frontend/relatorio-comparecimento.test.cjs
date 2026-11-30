@@ -5,7 +5,7 @@ const { carregarTs } = require('./carregar-ts.cjs');
 const {
   dataIso, validarPeriodo, atalhosDePeriodo, filtrosDaUrl, parametrosDosFiltros, formatarTaxa,
   avisoCobertura, cartoesDoTotal, relatorioVazio, ordenarLinhas, rotuloFaixa, larguraBarra,
-  rotuloUltimaFalta, nomeArquivoCsv, nomeDoAnexo, salvarArquivo
+  rotuloUltimaFalta, nomeArquivoCsv, nomeDoAnexo, salvarArquivo, momentoCritico, textoMomentoCritico
 } = carregarTs('src/app/relatorio-comparecimento.ts');
 
 /** Quinta, 15/10/2026, no meio do dia local. */
@@ -214,4 +214,42 @@ test('salvar arquivo clica num link temporário e libera a URL depois', async ()
     URL.createObjectURL = criar;
     URL.revokeObjectURL = revogar;
   }
+});
+
+test('momento crítico é a linha com maior taxa de faltas e registros suficientes', () => {
+  const dias = [
+    linha(1, 'Segunda', indicadores(2, 3)),
+    linha(2, 'Terça', indicadores(2, 1)),
+    linha(3, 'Quarta', indicadores(0, 2)),
+    linha(4, 'Quinta', indicadores(0, 0, 5))
+  ];
+  assert.equal(momentoCritico(dias).nome, 'Segunda', 'Quarta tem 100% mas só 2 registros');
+  assert.equal(momentoCritico(dias, 2).nome, 'Quarta');
+});
+
+test('momento crítico desempata por número de faltas e mantém a primeira', () => {
+  const horarios = [linha(9, '09h', indicadores(1, 1)), linha(10, '10h', indicadores(3, 3)),
+    linha(11, '11h', indicadores(3, 3))];
+  assert.equal(momentoCritico(horarios, 2).nome, '10h');
+});
+
+test('sem faltas ou sem registros não há momento crítico', () => {
+  assert.equal(momentoCritico([linha(1, 'Segunda', indicadores(5, 0))]), null);
+  assert.equal(momentoCritico([]), null);
+});
+
+test('texto do momento crítico junta dia e horário', () => {
+  const segunda = linha(1, 'Segunda', indicadores(2, 3));
+  const nove = linha(9, '09h', indicadores(1, 3));
+  assert.equal(textoMomentoCritico(segunda, nove), 'Mais faltas na segunda (60,0%) e às 09h (75,0%).');
+  assert.equal(textoMomentoCritico(null, nove), 'Mais faltas às 09h (75,0%).');
+  assert.equal(textoMomentoCritico(segunda, null), 'Mais faltas na segunda (60,0%).');
+  assert.equal(textoMomentoCritico(null, null), null);
+});
+
+test('nome do arquivo das visões por dia da semana e horário', () => {
+  assert.equal(nomeArquivoCsv('DIA_DA_SEMANA', '2026-10-01', '2026-10-31'),
+    'comparecimento-dia-da-semana-2026-10-01-a-2026-10-31.csv');
+  assert.equal(nomeArquivoCsv('HORARIO', '2026-10-01', '2026-10-31'),
+    'comparecimento-horario-2026-10-01-a-2026-10-31.csv');
 });
