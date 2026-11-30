@@ -146,6 +146,22 @@ sem variação, e só o bônus do serviço se aplica. A simulação aceita a var
 então o administrador consegue conferir o bônus por variação, que passa a
 valer para os atendimentos quando a reserva gravar a variação escolhida.
 
+### Comparação entre versões
+
+Para o histórico ser útil, o administrador precisa ver o que mudou de uma
+versão para outra sem ler as duas inteiras.
+
+- Compara duas versões quaisquer do estabelecimento, inclusive canceladas,
+  na ordem pedida (`de` → `para`). Comparar uma versão com ela mesma devolve
+  listas vazias.
+- Campos comparados: `programaAtivo`, `pontosPorAtendimento`,
+  `pontosPorFaixa`, `valorDaFaixa` e `limitePorAtendimento`. Cada mudança traz
+  o campo, o valor antes e o valor depois.
+- Bônus comparados pelo alvo (serviço, serviço e variação, ou categoria):
+  incluído (antes nulo), removido (depois nulo) ou com pontos alterados, com
+  o nome gravado na versão mais nova que o tem. Ordem alfabética pelo nome.
+- Acesso: o mesmo do histórico. Versão inexistente: 404.
+
 ### Impacto de uma proposta
 
 Antes de publicar, o administrador precisa saber quanto a regra nova mudaria
@@ -234,6 +250,7 @@ Base: `/api/estabelecimentos/{estabelecimentoId}/fidelidade`.
 | GET | `/regras` | Histórico: versões da mais nova para a mais antiga, com `vigenteAte` calculado e situação (`PROGRAMADA`, `VIGENTE`, `ENCERRADA`, `CANCELADA`) |
 | POST | `/regras` | 201 com a versão publicada |
 | DELETE | `/regras/{numero}` | 200 com a versão cancelada |
+| GET | `/regras/{de}/comparacao/{para}` | O que mudou da versão `de` para a versão `para` |
 | GET | `/regras/vigente?em=<instante ISO>` | Versão vigente no instante (padrão: agora). 404 se não houver |
 | POST | `/impacto` | Comparação dos pontos atuais com os de uma proposta nos atendimentos realizados de um período (`de`, `ate`, `proposta`) |
 | POST | `/simulacao` | Cálculo para um serviço, variação opcional, preço e instante, com a regra vigente ou com uma proposta de versão no corpo |
@@ -281,6 +298,8 @@ de fidelidade.
   atendimento · 1 ponto a cada R$ 10,00 · teto de 200 por atendimento"), com
   o início e, se houver, a próxima troca. Sem versão: aviso de que o programa
   ainda não foi configurado.
+- **Comparar versões**: escolha de duas versões do histórico e a lista do
+  que mudou entre elas (campos e bônus incluídos, removidos ou alterados).
 - **Histórico**: cada versão com número, situação (programada, vigente,
   encerrada, cancelada), período de vigência na hora local, bônus com os
   nomes gravados, motivo e autoria. Versão programada tem o botão "Cancelar".
@@ -316,3 +335,5 @@ de fidelidade.
       atendimento, inclusive nas bordas, no fuso da filial e com versões
       canceladas.
 - [ ] Só atendimentos `REALIZADO` geram pontos.
+- [ ] Publicações simultâneas no mesmo estabelecimento nunca repetem o número
+      nem o início da versão.
