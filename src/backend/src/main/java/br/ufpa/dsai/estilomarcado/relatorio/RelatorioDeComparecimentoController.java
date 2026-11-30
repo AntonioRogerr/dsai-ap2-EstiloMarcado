@@ -18,6 +18,7 @@ import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.Fal
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.FaltasRecorrentes;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.Filtros;
 import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.Relatorio;
+import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoService.Retorno;
 
 @RestController
 @RequestMapping("/api/unidades/{unidadeId}/relatorios/comparecimento")
@@ -52,6 +53,11 @@ public class RelatorioDeComparecimentoController {
         return semCache(service.faltasDoCliente(unidadeId, clienteId, filtros));
     }
 
+    @GetMapping("/retorno")
+    public ResponseEntity<Retorno> retorno(@PathVariable long unidadeId, Filtros filtros) {
+        return semCache(service.retorno(unidadeId, filtros));
+    }
+
     /** Uma visao por arquivo, com os mesmos filtros e regras das consultas JSON. */
     @GetMapping("/exportacao")
     public ResponseEntity<byte[]> exportacao(@PathVariable long unidadeId,
@@ -60,10 +66,13 @@ public class RelatorioDeComparecimentoController {
             @RequestParam(required = false) String agrupamento,
             @RequestParam(required = false) Integer minimoFaltas) {
         Visao escolhida = Visao.doParametro(visao);
-        PlanilhaCsv planilha = escolhida == Visao.FALTAS_RECORRENTES
-                ? ExportacaoDoRelatorio.planilha(service.faltasRecorrentes(unidadeId, filtros, minimoFaltas))
-                : ExportacaoDoRelatorio.planilha(
-                        service.relatorio(unidadeId, filtros, Agrupamento.doParametro(agrupamento)), escolhida);
+        PlanilhaCsv planilha = switch (escolhida) {
+            case FALTAS_RECORRENTES ->
+                    ExportacaoDoRelatorio.planilha(service.faltasRecorrentes(unidadeId, filtros, minimoFaltas));
+            case RETORNO -> ExportacaoDoRelatorio.planilha(service.retorno(unidadeId, filtros));
+            default -> ExportacaoDoRelatorio.planilha(
+                    service.relatorio(unidadeId, filtros, Agrupamento.doParametro(agrupamento)), escolhida);
+        };
         ContentDisposition anexo = ContentDisposition.attachment()
                 .filename(ExportacaoDoRelatorio.nomeDoArquivo(escolhida, filtros.de(), filtros.ate())).build();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
