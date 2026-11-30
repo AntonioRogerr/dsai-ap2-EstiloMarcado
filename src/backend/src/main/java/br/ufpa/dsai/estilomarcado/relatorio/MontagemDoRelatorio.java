@@ -17,7 +17,7 @@ import br.ufpa.dsai.estilomarcado.relatorio.RelatorioDeComparecimentoRepository.
  * Soma as celulas da consulta nas visoes do relatorio. As taxas de cada linha
  * sao recalculadas das contagens somadas, nunca pela media de percentuais.
  */
-final class MontagemDoRelatorio {
+public final class MontagemDoRelatorio {
 
     /** Linha das visoes por profissional e por servico. */
     public record Linha(long id, String nome, Indicadores indicadores) {}
