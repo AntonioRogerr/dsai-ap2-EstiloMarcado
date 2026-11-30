@@ -183,3 +183,39 @@ export function pedidoDeSimulacao(campos: CamposDaSimulacao, proposta: PropostaD
   }
   return pedido;
 }
+
+export interface ComparacaoDeVersoes {
+  de: number; para: number;
+  campos: { campo: string; antes: number | boolean | null; depois: number | boolean | null }[];
+  bonus: { alvo: string; antes: number | null; depois: number | null }[];
+}
+
+const NOMES_DOS_CAMPOS: Record<string, string> = {
+  programaAtivo: 'Programa', pontosPorAtendimento: 'Pontos por atendimento', pontosPorFaixa: 'Pontos por faixa',
+  valorDaFaixa: 'Valor da faixa', limitePorAtendimento: 'Teto por atendimento'
+};
+
+function valorDoCampo(campo: string, valor: number | boolean | null): string {
+  if (valor === null) { return '—'; }
+  if (campo === 'programaAtivo') { return valor ? 'ativo' : 'pausado'; }
+  if (campo === 'valorDaFaixa') { return formatarReais(valor as number); }
+  return inteiros.format(valor as number);
+}
+
+/** Uma linha por mudança, na ordem da API: primeiro os campos, depois os bônus. */
+export function linhasDaComparacao(comparacao: ComparacaoDeVersoes): string[] {
+  const campos = comparacao.campos.map(m => `${NOMES_DOS_CAMPOS[m.campo] ?? m.campo}: `
+    + `${valorDoCampo(m.campo, m.antes)} → ${valorDoCampo(m.campo, m.depois)}`);
+  const bonus = comparacao.bonus.map(b => {
+    if (b.antes === null) { return `${b.alvo}: bônus incluído, +${pontos(b.depois ?? 0)}`; }
+    if (b.depois === null) { return `${b.alvo}: bônus removido (era +${pontos(b.antes)})`; }
+    return `${b.alvo}: +${pontos(b.antes)} → +${pontos(b.depois)}`;
+  });
+  return [...campos, ...bonus];
+}
+
+/** Par padrão para comparar: a penúltima e a última versão publicadas. */
+export function parPadraoDeComparacao(numeros: number[]): { de: number; para: number } | null {
+  const ordenados = [...numeros].sort((a, b) => a - b);
+  return ordenados.length < 2 ? null : { de: ordenados[ordenados.length - 2], para: ordenados[ordenados.length - 1] };
+}
