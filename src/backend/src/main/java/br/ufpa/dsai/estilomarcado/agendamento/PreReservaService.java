@@ -24,6 +24,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.ufpa.dsai.estilomarcado.agendamento.AgendamentoService.Criacao;
+import br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesDoAtendimento;
+import br.ufpa.dsai.estilomarcado.catalogo.condicao.CondicoesEfetivas;
 import br.ufpa.dsai.estilomarcado.agendamento.AgendamentoService.Resposta;
 import br.ufpa.dsai.estilomarcado.autenticacao.model.PerfilUsuario;
 import br.ufpa.dsai.estilomarcado.autenticacao.model.EstadoConta;
@@ -52,6 +54,7 @@ public class PreReservaService {
     private final AgendamentoService agendamentos;
     private final UsuarioAtual atual;
     private final UsuarioRepository usuarios;
+    private final CondicoesDoAtendimento condicoes;
     private final String frontendUrl;
     private final SecretKeySpec chave;
     private final SecureRandom random = new SecureRandom();
@@ -59,6 +62,7 @@ public class PreReservaService {
     public PreReservaService(JdbcTemplate jdbc, ProfissionalRepository profissionais,
             ServicoRepository servicos, MotorDisponibilidadeService motor, PreReservaOcupacao ocupacao,
             AgendamentoService agendamentos, UsuarioAtual atual, UsuarioRepository usuarios,
+            CondicoesDoAtendimento condicoes,
             @Value("${app.frontend-url:http://localhost:4200}") String frontendUrl,
             @Value("${app.mcp.checkout-key:}") String chaveBase64) {
         this.jdbc = jdbc;
@@ -69,6 +73,7 @@ public class PreReservaService {
         this.agendamentos = agendamentos;
         this.atual = atual;
         this.usuarios = usuarios;
+        this.condicoes = condicoes;
         this.frontendUrl = frontendUrl.replaceAll("/+$", "");
         if (!this.frontendUrl.startsWith("https://")
                 && !this.frontendUrl.startsWith("http://localhost:")
@@ -119,13 +124,15 @@ public class PreReservaService {
             String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bruto);
             Instant criado = agoraBanco();
             Instant expira = criado.plusSeconds(600);
+            // A pre-reserva segura o tempo do profissional sorteado, nao o do servico.
+            CondicoesEfetivas doCandidato = condicoes.para(servico, candidato);
             Long id = jdbc.queryForObject("""
                     insert into pre_reserva(unidade_id,servico_id,profissional_id,inicio,
                       duracao_minutos,intervalo_minutos,fuso_horario,token_hash,token_cifrado,
                       chave_idempotencia,pedido_hash,criado_em,expira_em)
                     values (?,?,?,?,?,?,?,?,?,?,?,?,?) returning id
                     """, Long.class, pedido.unidadeId(), pedido.servicoId(), candidato.getId(), pedido.inicio(),
-                    servico.getDuracaoMinutos(), servico.getIntervaloMinutos() == null ? 0 : servico.getIntervaloMinutos(),
+                    doCandidato.duracaoMinutos(), doCandidato.intervaloMinutos(),
                     servico.getUnidade().getFusoHorario(), sha256(token), cifrar(token), idempotencia,
                     hashPedido, java.sql.Timestamp.from(criado), java.sql.Timestamp.from(expira));
             return new Criada(id, candidato.getId(), expira, link(token));
@@ -165,7 +172,7 @@ public class PreReservaService {
                 "select id,profissional_id from pre_reserva where token_hash=?", hash);
         if (preliminares.isEmpty()) throw new RecursoNaoEncontradoException("pre-reserva nao encontrada");
         Long profissionalId = ((Number) preliminares.getFirst().get("profissional_id")).longValue();
-        profissionais.bloquear(profissionalId).orElseThrow();
+        Profissional profissional = profissionais.bloquear(profissionalId).orElseThrow();
         ocupacao.liberarExpiradas(profissionalId);
         Map<String, Object> reserva = jdbc.queryForMap("select * from pre_reserva where token_hash=? for update", hash);
         if ("CONSUMIDA".equals(reserva.get("estado"))) {
@@ -177,9 +184,9 @@ public class PreReservaService {
         Servico servicoAtual = servicos.findById(((Number) reserva.get("servico_id")).longValue())
                 .orElseThrow(() -> new AgendamentoConflitoException("PRE_RESERVA_ALTERADA",
                         "servico da pre-reserva alterado"));
-        int intervaloAtual = servicoAtual.getIntervaloMinutos() == null ? 0 : servicoAtual.getIntervaloMinutos();
-        if (servicoAtual.getDuracaoMinutos() != ((Number) reserva.get("duracao_minutos")).intValue()
-                || intervaloAtual != ((Number) reserva.get("intervalo_minutos")).intValue()
+        CondicoesEfetivas atuais = condicoes.para(servicoAtual, profissional);
+        if (atuais.duracaoMinutos() != ((Number) reserva.get("duracao_minutos")).intValue()
+                || atuais.intervaloMinutos() != ((Number) reserva.get("intervalo_minutos")).intValue()
                 || !servicoAtual.getUnidade().getFusoHorario().equals(reserva.get("fuso_horario")))
             throw new AgendamentoConflitoException("PRE_RESERVA_ALTERADA",
                     "regras da pre-reserva alteradas");
