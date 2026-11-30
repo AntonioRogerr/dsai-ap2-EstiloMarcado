@@ -1,0 +1,122 @@
+package br.ufpa.dsai.estilomarcado.relatorio;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+/**
+ * Consultas do relatorio de comparecimento. O dia de um atendimento e o dia
+ * local do inicio; "ja comecou" compara o inicio, no fuso gravado na reserva,
+ * com o instante informado.
+ */
+@Repository
+public class RelatorioDeComparecimentoRepository {
+
+    /** Contagens de um dia, profissional e servico. */
+    public record Celula(LocalDate dia, long profissionalId, String profissionalNome,
+                         long servicoId, String servicoNome, Indicadores indicadores) {}
+
+    /** Cliente com as contagens do periodo e o inicio local da ultima falta. */
+    public record ClienteComFaltas(long clienteId, String nome, String telefone, long faltas,
+                                   long realizados, long pendentes, LocalDateTime ultimaFalta) {}
+
+    /** Recorte comum as consultas: filial, periodo e filtros opcionais. */
+    public record Recorte(long unidadeId, PeriodoDoRelatorio periodo, Long servicoId, Long profissionalId) {}
+
+    /** Atendimentos do recorte; os parametros vem de {@link #parametros}. */
+    private static final String ATENDIMENTOS_DO_RECORTE = """
+            from atendimento a
+            join profissional p on p.id = a.profissional_id
+            join unidade u on u.id = p.unidade_id
+            join servico s on s.id = a.servico_id
+            join cliente c on c.id = a.cliente_id
+            left join usuario conta on conta.id = c.usuario_id
+            where p.unidade_id = ? and a.inicio >= ? and a.inicio < ?
+              and (cast(? as bigint) is null or a.servico_id = ?)
+              and (cast(? as bigint) is null or a.profissional_id = ?)
+            """;
+
+    /** Contagens por status; o unico parametro e o instante de agora, em UTC. */
+    private static final String CONTAGENS = """
+            count(*) filter (where a.status = 'REALIZADO') as realizados,
+            count(*) filter (where a.status = 'NAO_COMPARECEU') as faltas,
+            count(*) filter (where a.status in ('AGENDADO','CONFIRMADO') and %1$s) as pendentes,
+            count(*) filter (where a.status in ('AGENDADO','CONFIRMADO') and not %1$s) as futuros,
+            count(*) filter (where a.status = 'CANCELADO') as cancelados
+            """.formatted("(a.inicio at time zone coalesce(a.fuso_horario_agendamento, u.fuso_horario)) <= ?");
+
+    private final JdbcTemplate jdbc;
+
+    public RelatorioDeComparecimentoRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public Optional<String> fusoDaFilial(long unidadeId) {
+        return jdbc.query("select fuso_horario from unidade where id = ?", (r, n) -> r.getString(1), unidadeId)
+                .stream().findFirst();
+    }
+
+    public boolean servicoDaFilial(long servicoId, long unidadeId) {
+        return existe("select exists(select 1 from servico where id = ? and unidade_id = ?)", servicoId, unidadeId);
+    }
+
+    public boolean profissionalDaFilial(long profissionalId, long unidadeId) {
+        return existe("select exists(select 1 from profissional where id = ? and unidade_id = ?)",
+                profissionalId, unidadeId);
+    }
+
+    /** Uma linha por dia, profissional e servico com algum atendimento no recorte. */
+    public List<Celula> celulas(Recorte recorte, Instant agora) {
+        String sql = "select cast(a.inicio as date) as dia, p.id as profissional_id, p.nome as profissional_nome,"
+                + " s.id as servico_id, s.nome as servico_nome, " + CONTAGENS + ATENDIMENTOS_DO_RECORTE
+                + " group by 1, 2, 3, 4, 5 order by 1, 3, 2, 5, 4";
+        return jdbc.query(sql, (r, n) -> new Celula(r.getObject("dia", LocalDate.class),
+                        r.getLong("profissional_id"), r.getString("profissional_nome"),
+                        r.getLong("servico_id"), r.getString("servico_nome"), indicadores(r)),
+                parametros(agora, recorte));
+    }
+
+    /**
+     * Clientes com pelo menos {@code minimoFaltas} faltas no recorte, mais
+     * faltosos primeiro. Devolve ate {@code limite} itens.
+     */
+    public List<ClienteComFaltas> clientesComFaltas(Recorte recorte, Instant agora, int minimoFaltas, int limite) {
+        String sql = "select c.id as cliente_id, c.nome, coalesce(c.telefone_contato, conta.telefone_contato) as telefone, "
+                + CONTAGENS + ", max(a.inicio) filter (where a.status = 'NAO_COMPARECEU') as ultima_falta "
+                + ATENDIMENTOS_DO_RECORTE
+                + " group by c.id, c.nome, c.telefone_contato, conta.telefone_contato"
+                + " having count(*) filter (where a.status = 'NAO_COMPARECEU') >= ?"
+                + " order by faltas desc, ultima_falta desc, c.nome, c.id limit ?";
+        Object[] base = parametros(agora, recorte);
+        Object[] todos = java.util.Arrays.copyOf(base, base.length + 2);
+        todos[base.length] = minimoFaltas;
+        todos[base.length + 1] = limite;
+        return jdbc.query(sql, (r, n) -> new ClienteComFaltas(r.getLong("cliente_id"), r.getString("nome"),
+                r.getString("telefone"), r.getLong("faltas"), r.getLong("realizados"), r.getLong("pendentes"),
+                r.getObject("ultima_falta", LocalDateTime.class)), todos);
+    }
+
+    private static Indicadores indicadores(java.sql.ResultSet r) throws java.sql.SQLException {
+        return Indicadores.de(r.getLong("realizados"), r.getLong("faltas"), r.getLong("pendentes"),
+                r.getLong("futuros"), r.getLong("cancelados"));
+    }
+
+    /** Agora duas vezes (pendentes e futuros), depois a filial, o periodo e os filtros. */
+    private static Object[] parametros(Instant agora, Recorte recorte) {
+        OffsetDateTime utc = agora.atOffset(ZoneOffset.UTC);
+        return new Object[] {utc, utc, recorte.unidadeId(),
+                recorte.periodo().de().atStartOfDay(), recorte.periodo().ate().plusDays(1).atStartOfDay(),
+                recorte.servicoId(), recorte.servicoId(), recorte.profissionalId(), recorte.profissionalId()};
+    }
+
+    private boolean existe(String sql, Object... parametros) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(sql, Boolean.class, parametros));
+    }
+}
