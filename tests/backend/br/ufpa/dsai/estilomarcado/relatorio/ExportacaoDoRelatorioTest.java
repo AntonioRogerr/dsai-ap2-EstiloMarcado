@@ -33,7 +33,8 @@ class ExportacaoDoRelatorioTest {
             List.of(new Linha(10, "Corte; degradê", ana.somar(bruno))),
             List.of(new LinhaDoPeriodo(DE, DE, ana), new LinhaDoPeriodo(ATE, ATE, bruno)),
             List.of(new Linha(1, "Segunda", ana), new Linha(2, "Terça", bruno)),
-            List.of(new Linha(9, "09h", ana.somar(bruno))), null);
+            List.of(new Linha(9, "09h", ana.somar(bruno))), null, null,
+            List.of(new Linha(3, "Cabelo", ana), new Linha(0, "Sem categoria", bruno)), List.of());
 
     @Test
     void porProfissionalTemUmaLinhaPorProfissionalETotal() {
@@ -71,6 +72,15 @@ class ExportacaoDoRelatorioTest {
         assertEquals("Horário;" + COLUNAS, horarios[0]);
         assertEquals("09h;3;1;2;2;1;75,0;25,0;66,7", horarios[1]);
         assertEquals("Total;3;1;2;2;1;75,0;25,0;66,7", horarios[2]);
+    }
+
+    @Test
+    void porCategoriaUsaAPlanilhaDosItens() {
+        String[] linhas = ExportacaoDoRelatorio.planilha(relatorio, Visao.CATEGORIA).texto().split("\r\n");
+        assertEquals("Categoria;" + COLUNAS, linhas[0]);
+        assertEquals("Cabelo;3;1;0;2;1;75,0;25,0;100,0", linhas[1]);
+        assertEquals("Sem categoria;0;0;2;0;0;;;0,0", linhas[2]);
+        assertEquals(Visao.CATEGORIA, Visao.doParametro("categoria"));
     }
 
     @Test

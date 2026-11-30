@@ -161,13 +161,26 @@ class MontagemDoRelatorioTest {
         assertEquals(List.of(), vazia.porHorario());
     }
 
+    @Test
+    void porCategoriaPoeSemCategoriaPorUltimoMesmoForaDaOrdemAlfabetica() {
+        var categorias = new MontagemDoRelatorio(List.of(
+                new Celula(SEGUNDA, 9, 1, "Ana", 10, "Corte", 0, "Sem categoria", Indicadores.de(1, 0, 0, 0, 0)),
+                new Celula(SEGUNDA, 9, 1, "Ana", 20, "Unha", 5, "Unhas", Indicadores.de(0, 1, 0, 0, 0)),
+                new Celula(TERCA, 10, 2, "Bruno", 30, "Corte", 3, "Cabelo", Indicadores.de(2, 0, 0, 0, 0)),
+                new Celula(TERCA, 11, 2, "Bruno", 31, "Escova", 3, "Cabelo", Indicadores.de(0, 2, 0, 0, 0))));
+        assertEquals(List.of(
+                new Linha(3, "Cabelo", Indicadores.de(2, 2, 0, 0, 0)),
+                new Linha(5, "Unhas", Indicadores.de(0, 1, 0, 0, 0)),
+                new Linha(0, "Sem categoria", Indicadores.de(1, 0, 0, 0, 0))), categorias.porCategoria());
+    }
+
     private static Celula celula(LocalDate dia, long profissionalId, String profissional, long servicoId,
                                  String servico, Indicadores indicadores) {
-        return new Celula(dia, 9, profissionalId, profissional, servicoId, servico, indicadores);
+        return new Celula(dia, 9, profissionalId, profissional, servicoId, servico, 0, "Sem categoria", indicadores);
     }
 
     private static Celula celula(LocalDate dia, int hora, long profissionalId, String profissional,
                                  Indicadores indicadores) {
-        return new Celula(dia, hora, profissionalId, profissional, 10, "Corte", indicadores);
+        return new Celula(dia, hora, profissionalId, profissional, 10, "Corte", 0, "Sem categoria", indicadores);
     }
 }

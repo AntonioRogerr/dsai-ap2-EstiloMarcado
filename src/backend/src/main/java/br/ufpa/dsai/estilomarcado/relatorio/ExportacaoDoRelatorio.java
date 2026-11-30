@@ -15,9 +15,9 @@ public final class ExportacaoDoRelatorio {
 
     /** Visao exportada; cada arquivo tem uma so. */
     public enum Visao {
-        PROFISSIONAL, SERVICO, PERIODO, DIA_DA_SEMANA, HORARIO, FALTAS_RECORRENTES;
+        PROFISSIONAL, SERVICO, CATEGORIA, PERIODO, DIA_DA_SEMANA, HORARIO, FALTAS_RECORRENTES;
 
-        private static final String OPCOES = "PROFISSIONAL, SERVICO, PERIODO, DIA_DA_SEMANA, HORARIO ou FALTAS_RECORRENTES";
+        private static final String OPCOES = "PROFISSIONAL, SERVICO, CATEGORIA, PERIODO, DIA_DA_SEMANA, HORARIO ou FALTAS_RECORRENTES";
 
         public static Visao doParametro(String valor) {
             if (valor == null || valor.isBlank()) {
@@ -52,6 +52,7 @@ public final class ExportacaoDoRelatorio {
         return switch (visao) {
             case PROFISSIONAL -> porItem("Profissional", relatorio, relatorio.porProfissional().stream());
             case SERVICO -> porItem("Serviço", relatorio, relatorio.porServico().stream());
+            case CATEGORIA -> porItem("Categoria", relatorio, relatorio.porCategoria().stream());
             case PERIODO -> porPeriodo(relatorio);
             case DIA_DA_SEMANA -> porItem("Dia da semana", relatorio, relatorio.porDiaDaSemana().stream());
             case HORARIO -> porItem("Horário", relatorio, relatorio.porHorario().stream());

@@ -56,6 +56,14 @@ public final class MontagemDoRelatorio {
         return agrupar(Celula::servicoId, Celula::servicoNome);
     }
 
+    /** Por categoria em ordem alfabetica, com "Sem categoria" sempre por ultimo. */
+    List<Linha> porCategoria() {
+        List<Linha> linhas = new ArrayList<>(agrupar(Celula::categoriaId, Celula::categoriaNome));
+        linhas.sort(Comparator.comparing(
+                (Linha linha) -> linha.id() == RelatorioDeComparecimentoRepository.SEM_CATEGORIA));
+        return linhas;
+    }
+
     /** Sete linhas, de segunda (id 1) a domingo (id 7), mesmo sem atendimento. */
     List<Linha> porDiaDaSemana() {
         Indicadores[] somas = new Indicadores[7];
