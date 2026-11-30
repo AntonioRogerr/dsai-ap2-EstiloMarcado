@@ -326,10 +326,16 @@ export function rotuloPeriodoAnterior(anterior: PeriodoAnterior): string {
   return `Comparado a ${data(anterior.de)} a ${data(anterior.ate)}`;
 }
 
-/** Largura da barra do período (0 a 100) proporcional à taxa de comparecimento. */
-export function larguraBarra(fracao: number | null): number {
-  if (fracao === null) { return 0; }
-  return Math.max(0, Math.min(100, Math.round(fracao * 100)));
+/** Pontos do gráfico de comparecimento ao longo do período, com o rótulo de cada faixa. */
+export function pontosDoPeriodo(relatorio: RelatorioComparecimento): { rotulo: string; valor: number | null }[] {
+  return relatorio.porPeriodo.map(f => ({
+    rotulo: rotuloFaixa(f, relatorio.agrupamento), valor: f.indicadores.taxaComparecimento
+  }));
+}
+
+/** Pontos do gráfico de faltas por dia da semana, com o nome curto do dia ("Seg"). */
+export function pontosDosDias(relatorio: RelatorioComparecimento): { rotulo: string; valor: number | null }[] {
+  return relatorio.porDiaDaSemana.map(d => ({ rotulo: d.nome.slice(0, 3), valor: d.indicadores.taxaFaltas }));
 }
 
 /** "12/10/2026 às 09:00", a partir da data e hora local da falta. */
