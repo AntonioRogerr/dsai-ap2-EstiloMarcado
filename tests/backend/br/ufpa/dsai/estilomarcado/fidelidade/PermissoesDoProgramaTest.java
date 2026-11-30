@@ -64,4 +64,27 @@ class PermissoesDoProgramaTest extends MatrizDeAcesso {
         assertEquals(esperado == 200 ? 1 : 0,
                 contar("select count(*) from regra_fidelidade_versao where cancelada_em is not null"));
     }
+
+    @ParameterizedTest(name = "{0} simula, calcula o impacto e compara: {1}")
+    @CsvSource({
+            "ADMIN, 200", "RECEPCAO, 200", "PROFISSIONAL, 403", "DONO, 403", "OUTRO_CLIENTE, 403",
+            "ADMIN_NORTE, 404", "RECEPCAO_NORTE, 404", "PROFISSIONAL_NORTE, 403", "ANONIMO, 401"
+    })
+    void consultasDaEquipe(String ator, int esperado) throws Exception {
+        String base = "/api/estabelecimentos/{id}/fidelidade";
+        assertEquals(esperado, responde(ator, post(base + "/simulacao", estabelecimento),
+                "{\"servicoId\": %d, \"preco\": 50}".formatted(centro.corte().getId())));
+        assertEquals(esperado, responde(ator, post(base + "/impacto", estabelecimento),
+                "{\"de\": \"2026-09-01\", \"ate\": \"2026-09-30\", \"proposta\": {\"pontosPorAtendimento\": 1}}"));
+        assertEquals(esperado, responde(ator, get(BASE + "/1/comparacao/2", estabelecimento)));
+    }
+
+    @ParameterizedTest(name = "{0} ve os pontos previstos da reserva do dono: {1}")
+    @CsvSource({
+            "DONO, 200", "RECEPCAO, 200", "ADMIN, 200", "OUTRO_CLIENTE, 404", "PROFISSIONAL, 403",
+            "RECEPCAO_NORTE, 404", "ADMIN_NORTE, 404", "ANONIMO, 401"
+    })
+    void pontosPrevistos(String ator, int esperado) throws Exception {
+        assertEquals(esperado, responde(ator, get("/api/agendamentos/{id}/pontos-previstos", reservaDoDono)));
+    }
 }
