@@ -137,7 +137,9 @@ class PainelClienteIntegrationTest {
                 .andExpect(jsonPath("$.proximos[0].clienteId").doesNotExist())
                 .andExpect(jsonPath("$.historico.length()").value(2))
                 .andExpect(jsonPath("$.resumo.proximosAtivos").value(2))
-                .andExpect(jsonPath("$.resumo.realizados").value(1))
+                .andExpect(jsonPath("$.resumo.realizados").value(0))
+                .andExpect(jsonPath("$.resumo.naoCompareceu").value(0))
+                .andExpect(jsonPath("$.resumo.pendentesRegistro").value(1))
                 .andExpect(jsonPath("$.resumo.cancelados").value(1));
     }
 
