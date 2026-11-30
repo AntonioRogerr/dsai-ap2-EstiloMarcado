@@ -12,8 +12,12 @@ public record CatalogoPublicoResponse(Long unidadeId, List<Categoria> categorias
     public record Categoria(Long id, String nome, String descricao, List<Servico> servicos) {
     }
 
-    public record Servico(Long id, String nome, String descricao, BigDecimal preco, int duracaoMinutos,
-                          List<Variacao> variacoes) {
+    /**
+     * {@code preco} e o do servico; {@code precoMinimo} e {@code precoMaximo}
+     * vao do menor ao maior preco efetivo entre os profissionais ativos dele.
+     */
+    public record Servico(Long id, String nome, String descricao, BigDecimal preco, BigDecimal precoMinimo,
+                          BigDecimal precoMaximo, int duracaoMinutos, List<Variacao> variacoes) {
     }
 
     /** {@code capa} e nula quando a variacao nao tem fotos. */

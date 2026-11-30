@@ -55,7 +55,8 @@ public class CatalogoPublicoService {
         for (List<Linha> doServico : porServico.values()) {
             Linha primeira = doServico.get(0);
             Servico servico = new Servico(primeira.servicoId(), primeira.servicoNome(), primeira.servicoDescricao(),
-                    primeira.servicoPreco(), primeira.servicoDuracao(), doServico.stream()
+                    primeira.servicoPreco(), primeira.servicoPrecoMinimo(), primeira.servicoPrecoMaximo(),
+                    primeira.servicoDuracao(), doServico.stream()
                     .filter(linha -> linha.variacaoId() != null)
                     .map(CatalogoPublicoService::variacao)
                     .toList());

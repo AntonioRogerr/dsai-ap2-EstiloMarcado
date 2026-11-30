@@ -76,17 +76,20 @@ public class FilialDescobertaRepository {
         if (unidades.isEmpty()) { return porUnidade; }
         var parametros = new MapSqlParameterSource("unidades", unidades);
         jdbc.query(("""
-                select s.unidade_id, %s as codigo, s.nome, min(s.preco) as preco_minimo
+                select s.unidade_id, %s as codigo, s.nome, min(faixa.preco_minimo) as preco_minimo,
+                       max(faixa.preco_maximo) as preco_maximo
                   from servico s
+                  %s
                  where s.unidade_id in (:unidades) and s.ativo = true and %s
                  group by s.unidade_id, %s, s.nome
                  order by s.unidade_id, %s, s.nome, min(s.id)
-                """).formatted(CODIGO_SERVICO, SERVICO_AGENDAVEL, CODIGO_SERVICO, CODIGO_SERVICO),
+                """).formatted(CODIGO_SERVICO, CatalogoPublicoRepository.FAIXA_DE_PRECO, SERVICO_AGENDAVEL,
+                CODIGO_SERVICO, CODIGO_SERVICO),
                 parametros, rs -> {
                     long unidadeId = rs.getLong("unidade_id");
                     porUnidade.computeIfAbsent(unidadeId, ignorado -> new ArrayList<>())
                             .add(new ServicoBasico(rs.getString("codigo"), rs.getString("nome"),
-                                    rs.getBigDecimal("preco_minimo")));
+                                    rs.getBigDecimal("preco_minimo"), rs.getBigDecimal("preco_maximo")));
                 });
         return porUnidade;
     }
@@ -141,6 +144,7 @@ public class FilialDescobertaRepository {
     }
 
     public record FilialBasica(Long id, String nome, String estabelecimento, String endereco) {}
-    public record ServicoBasico(String codigo, String nome, BigDecimal precoMinimo) {}
+    /** Faixa de preco efetiva entre os profissionais ativos do servico. */
+    public record ServicoBasico(String codigo, String nome, BigDecimal precoMinimo, BigDecimal precoMaximo) {}
     public record ServicoOpcao(String codigo, String nome) {}
 }

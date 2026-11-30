@@ -36,15 +36,30 @@ public class CatalogoPublicoRepository {
             + " or exists (select 1 from variacao_servico vb where vb.servico_id = s.id and vb.ativa = true"
             + " and strpos(unaccent(lower(vb.nome)), :busca) > 0))";
 
+    /**
+     * Junta ao servico {@code s} as colunas {@code faixa.preco_minimo} e
+     * {@code faixa.preco_maximo}: o menor e o maior preco efetivo entre os
+     * profissionais ativos habilitados nele (o do profissional, ou o do servico).
+     * Usado aqui e na descoberta de filiais.
+     */
+    public static final String FAIXA_DE_PRECO = "cross join lateral ("
+            + "select min(coalesce(cp.preco, s.preco)) as preco_minimo, max(coalesce(cp.preco, s.preco)) as preco_maximo"
+            + " from servico_profissional spf"
+            + " join profissional pf on pf.id = spf.profissional_id and pf.ativo = true and pf.unidade_id = s.unidade_id"
+            + " left join condicao_profissional_servico cp on cp.servico_id = s.id and cp.profissional_id = pf.id"
+            + " where spf.servico_id = s.id) faixa";
+
     private static final String CONSULTA = """
             select c.id as categoria_id, c.nome as categoria_nome, c.descricao as categoria_descricao,
                    s.id as servico_id, s.nome as servico_nome, s.descricao as servico_descricao,
                    s.preco as servico_preco, s.duracao_minutos as servico_duracao,
+                   faixa.preco_minimo as servico_preco_minimo, faixa.preco_maximo as servico_preco_maximo,
                    v.id as variacao_id, v.nome as variacao_nome, v.descricao as variacao_descricao,
                    v.preco as variacao_preco, v.duracao_minutos as variacao_duracao,
                    v.indicado_para as variacao_indicado_para, v.manutencao as variacao_manutencao,
                    fv.id as capa_id, fv.texto_alternativo as capa_texto
               from servico s
+              %6$s
               left join categoria_servico c on c.id = s.categoria_id and c.ativa = true
               left join variacao_servico v on v.servico_id = s.id and v.ativa = true
                    and (:busca = '' or %1$s or %2$s or %3$s)
@@ -54,7 +69,7 @@ public class CatalogoPublicoRepository {
              order by c.ordem, unaccent(lower(c.nome)), c.id, unaccent(lower(s.nome)), s.id,
                       v.ordem, unaccent(lower(v.nome)), v.id
             """.formatted(CASA_CATEGORIA, CASA_SERVICO, CASA_VARIACAO,
-            FilialDescobertaRepository.SERVICO_AGENDAVEL, SERVICO_CASA_BUSCA);
+            FilialDescobertaRepository.SERVICO_AGENDAVEL, SERVICO_CASA_BUSCA, FAIXA_DE_PRECO);
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -70,6 +85,7 @@ public class CatalogoPublicoRepository {
                 rs.getString("categoria_descricao"),
                 rs.getLong("servico_id"), rs.getString("servico_nome"), rs.getString("servico_descricao"),
                 rs.getBigDecimal("servico_preco"), rs.getInt("servico_duracao"),
+                rs.getBigDecimal("servico_preco_minimo"), rs.getBigDecimal("servico_preco_maximo"),
                 rs.getObject("variacao_id", Long.class), rs.getString("variacao_nome"),
                 rs.getString("variacao_descricao"), rs.getBigDecimal("variacao_preco"),
                 rs.getObject("variacao_duracao", Integer.class), rs.getString("variacao_indicado_para"),
@@ -80,6 +96,7 @@ public class CatalogoPublicoRepository {
     public record Linha(Long categoriaId, String categoriaNome, String categoriaDescricao,
                         long servicoId, String servicoNome, String servicoDescricao,
                         BigDecimal servicoPreco, int servicoDuracao,
+                        BigDecimal servicoPrecoMinimo, BigDecimal servicoPrecoMaximo,
                         Long variacaoId, String variacaoNome, String variacaoDescricao,
                         BigDecimal variacaoPreco, Integer variacaoDuracao,
                         String variacaoIndicadoPara, String variacaoManutencao,

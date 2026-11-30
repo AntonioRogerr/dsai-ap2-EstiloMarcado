@@ -37,7 +37,7 @@ public class FilialDescobertaService {
             List<ServicoBasico> disponiveis = servicos.getOrDefault(filial.id(), List.of());
             BigDecimal minimo = disponiveis.stream().map(ServicoBasico::precoMinimo)
                     .min(BigDecimal::compareTo).orElse(null);
-            BigDecimal maximo = disponiveis.stream().map(ServicoBasico::precoMinimo)
+            BigDecimal maximo = disponiveis.stream().map(ServicoBasico::precoMaximo)
                     .max(BigDecimal::compareTo).orElse(null);
             return new FilialResumo(filial.id(), filial.nome(), filial.estabelecimento(),
                     filial.endereco(), minimo, maximo, disponiveis.stream()

@@ -17,7 +17,7 @@ class CatalogoPublicoAgrupamentoTest {
 
     private static Linha linha(Long categoria, long servico, Long variacao) {
         return new Linha(categoria, categoria == null ? null : "Categoria " + categoria, null,
-                servico, "Servico " + servico, null, BigDecimal.TEN, 30,
+                servico, "Servico " + servico, null, BigDecimal.TEN, 30, new BigDecimal("8.00"), new BigDecimal("12.00"),
                 variacao, variacao == null ? null : "Variacao " + variacao, null,
                 variacao == null ? null : BigDecimal.ONE, variacao == null ? null : 15,
                 null, null, null, null);
@@ -25,7 +25,7 @@ class CatalogoPublicoAgrupamentoTest {
 
     @Test
     void variacaoComCapaERecomendacoesLevaOsDoisParaAResposta() {
-        Linha comCapa = new Linha(null, null, null, 50, "Corte", null, BigDecimal.TEN, 30,
+        Linha comCapa = new Linha(null, null, null, 50, "Corte", null, BigDecimal.TEN, 30, BigDecimal.TEN, BigDecimal.TEN,
                 501L, "Degradê", null, BigDecimal.ONE, 40, "cabelos lisos", "retoque a cada 3 semanas",
                 77L, "Degradê baixo visto de lado");
 
@@ -37,6 +37,15 @@ class CatalogoPublicoAgrupamentoTest {
         assertEquals("/api/fotos/77/conteudo", variacao.get(0).capa().url());
         assertEquals("Degradê baixo visto de lado", variacao.get(0).capa().textoAlternativo());
         assertEquals(null, variacao.get(1).capa());
+    }
+
+    @Test
+    void servicoLevaAFaixaDePrecoEntreOsProfissionais() {
+        Servico servico = CatalogoPublicoService.agrupar(1L, List.of(linha(null, 60, null))).semCategoria().get(0);
+
+        assertEquals(0, BigDecimal.TEN.compareTo(servico.preco()));
+        assertEquals(0, new BigDecimal("8.00").compareTo(servico.precoMinimo()));
+        assertEquals(0, new BigDecimal("12.00").compareTo(servico.precoMaximo()));
     }
 
     @Test
