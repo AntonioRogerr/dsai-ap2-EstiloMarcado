@@ -4,7 +4,7 @@ import { mensagemDaApi, pontos } from './fidelidade-apresentacao';
 import { CarteiraDePontos, FILTROS_DO_EXTRATO, FormularioDeAjuste, PaginaDeCarteiras, PaginaDoExtrato,
   TipoDeLancamento, agruparPorDia, ajusteVazio, avisoDeVencimento, descricaoDoLancamento, errosDoAjuste,
   mensagemDoAjuste, pedidoDoAjuste, pontosDoLancamento, rotuloDoTipo, textoDaPagina, textoDoSaldo,
-  vencimentoDoLancamento } from './fidelidade-carteiras';
+  urlDoExtratoCsv, vencimentoDoLancamento } from './fidelidade-carteiras';
 import { FidelidadeRegrasApi } from './fidelidade-regras.service';
 
 /**
@@ -59,7 +59,10 @@ import { FidelidadeRegrasApi } from './fidelidade-regras.service';
     @if (extrato(); as e) {
       <article aria-labelledby="titulo-extrato">
         <h3 id="titulo-extrato">Extrato de {{ e.carteira.clienteNome }}</h3>
-        <p><strong>Saldo: {{ saldo(e.carteira.saldo) }}</strong></p>
+        <p><strong>Saldo: {{ saldo(e.carteira.saldo) }}</strong>
+          @if (e.carteira.clienteId !== null) {
+            · <a [href]="csv(estabelecimentoId(), e.carteira.clienteId)" download>Baixar extrato (CSV)</a>
+          }</p>
         @if (aviso(e.carteira); as a) { <p class="notice">{{ a }}</p> }
         <label>Mostrar <select [ngModel]="filtro()" (ngModelChange)="filtrar($event)" name="filtro">
           @for (f of filtros; track f.valor) { <option [value]="f.valor">{{ f.texto }}</option> }
@@ -127,6 +130,7 @@ export class FidelidadeCarteirasComponent implements OnInit {
   readonly aviso = avisoDeVencimento;
   readonly textoPagina = textoDaPagina;
   readonly pontosDe = pontos;
+  readonly csv = urlDoExtratoCsv;
 
   ngOnInit(): void {
     this.buscar(0);

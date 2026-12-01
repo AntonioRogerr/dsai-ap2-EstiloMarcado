@@ -206,6 +206,17 @@ export function linhasDosLancamentosDoAtendimento(resposta: PontosDoAtendimentoN
     + `${pontosDoLancamento(lancamento.pontos)} · ${instanteNaHoraLocal(lancamento.ocorridoEm)}`);
 }
 
+/** Endereço do extrato do cliente em CSV, para baixar com a sessão do navegador. */
+export function urlDoExtratoCsv(estabelecimentoId: number, clienteId: number): string {
+  return `/api/estabelecimentos/${estabelecimentoId}/fidelidade/carteiras/${clienteId}/extrato.csv`;
+}
+
+/** Endereço dos lançamentos do período em CSV; datas no formato `aaaa-mm-dd`. */
+export function urlDosLancamentosCsv(estabelecimentoId: number, de: string, ate: string): string {
+  const params = new URLSearchParams({ de, ate });
+  return `/api/estabelecimentos/${estabelecimentoId}/fidelidade/lancamentos.csv?${params}`;
+}
+
 /** Texto da paginação: `Página 2 de 5 · 87 lançamentos`. */
 export function textoDaPagina(pagina: Pick<PaginaDoExtrato, 'pagina' | 'totalPaginas' | 'total'>,
                               singular: string, plural: string): string {

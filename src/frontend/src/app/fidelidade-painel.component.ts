@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { mensagemDaApi, periodoPadraoDoImpacto, pontos } from './fidelidade-apresentacao';
 import { PainelDePontos, barrasDosCreditos, cartoesDoPainel, diaCurto, diasComMovimento,
   linhasDaSituacao } from './fidelidade-painel';
+import { urlDosLancamentosCsv } from './fidelidade-carteiras';
 import { FidelidadeRegrasApi } from './fidelidade-regras.service';
 import { erroDoPeriodoDoImpacto } from './fidelidade-validacao';
 
@@ -28,7 +29,9 @@ import { erroDoPeriodoDoImpacto } from './fidelidade-validacao';
     <form class="form-grid" (ngSubmit)="carregar()">
       <label>De <input type="date" name="de" [(ngModel)]="de"></label>
       <label>Até <input type="date" name="ate" [(ngModel)]="ate"></label>
-      <div class="form-actions"><button class="button ghost" type="submit" [disabled]="carregando()">Atualizar</button></div>
+      <div class="form-actions"><button class="button ghost" type="submit" [disabled]="carregando()">Atualizar</button>
+        @if (painel(); as p) { <a class="button ghost" [href]="csv(estabelecimentoId(), p.de, p.ate)" download>Baixar
+          lançamentos do período (CSV)</a> }</div>
     </form>
     @if (erro()) { <p class="notice error" role="alert">{{ erro() }}</p> }
     @if (painel(); as p) {
@@ -89,6 +92,7 @@ export class FidelidadePainelComponent implements OnInit {
 
   readonly curto = diaCurto;
   readonly pontosDe = pontos;
+  readonly csv = urlDosLancamentosCsv;
 
   ngOnInit(): void {
     const periodo = periodoPadraoDoImpacto(new Date());
