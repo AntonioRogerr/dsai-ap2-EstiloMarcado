@@ -1,5 +1,7 @@
 package br.ufpa.dsai.estilomarcado.fidelidade.carteira;
 
+import java.time.LocalDate;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,9 +20,19 @@ import br.ufpa.dsai.estilomarcado.fidelidade.carteira.LancamentoDePontos.Tipo;
 public class CarteirasDaEquipeController {
 
     private final CarteirasDaEquipeService carteiras;
+    private final PainelDePontosService painel;
 
-    public CarteirasDaEquipeController(CarteirasDaEquipeService carteiras) {
+    public CarteirasDaEquipeController(CarteirasDaEquipeService carteiras, PainelDePontosService painel) {
         this.carteiras = carteiras;
+        this.painel = painel;
+    }
+
+    /** Movimento do periodo (datas locais, ate 92 dias) e a situacao de agora das carteiras. */
+    @GetMapping("/painel")
+    public PainelDePontos.Resultado painel(@PathVariable Long estabelecimentoId,
+                                           @RequestParam(required = false) LocalDate de,
+                                           @RequestParam(required = false) LocalDate ate) {
+        return painel.painel(estabelecimentoId, de, ate);
     }
 
     @GetMapping("/carteiras")

@@ -80,7 +80,8 @@ public class ImpactoService {
                 }, estabelecimentoId, de.atStartOfDay(), ate.plusDays(1).atStartOfDay());
     }
 
-    static void validarPeriodo(LocalDate de, LocalDate ate) {
+    /** Periodo em datas locais de ate 92 dias, com {@code de <= ate}; senao, 400. */
+    public static void validarPeriodo(LocalDate de, LocalDate ate) {
         if (de == null || ate == null || de.isAfter(ate)
                 || ChronoUnit.DAYS.between(de, ate) >= MAXIMO_DIAS) {
             throw new IllegalArgumentException("periodo de ate " + MAXIMO_DIAS + " dias obrigatorio");
