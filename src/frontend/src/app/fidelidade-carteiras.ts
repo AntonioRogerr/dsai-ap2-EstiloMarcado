@@ -135,6 +135,11 @@ export function pedidoDoAjuste(formulario: FormularioDeAjuste): { tipo: 'CREDITO
   return { tipo: formulario.tipo, pontos: formulario.pontos ?? 0, motivo: formulario.motivo.trim() };
 }
 
+/** Confirmação do ajuste lançado, com o saldo novo. */
+export function mensagemDoAjuste(lancamento: Pick<ItemDoExtrato, 'pontos' | 'saldoApos'>): string {
+  return `Ajuste lançado: ${pontosDoLancamento(lancamento.pontos)}. Saldo agora: ${pontos(lancamento.saldoApos)}.`;
+}
+
 /** Texto da paginação: `Página 2 de 5 · 87 lançamentos`. */
 export function textoDaPagina(pagina: Pick<PaginaDoExtrato, 'pagina' | 'totalPaginas' | 'total'>,
                               singular: string, plural: string): string {
