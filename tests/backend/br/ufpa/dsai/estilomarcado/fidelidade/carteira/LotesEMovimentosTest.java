@@ -2,17 +2,19 @@ package br.ufpa.dsai.estilomarcado.fidelidade.carteira;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import br.ufpa.dsai.estilomarcado.fidelidade.carteira.LancamentoDePontos.Origem;
 import br.ufpa.dsai.estilomarcado.fidelidade.carteira.LancamentoDePontos.Tipo;
 
-/** Regras puras dos lotes e dos movimentos, sem banco. */
+/** Regras puras dos lotes, dos movimentos e da validade, sem banco. */
 class LotesEMovimentosTest {
 
     static final Instant AGORA = Instant.parse("2026-10-01T12:00:00Z");
@@ -42,6 +44,32 @@ class LotesEMovimentosTest {
         assertTrue(lote.vencidoEm(AGORA));
         assertTrue(lote.vencidoEm(AGORA.plusSeconds(1)));
         assertFalse(lote(10, null).vencidoEm(Instant.MAX));
+    }
+
+    @Test
+    void consumoPercorreOsLotesNaOrdemEDevolveOQueFaltou() {
+        LoteDePontos primeiro = lote(5, null);
+        LoteDePontos segundo = lote(10, null);
+        assertEquals(0, MovimentacaoDePontos.consumir(List.of(primeiro, segundo), 12));
+        assertEquals(0, primeiro.getRestante());
+        assertEquals(3, segundo.getRestante());
+        assertEquals(7, MovimentacaoDePontos.consumir(List.of(primeiro, segundo), 10));
+        assertEquals(0, segundo.getRestante());
+        assertEquals(4, MovimentacaoDePontos.consumir(List.of(), 4));
+    }
+
+    @Test
+    void consumoDeZeroNaoTocaOsLotes() {
+        LoteDePontos lote = lote(5, null);
+        assertEquals(0, MovimentacaoDePontos.consumir(List.of(lote), 0));
+        assertEquals(5, lote.getRestante());
+    }
+
+    @Test
+    void vencimentoSomaOsDiasAoCreditoOuNaoExiste() {
+        assertEquals(Instant.parse("2026-10-31T12:00:00Z"), ValidadeDosPontos.vencimento(30, AGORA));
+        assertEquals(Instant.parse("2026-10-02T12:00:00Z"), ValidadeDosPontos.vencimento(1, AGORA));
+        assertNull(ValidadeDosPontos.vencimento(null, AGORA));
     }
 
     @Test
