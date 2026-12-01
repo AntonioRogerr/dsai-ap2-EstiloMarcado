@@ -6,7 +6,7 @@ const {
   rotuloDoTipo, FILTROS_DO_EXTRATO, pontosDoLancamento, descricaoDoLancamento, vencimentoDoLancamento,
   textoDaValidade, avisoDeVencimento, textoDoSaldo, validadeDoCampo, ajusteVazio, errosDoAjuste, pedidoDoAjuste,
   textoDaPagina, agruparPorDia, mensagemDoAjuste, resumoDosVencimentos, PRAZOS_DE_VENCIMENTO, telefoneLegivel,
-  linhaDoVencimento
+  linhaDoVencimento, textoDosPontosDoAtendimento, linhasDosLancamentosDoAtendimento
 } = carregarTs('src/app/fidelidade-carteiras.ts');
 
 const local = (...partes) => new Date(...partes).toISOString();
@@ -156,6 +156,46 @@ test('telefone legível com e sem nono dígito', () => {
 test('linha do cliente com pontos a vencer', () => {
   assert.equal(linhaDoVencimento({ clienteId: 1, clienteNome: 'Lia', telefoneContato: null, pontos: 8,
     primeiroVencimento: local(2026, 9, 11, 9, 0), saldo: 30 }), '8 pontos até 11/10/2026 às 09:00 · saldo 30 pontos');
+});
+
+const doAtendimento = (campos = {}) => ({
+  previstos: { motivo: 'PONTUADO', tetoAplicado: false, bruto: 20, total: 20, versao: 1 },
+  situacao: 'CREDITADO', creditado: 20,
+  lancamentos: [{ id: 1, tipo: 'CREDITO', pontos: 20, ocorridoEm: local(2026, 9, 5, 11, 0), versao: 1 }],
+  ...campos
+});
+
+test('pontos do atendimento creditados, com a versão da regra', () => {
+  assert.equal(textoDosPontosDoAtendimento(doAtendimento()), '20 pontos na carteira do cliente pela regra versão 1.');
+  assert.equal(textoDosPontosDoAtendimento(doAtendimento({ previstos: { ...doAtendimento().previstos, versao: null } })),
+    '20 pontos na carteira do cliente.');
+});
+
+test('pontos do atendimento estornados ou aguardando o crédito', () => {
+  assert.equal(textoDosPontosDoAtendimento(doAtendimento({ situacao: 'ESTORNADO', creditado: 0 })),
+    'Os pontos foram estornados porque o registro foi corrigido para falta.');
+  assert.equal(textoDosPontosDoAtendimento(doAtendimento({ situacao: 'AGUARDANDO', creditado: 0, lancamentos: [] })),
+    '20 pontos previstos ainda não entraram na carteira; o sistema tenta de novo automaticamente.');
+});
+
+test('sem crédito, a explicação vem do motivo do cálculo', () => {
+  const semCredito = motivo => textoDosPontosDoAtendimento(doAtendimento({ situacao: 'SEM_CREDITO', creditado: 0,
+    lancamentos: [], previstos: { motivo, tetoAplicado: false, bruto: 0, total: 0, versao: null } }));
+  for (const motivo of ['NAO_REALIZADO', 'SEM_REGRA', 'PROGRAMA_PAUSADO', 'SEM_PONTOS']) {
+    assert.ok(semCredito(motivo).length > 0, motivo);
+  }
+  assert.notEqual(semCredito('NAO_REALIZADO'), semCredito('SEM_REGRA'));
+});
+
+test('linhas dos lançamentos do atendimento', () => {
+  const resposta = doAtendimento({ lancamentos: [
+    { id: 1, tipo: 'CREDITO', pontos: 20, ocorridoEm: local(2026, 9, 5, 11, 0), versao: 1 },
+    { id: 2, tipo: 'ESTORNO', pontos: -20, ocorridoEm: local(2026, 9, 6, 9, 15), versao: 1 }
+  ] });
+  assert.deepEqual(linhasDosLancamentosDoAtendimento(resposta), [
+    'Crédito · +20 pontos · 05/10/2026 às 11:00', 'Estorno · −20 pontos · 06/10/2026 às 09:15'
+  ]);
+  assert.deepEqual(linhasDosLancamentosDoAtendimento(doAtendimento({ lancamentos: [] })), []);
 });
 
 test('texto da paginação', () => {

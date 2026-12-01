@@ -2,7 +2,8 @@
  * Carteiras e extrato de pontos na tela da equipe: tipos da API, textos dos
  * lançamentos, validade e regras de forma do ajuste manual. Sem Angular.
  */
-import { diferencaComSinal, instanteNaHoraLocal, pontos } from './fidelidade-apresentacao';
+import { ResultadoDaSimulacao, diferencaComSinal, explicacaoDoResultado, instanteNaHoraLocal,
+  pontos } from './fidelidade-apresentacao';
 
 export type TipoDeLancamento = 'CREDITO' | 'DEBITO' | 'ESTORNO' | 'EXPIRACAO';
 export type OrigemDoLancamento = 'ATENDIMENTO' | 'AJUSTE' | 'VALIDADE';
@@ -173,6 +174,36 @@ export function telefoneLegivel(telefone: string | null): string | null {
 /** Uma linha da lista: quanto vence, quando e quanto o cliente tem no total. */
 export function linhaDoVencimento(cliente: ClienteComPontosAVencer): string {
   return `${pontos(cliente.pontos)} até ${instanteNaHoraLocal(cliente.primeiroVencimento)} · saldo ${pontos(cliente.saldo)}`;
+}
+
+export type SituacaoDosPontos = 'CREDITADO' | 'ESTORNADO' | 'AGUARDANDO' | 'SEM_CREDITO';
+
+export interface PontosDoAtendimentoNaCarteira {
+  previstos: Pick<ResultadoDaSimulacao, 'motivo' | 'tetoAplicado' | 'bruto' | 'total' | 'versao'>;
+  situacao: SituacaoDosPontos; creditado: number;
+  lancamentos: { id: number; tipo: TipoDeLancamento; pontos: number; ocorridoEm: string; versao: number | null }[];
+}
+
+/** O que aconteceu com os pontos do atendimento, numa frase para a equipe. */
+export function textoDosPontosDoAtendimento(resposta: PontosDoAtendimentoNaCarteira): string {
+  const regra = resposta.previstos.versao ? ` pela regra versão ${resposta.previstos.versao}` : '';
+  switch (resposta.situacao) {
+    case 'CREDITADO':
+      return `${pontos(resposta.creditado)} na carteira do cliente${regra}.`;
+    case 'ESTORNADO':
+      return 'Os pontos foram estornados porque o registro foi corrigido para falta.';
+    case 'AGUARDANDO':
+      return `${pontos(resposta.previstos.total)} previstos ainda não entraram na carteira; o sistema tenta de novo `
+        + 'automaticamente.';
+    default:
+      return explicacaoDoResultado(resposta.previstos);
+  }
+}
+
+/** Uma linha por lançamento do atendimento: `Crédito · +20 pontos · 05/10/2026 às 11:00`. */
+export function linhasDosLancamentosDoAtendimento(resposta: PontosDoAtendimentoNaCarteira): string[] {
+  return resposta.lancamentos.map(lancamento => `${rotuloDoTipo(lancamento.tipo).texto} · `
+    + `${pontosDoLancamento(lancamento.pontos)} · ${instanteNaHoraLocal(lancamento.ocorridoEm)}`);
 }
 
 /** Texto da paginação: `Página 2 de 5 · 87 lançamentos`. */
