@@ -140,6 +140,41 @@ export function mensagemDoAjuste(lancamento: Pick<ItemDoExtrato, 'pontos' | 'sal
   return `Ajuste lançado: ${pontosDoLancamento(lancamento.pontos)}. Saldo agora: ${pontos(lancamento.saldoApos)}.`;
 }
 
+export interface ClienteComPontosAVencer {
+  clienteId: number; clienteNome: string; telefoneContato: string | null; pontos: number;
+  primeiroVencimento: string; saldo: number;
+}
+
+export interface PontosAVencer {
+  dias: number; ate: string; itens: ClienteComPontosAVencer[]; pagina: number; tamanho: number; total: number;
+  totalPaginas: number; pontos: number;
+}
+
+/** Prazos oferecidos na lista de pontos a vencer. */
+export const PRAZOS_DE_VENCIMENTO = [7, 15, 30, 60, 90];
+
+/** Resumo da lista: `120 pontos de 4 clientes vencem até 30/10/2026`. */
+export function resumoDosVencimentos(lista: Pick<PontosAVencer, 'dias' | 'total' | 'pontos'>): string {
+  if (lista.total === 0) { return `Nenhum cliente tem pontos vencendo nos próximos ${lista.dias} dias.`; }
+  const clientes = lista.total === 1 ? '1 cliente' : `${lista.total.toLocaleString('pt-BR')} clientes`;
+  const verbo = lista.pontos === 1 ? 'vence' : 'vencem';
+  return `${pontos(lista.pontos)} de ${clientes} ${verbo} nos próximos ${lista.dias} dias.`;
+}
+
+/** Telefone brasileiro legível: `(91) 99999-0000`; outros formatos ficam como vieram. */
+export function telefoneLegivel(telefone: string | null): string | null {
+  if (!telefone) { return null; }
+  const digitos = telefone.replace(/\D/g, '');
+  if (digitos.length === 11) { return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7)}`; }
+  if (digitos.length === 10) { return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 6)}-${digitos.slice(6)}`; }
+  return telefone;
+}
+
+/** Uma linha da lista: quanto vence, quando e quanto o cliente tem no total. */
+export function linhaDoVencimento(cliente: ClienteComPontosAVencer): string {
+  return `${pontos(cliente.pontos)} até ${instanteNaHoraLocal(cliente.primeiroVencimento)} · saldo ${pontos(cliente.saldo)}`;
+}
+
 /** Texto da paginação: `Página 2 de 5 · 87 lançamentos`. */
 export function textoDaPagina(pagina: Pick<PaginaDoExtrato, 'pagina' | 'totalPaginas' | 'total'>,
                               singular: string, plural: string): string {

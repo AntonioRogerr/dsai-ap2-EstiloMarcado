@@ -12,13 +12,15 @@ import { FidelidadeSimuladorComponent } from './fidelidade-simulador.component';
 import { FidelidadeCarteirasComponent } from './fidelidade-carteiras.component';
 import { FidelidadePainelComponent } from './fidelidade-painel.component';
 import { FidelidadeValidadeComponent } from './fidelidade-validade.component';
+import { FidelidadeVencimentosComponent } from './fidelidade-vencimentos.component';
 import { errosDoFormulario } from './fidelidade-validacao';
 
 /** Regras do programa de fidelidade do estabelecimento (`/administracao/fidelidade`). */
 @Component({
   selector: 'app-fidelidade-regras', standalone: true,
   imports: [EstadoListaComponent, FidelidadeFormularioComponent, FidelidadeSimuladorComponent,
-    FidelidadeValidadeComponent, FidelidadeCarteirasComponent, FidelidadePainelComponent],
+    FidelidadeValidadeComponent, FidelidadeCarteirasComponent, FidelidadePainelComponent,
+    FidelidadeVencimentosComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .versoes { display: grid; gap: .9rem; list-style: none; padding: 0; }
@@ -75,6 +77,7 @@ import { errosDoFormulario } from './fidelidade-validacao';
 
       <app-fidelidade-painel [estabelecimentoId]="estabelecimentoId()!" />
       <app-fidelidade-validade [estabelecimentoId]="estabelecimentoId()!" [gestor]="gestor()" />
+      <app-fidelidade-vencimentos [estabelecimentoId]="estabelecimentoId()!" />
       <app-fidelidade-carteiras [estabelecimentoId]="estabelecimentoId()!" [gestor]="gestor()" />
 
       <section class="surface-panel" aria-labelledby="titulo-historico">
