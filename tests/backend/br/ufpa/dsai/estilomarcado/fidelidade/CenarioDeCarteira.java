@@ -20,6 +20,23 @@ abstract class CenarioDeCarteira extends CenarioDeFidelidade {
     @Autowired MovimentacaoDePontos movimentacao;
     @Autowired TransactionTemplate transacao;
 
+    /** Regra do Centro desde agora: 10 por atendimento, 1 a cada R$ 10 e 5 no Corte (20 no Corte de R$ 50). */
+    void publicarRegraDoCentro() throws Exception {
+        publicar(centro.admin(), centro, """
+                {"pontosPorAtendimento": 10, "pontosPorFaixa": 1, "valorDaFaixa": 10,
+                 "bonus": [{"servicoId": %d, "pontos": 5}]}""".formatted(centro.corte().getId()))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated());
+    }
+
+    /** A recepcao do Centro corrige o resultado do atendimento. */
+    void corrigir(long atendimento, String resultado) throws Exception {
+        como(centro.recepcao(),
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/api/agendamentos/{id}/comparecimento", atendimento),
+                "{\"resultado\":\"" + resultado + "\",\"motivo\":\"engano no registro\"}")
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+    }
+
     /** Cliente avulso, sem conta, so com o nome. */
     long clienteAvulso(String nome) {
         return jdbc.queryForObject("insert into cliente(nome) values (?) returning id", Long.class, nome);
