@@ -6,7 +6,8 @@ const {
   rotuloDoTipo, FILTROS_DO_EXTRATO, pontosDoLancamento, descricaoDoLancamento, vencimentoDoLancamento,
   textoDaValidade, avisoDeVencimento, textoDoSaldo, validadeDoCampo, ajusteVazio, errosDoAjuste, pedidoDoAjuste,
   textoDaPagina, agruparPorDia, mensagemDoAjuste, resumoDosVencimentos, PRAZOS_DE_VENCIMENTO, telefoneLegivel,
-  linhaDoVencimento, textoDosPontosDoAtendimento, linhasDosLancamentosDoAtendimento
+  linhaDoVencimento, textoDosPontosDoAtendimento, linhasDosLancamentosDoAtendimento, urlDoExtratoCsv,
+  urlDosLancamentosCsv
 } = carregarTs('src/app/fidelidade-carteiras.ts');
 
 const local = (...partes) => new Date(...partes).toISOString();
@@ -196,6 +197,13 @@ test('linhas dos lançamentos do atendimento', () => {
     'Crédito · +20 pontos · 05/10/2026 às 11:00', 'Estorno · −20 pontos · 06/10/2026 às 09:15'
   ]);
   assert.deepEqual(linhasDosLancamentosDoAtendimento(doAtendimento({ lancamentos: [] })), []);
+});
+
+test('endereços dos arquivos CSV', () => {
+  assert.equal(urlDoExtratoCsv(3, 42), '/api/estabelecimentos/3/fidelidade/carteiras/42/extrato.csv');
+  assert.equal(urlDosLancamentosCsv(3, '2026-10-01', '2026-10-31'),
+    '/api/estabelecimentos/3/fidelidade/lancamentos.csv?de=2026-10-01&ate=2026-10-31');
+  assert.equal(urlDosLancamentosCsv(3, 'a&b', ''), '/api/estabelecimentos/3/fidelidade/lancamentos.csv?de=a%26b&ate=');
 });
 
 test('texto da paginação', () => {
