@@ -5,7 +5,7 @@ const { carregarTs } = require('./carregar-ts.cjs');
 const {
   rotuloDoTipo, FILTROS_DO_EXTRATO, pontosDoLancamento, descricaoDoLancamento, vencimentoDoLancamento,
   textoDaValidade, avisoDeVencimento, textoDoSaldo, validadeDoCampo, ajusteVazio, errosDoAjuste, pedidoDoAjuste,
-  textoDaPagina, agruparPorDia
+  textoDaPagina, agruparPorDia, mensagemDoAjuste
 } = carregarTs('src/app/fidelidade-carteiras.ts');
 
 const local = (...partes) => new Date(...partes).toISOString();
@@ -124,6 +124,11 @@ test('motivo do ajuste de 3 a 500 caracteres, sem contar os espaços das pontas'
 test('pedido do ajuste leva o motivo sem espaços nas pontas', () => {
   assert.deepEqual(pedidoDoAjuste(ajuste({ tipo: 'DEBITO', pontos: 8, motivo: '  Troca  ' })),
     { tipo: 'DEBITO', pontos: 8, motivo: 'Troca' });
+});
+
+test('confirmação do ajuste com o saldo novo', () => {
+  assert.equal(mensagemDoAjuste({ pontos: 15, saldoApos: 35 }), 'Ajuste lançado: +15 pontos. Saldo agora: 35 pontos.');
+  assert.equal(mensagemDoAjuste({ pontos: -1, saldoApos: 0 }), 'Ajuste lançado: −1 ponto. Saldo agora: 0 pontos.');
 });
 
 test('texto da paginação', () => {

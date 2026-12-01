@@ -9,12 +9,15 @@ import { FormularioDeRegra, OpcaoDoCatalogo, VersaoDeRegra, formularioDaVersao, 
   propostaDoFormulario } from './fidelidade-regras';
 import { FidelidadeRegrasApi } from './fidelidade-regras.service';
 import { FidelidadeSimuladorComponent } from './fidelidade-simulador.component';
+import { FidelidadeCarteirasComponent } from './fidelidade-carteiras.component';
+import { FidelidadeValidadeComponent } from './fidelidade-validade.component';
 import { errosDoFormulario } from './fidelidade-validacao';
 
 /** Regras do programa de fidelidade do estabelecimento (`/administracao/fidelidade`). */
 @Component({
   selector: 'app-fidelidade-regras', standalone: true,
-  imports: [EstadoListaComponent, FidelidadeFormularioComponent, FidelidadeSimuladorComponent],
+  imports: [EstadoListaComponent, FidelidadeFormularioComponent, FidelidadeSimuladorComponent,
+    FidelidadeValidadeComponent, FidelidadeCarteirasComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .versoes { display: grid; gap: .9rem; list-style: none; padding: 0; }
@@ -68,6 +71,9 @@ import { errosDoFormulario } from './fidelidade-validacao';
 
       <app-fidelidade-simulador [estabelecimentoId]="estabelecimentoId()!" [servicos]="servicos()"
         [proposta]="proposta()" />
+
+      <app-fidelidade-validade [estabelecimentoId]="estabelecimentoId()!" [gestor]="gestor()" />
+      <app-fidelidade-carteiras [estabelecimentoId]="estabelecimentoId()!" [gestor]="gestor()" />
 
       <section class="surface-panel" aria-labelledby="titulo-historico">
         <h2 id="titulo-historico">Histórico de versões</h2>

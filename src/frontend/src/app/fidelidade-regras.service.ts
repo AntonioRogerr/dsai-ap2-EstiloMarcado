@@ -1,12 +1,13 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, switchMap } from 'rxjs';
 import { ComparacaoDeVersoes, ImpactoDaProposta, PedidoDeSimulacao, ResultadoDaSimulacao } from './fidelidade-apresentacao';
+import { ItemDoExtrato, PaginaDeCarteiras, PaginaDoExtrato, TipoDeLancamento, ValidadeDosPontos } from './fidelidade-carteiras';
 import { OpcaoDoCatalogo, PropostaDeRegra, VersaoDeRegra } from './fidelidade-regras';
 
 export interface VariacaoParaBonus { id: number; nome: string; }
 
-/** Chamadas das regras de fidelidade de um estabelecimento. */
+/** Chamadas das regras, das carteiras e da validade dos pontos de um estabelecimento. */
 @Injectable({ providedIn: 'root' })
 export class FidelidadeRegrasApi {
   private readonly http = inject(HttpClient);
@@ -46,6 +47,34 @@ export class FidelidadeRegrasApi {
   /** Variações ativas do serviço, para escolher o alvo de um bônus. */
   variacoes(servicoId: number): Observable<VariacaoParaBonus[]> {
     return this.http.get<VariacaoParaBonus[]>(`/api/servicos/${servicoId}/variacoes`);
+  }
+
+  /** Carteiras do estabelecimento pelo nome do cliente. */
+  carteiras(estabelecimentoId: number, busca: string, pagina: number): Observable<PaginaDeCarteiras> {
+    const params = new HttpParams().set('busca', busca.trim()).set('pagina', pagina);
+    return this.http.get<PaginaDeCarteiras>(`${this.base(estabelecimentoId)}/carteiras`, { params });
+  }
+
+  extrato(estabelecimentoId: number, clienteId: number, pagina: number,
+          tipo: TipoDeLancamento | ''): Observable<PaginaDoExtrato> {
+    let params = new HttpParams().set('pagina', pagina);
+    if (tipo) { params = params.set('tipo', tipo); }
+    return this.http.get<PaginaDoExtrato>(`${this.base(estabelecimentoId)}/carteiras/${clienteId}/extrato`,
+      { params });
+  }
+
+  ajustar(estabelecimentoId: number, clienteId: number,
+          pedido: { tipo: 'CREDITO' | 'DEBITO'; pontos: number; motivo: string }): Observable<ItemDoExtrato> {
+    return this.comCsrf(() => this.http.post<ItemDoExtrato>(
+      `${this.base(estabelecimentoId)}/carteiras/${clienteId}/ajustes`, pedido));
+  }
+
+  validade(estabelecimentoId: number): Observable<ValidadeDosPontos> {
+    return this.http.get<ValidadeDosPontos>(`${this.base(estabelecimentoId)}/validade`);
+  }
+
+  alterarValidade(estabelecimentoId: number, dias: number | null): Observable<ValidadeDosPontos> {
+    return this.comCsrf(() => this.http.put<ValidadeDosPontos>(`${this.base(estabelecimentoId)}/validade`, { dias }));
   }
 
   private base(estabelecimentoId: number): string {
