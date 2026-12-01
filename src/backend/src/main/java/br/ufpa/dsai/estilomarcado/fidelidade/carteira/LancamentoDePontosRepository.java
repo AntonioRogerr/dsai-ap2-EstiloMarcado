@@ -19,6 +19,28 @@ public interface LancamentoDePontosRepository extends JpaRepository<LancamentoDe
             """)
     Optional<LancamentoDePontos> creditoAtivo(@Param("atendimentoId") Long atendimentoId);
 
+    /**
+     * Atendimentos com comparecimento registrado desde o instante que estao
+     * fora de sincronia com a carteira: realizados sem credito ativo ou nao
+     * realizados com credito ativo. So entram estabelecimentos que tem alguma
+     * versao de regra, porque sem regra nenhum atendimento pontua.
+     */
+    @Query(nativeQuery = true, value = """
+            select a.id from atendimento a
+              join profissional p on p.id = a.profissional_id
+              join unidade u on u.id = p.unidade_id
+             where a.registrado_em >= :desde
+               and exists (select 1 from regra_fidelidade_versao v
+                            where v.estabelecimento_id = u.estabelecimento_id and v.cancelada_em is null)
+               and (a.status = 'REALIZADO') <> exists (
+                    select 1 from lancamento_pontos c
+                     where c.atendimento_id = a.id and c.tipo = 'CREDITO'
+                       and not exists (select 1 from lancamento_pontos e where e.estorna_id = c.id))
+             order by a.id
+             limit :limite
+            """)
+    java.util.List<Long> foraDeSincronia(@Param("desde") java.time.Instant desde, @Param("limite") int limite);
+
     /** Extrato da carteira, do mais novo para o mais antigo; {@code tipo} nulo traz todos. */
     @Query(value = """
             select l from LancamentoDePontos l
