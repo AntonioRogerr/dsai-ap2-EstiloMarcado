@@ -194,6 +194,27 @@ crédito de fato entrou na carteira.
 - Tela: o histórico do agendamento mostra, para a equipe, a situação dos
   pontos e os lançamentos do atendimento.
 
+### Exportação em CSV
+
+A equipe precisa levar o extrato para uma planilha, por exemplo para conferir
+um caso com o cliente ou fechar o mês.
+
+- `GET .../carteiras/{clienteId}/extrato.csv`: todos os lançamentos da
+  carteira do cliente, do mais antigo para o mais novo.
+- `GET .../lancamentos.csv?de&ate`: os lançamentos de todas as carteiras do
+  estabelecimento no período (datas locais da filial principal, até 92 dias,
+  como no painel), do mais antigo para o mais novo.
+- Colunas: data e hora local (`dd/mm/aaaa hh:mm`, no fuso da filial
+  principal), cliente, tipo, origem, pontos (com sinal), saldo depois,
+  serviço e início do atendimento, versão da regra, vencimento do lote,
+  autor e motivo.
+- Formato para planilhas em português: separador `;`, UTF-8 com BOM, campos
+  com `;`, aspas ou quebra de linha entre aspas, e texto que começa com `=`,
+  `+`, `-` ou `@` precedido de apóstrofo, para a planilha não o executar
+  como fórmula.
+- Acesso: o mesmo do extrato da equipe. O nome do arquivo leva o cliente ou o
+  período.
+
 ## Permissões
 
 | Ação | Quem |
