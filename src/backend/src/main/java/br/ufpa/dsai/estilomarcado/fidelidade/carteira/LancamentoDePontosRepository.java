@@ -10,6 +10,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface LancamentoDePontosRepository extends JpaRepository<LancamentoDePontos, Long> {
 
+    /** Creditos e estornos do atendimento, do mais antigo para o mais novo. */
+    java.util.List<LancamentoDePontos> findByAtendimentoIdOrderByIdAsc(Long atendimentoId);
+
     /** O credito do atendimento que ainda nao foi estornado, se houver. */
     @Query("""
             select l from LancamentoDePontos l
