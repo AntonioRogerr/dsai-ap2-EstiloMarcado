@@ -24,6 +24,8 @@ public interface LoteDePontosRepository extends JpaRepository<LoteDePontos, Long
 
     Optional<LoteDePontos> findByCreditoId(Long creditoId);
 
+    List<LoteDePontos> findByCreditoIdIn(List<Long> creditoIds);
+
     /** Lotes vencidos ate o instante que ainda tem pontos, do vencimento mais antigo. */
     @Query("""
             select l.id from LoteDePontos l
