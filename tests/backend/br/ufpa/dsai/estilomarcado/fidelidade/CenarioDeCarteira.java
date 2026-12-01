@@ -37,6 +37,13 @@ abstract class CenarioDeCarteira extends CenarioDeFidelidade {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
     }
 
+    /** Grava o resultado direto no banco, como se o credito depois do commit tivesse falhado. */
+    void marcarSemPassarPelaCarteira(long id, String status) {
+        jdbc.update("""
+                update atendimento set status = ?, registrado_em = ?, registrado_por = ? where id = ?""",
+                status, java.sql.Timestamp.from(RELOGIO.instant()), centro.recepcao().getId(), id);
+    }
+
     /** Cliente avulso, sem conta, so com o nome. */
     long clienteAvulso(String nome) {
         return jdbc.queryForObject("insert into cliente(nome) values (?) returning id", Long.class, nome);
