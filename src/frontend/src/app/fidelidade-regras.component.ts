@@ -10,6 +10,7 @@ import { FormularioDeRegra, OpcaoDoCatalogo, VersaoDeRegra, formularioDaVersao, 
 import { FidelidadeRegrasApi } from './fidelidade-regras.service';
 import { FidelidadeSimuladorComponent } from './fidelidade-simulador.component';
 import { FidelidadeCarteirasComponent } from './fidelidade-carteiras.component';
+import { FidelidadePainelComponent } from './fidelidade-painel.component';
 import { FidelidadeValidadeComponent } from './fidelidade-validade.component';
 import { errosDoFormulario } from './fidelidade-validacao';
 
@@ -17,7 +18,7 @@ import { errosDoFormulario } from './fidelidade-validacao';
 @Component({
   selector: 'app-fidelidade-regras', standalone: true,
   imports: [EstadoListaComponent, FidelidadeFormularioComponent, FidelidadeSimuladorComponent,
-    FidelidadeValidadeComponent, FidelidadeCarteirasComponent],
+    FidelidadeValidadeComponent, FidelidadeCarteirasComponent, FidelidadePainelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .versoes { display: grid; gap: .9rem; list-style: none; padding: 0; }
@@ -72,6 +73,7 @@ import { errosDoFormulario } from './fidelidade-validacao';
       <app-fidelidade-simulador [estabelecimentoId]="estabelecimentoId()!" [servicos]="servicos()"
         [proposta]="proposta()" />
 
+      <app-fidelidade-painel [estabelecimentoId]="estabelecimentoId()!" />
       <app-fidelidade-validade [estabelecimentoId]="estabelecimentoId()!" [gestor]="gestor()" />
       <app-fidelidade-carteiras [estabelecimentoId]="estabelecimentoId()!" [gestor]="gestor()" />
 

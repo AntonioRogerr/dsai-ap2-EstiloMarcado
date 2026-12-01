@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map, switchMap } from 'rxjs';
 import { ComparacaoDeVersoes, ImpactoDaProposta, PedidoDeSimulacao, ResultadoDaSimulacao } from './fidelidade-apresentacao';
 import { ItemDoExtrato, PaginaDeCarteiras, PaginaDoExtrato, TipoDeLancamento, ValidadeDosPontos } from './fidelidade-carteiras';
+import { PainelDePontos } from './fidelidade-painel';
 import { OpcaoDoCatalogo, PropostaDeRegra, VersaoDeRegra } from './fidelidade-regras';
 
 export interface VariacaoParaBonus { id: number; nome: string; }
@@ -67,6 +68,10 @@ export class FidelidadeRegrasApi {
           pedido: { tipo: 'CREDITO' | 'DEBITO'; pontos: number; motivo: string }): Observable<ItemDoExtrato> {
     return this.comCsrf(() => this.http.post<ItemDoExtrato>(
       `${this.base(estabelecimentoId)}/carteiras/${clienteId}/ajustes`, pedido));
+  }
+
+  painel(estabelecimentoId: number, de: string, ate: string): Observable<PainelDePontos> {
+    return this.http.get<PainelDePontos>(`${this.base(estabelecimentoId)}/painel`, { params: { de, ate } });
   }
 
   validade(estabelecimentoId: number): Observable<ValidadeDosPontos> {
