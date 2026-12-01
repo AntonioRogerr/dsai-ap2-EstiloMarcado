@@ -178,6 +178,22 @@ a lista dos clientes com pontos que vencem nos próximos `dias` dias.
   Paginado como as carteiras, com o total de clientes e de pontos.
 - Acesso: a equipe do estabelecimento. Nada é gravado.
 
+### Pontos lançados de um atendimento
+
+Os pontos previstos mostram o cálculo; a equipe também precisa saber se o
+crédito de fato entrou na carteira.
+
+- `GET /api/agendamentos/{id}/pontos` devolve os pontos previstos, os
+  créditos e estornos do atendimento (do mais antigo para o mais novo, com a
+  versão de regra), os pontos do crédito ativo e a situação:
+  `CREDITADO` (tem crédito ativo), `ESTORNADO` (todo crédito foi estornado),
+  `AGUARDANDO` (realizado com pontos previstos e ainda sem crédito; o
+  reprocessamento acerta) ou `SEM_CREDITO` (nada a creditar).
+- Acesso: o mesmo dos pontos previstos (o cliente dono, ou a recepção e o
+  administrador da filial).
+- Tela: o histórico do agendamento mostra, para a equipe, a situação dos
+  pontos e os lançamentos do atendimento.
+
 ## Permissões
 
 | Ação | Quem |
