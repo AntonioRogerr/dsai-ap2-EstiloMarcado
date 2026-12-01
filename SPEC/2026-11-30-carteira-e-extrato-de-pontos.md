@@ -164,6 +164,20 @@ clientes ainda têm para gastar.
 - Acesso: a equipe do estabelecimento, como a consulta das carteiras. Nada é
   gravado.
 
+### Clientes com pontos a vencer
+
+Para a equipe avisar quem vai perder pontos (e, depois, para as notificações),
+a lista dos clientes com pontos que vencem nos próximos `dias` dias.
+
+- `dias` de 1 a 365 (padrão 30). Entra o cliente que tem algum lote com pontos
+  restantes e vencimento até agora + `dias`; lote já vencido e ainda não
+  expirado pela tarefa também entra.
+- Cada linha traz o cliente (id, nome e telefone de contato, quando houver),
+  os pontos que vencem no prazo, o primeiro vencimento e o saldo atual.
+- Ordem: primeiro vencimento mais próximo; no empate, o nome do cliente.
+  Paginado como as carteiras, com o total de clientes e de pontos.
+- Acesso: a equipe do estabelecimento. Nada é gravado.
+
 ## Permissões
 
 | Ação | Quem |
@@ -249,6 +263,7 @@ Da equipe (`/api/estabelecimentos/{estabelecimentoId}/fidelidade`):
 | GET | `/validade` | Validade atual (`dias` nulo quando não vence) |
 | PUT | `/validade` | Altera a validade |
 | GET | `/painel?de&ate` | Movimento do período por tipo e por dia e a situação de agora |
+| GET | `/vencimentos?dias&pagina&tamanho` | Clientes com pontos que vencem nos próximos `dias` dias |
 
 - `tamanho` de 1 a 100 (padrão 20); `pagina` a partir de 0.
 - Cada item do extrato traz: id, tipo, origem, pontos (com sinal), saldo
@@ -275,6 +290,8 @@ Na página `/administracao/fidelidade`, que já existe:
 - **Painel de pontos**: período (padrão: últimos 30 dias), cartões com os
   pontos creditados, estornados, expirados e debitados e o líquido, um gráfico
   dos pontos creditados por dia, a situação de agora e os maiores saldos.
+- **Pontos a vencer**: prazo (7, 15, 30, 60 ou 90 dias) e a lista dos
+  clientes com os pontos que vencem, o primeiro vencimento e o contato.
 
 ## O que não pode quebrar
 
@@ -298,3 +315,5 @@ Na página `/administracao/fidelidade`, que já existe:
       o débito passar do saldo.
 - [ ] O painel soma o movimento do período por tipo e por dia local e mostra a
       situação de agora das carteiras.
+- [ ] A lista de pontos a vencer traz só os pontos dentro do prazo, na ordem
+      do primeiro vencimento.
