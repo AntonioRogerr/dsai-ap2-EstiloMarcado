@@ -143,6 +143,27 @@ saldo, quando positivo, ou zero.
 - O cliente precisa ter atendimento em alguma filial do estabelecimento.
   Senão, 404.
 
+### Painel de pontos do estabelecimento
+
+Com os pontos gravados, o administrador precisa acompanhar o programa: quanto
+foi creditado, quanto voltou por estorno, quanto venceu sem uso e quanto os
+clientes ainda têm para gastar.
+
+- Período `de`–`ate` em datas locais, de no máximo 92 dias, com `de ≤ ate`,
+  como no impacto das regras. O dia de um lançamento é o dia local do instante
+  em que ele aconteceu, no fuso da filial principal do estabelecimento.
+- **Movimento do período**: soma dos pontos por tipo (creditados, debitados,
+  estornados, expirados), com os créditos separados por origem (atendimento ou
+  ajuste), o líquido (soma com sinal), a quantidade de lançamentos e de
+  atendimentos creditados, e os mesmos números por dia (todos os dias do
+  período, com zeros nos dias sem lançamento).
+- **Situação de agora**, que não depende do período: pontos em circulação
+  (soma dos saldos positivos), saldo negativo (soma dos saldos negativos),
+  quantidade de carteiras e de carteiras com saldo, pontos que vencem nos
+  próximos 30 dias e os cinco maiores saldos, com o nome do cliente.
+- Acesso: a equipe do estabelecimento, como a consulta das carteiras. Nada é
+  gravado.
+
 ## Permissões
 
 | Ação | Quem |
@@ -227,6 +248,7 @@ Da equipe (`/api/estabelecimentos/{estabelecimentoId}/fidelidade`):
 | POST | `/carteiras/{clienteId}/ajustes` | 201 com o lançamento do ajuste |
 | GET | `/validade` | Validade atual (`dias` nulo quando não vence) |
 | PUT | `/validade` | Altera a validade |
+| GET | `/painel?de&ate` | Movimento do período por tipo e por dia e a situação de agora |
 
 - `tamanho` de 1 a 100 (padrão 20); `pagina` a partir de 0.
 - Cada item do extrato traz: id, tipo, origem, pontos (com sinal), saldo
@@ -250,6 +272,9 @@ Na página `/administracao/fidelidade`, que já existe:
   pontos com sinal, saldo depois, data e hora locais, atendimento e motivo.
 - **Ajuste manual** (só o gestor): crédito ou débito, pontos e motivo, com as
   mesmas regras de forma da API e o erro da API quando ela recusar.
+- **Painel de pontos**: período (padrão: últimos 30 dias), cartões com os
+  pontos creditados, estornados, expirados e debitados e o líquido, um gráfico
+  dos pontos creditados por dia, a situação de agora e os maiores saldos.
 
 ## O que não pode quebrar
 
@@ -271,3 +296,5 @@ Na página `/administracao/fidelidade`, que já existe:
       vezes, e os débitos consomem primeiro o que vence antes.
 - [ ] Movimentações simultâneas na mesma carteira não perdem saldo nem deixam
       o débito passar do saldo.
+- [ ] O painel soma o movimento do período por tipo e por dia local e mostra a
+      situação de agora das carteiras.
