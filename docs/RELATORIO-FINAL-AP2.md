@@ -283,3 +283,133 @@ curl -s https://estilomarcado-ap2.samuelsantos.qzz.io/api/versao
 | Diff coverage ≥ 70% | O job `cobertura-diff` (limite 70%) passou nos 12 PRs mergeados; o total do período não foi medido | Por PR, sim |
 
 Comando da última linha: `gh pr list --state merged --json number,statusCheckRollup`.
+
+## 4. Revisão de código (`6d92a36..main`)
+
+Escopo: o diff sem `prompts/sessoes`, lockfiles e arquivos gerados. São 424
+arquivos: backend (Java), 10 migrations, frontend (Angular), CI e deploy. O
+código do MCP (`src/mcp`) não mudou. As pré-reservas que ele cria mudaram
+pelo lado do backend.
+
+Os critérios foram correção (sobretudo a proteção contra agendamentos
+sobrepostos), segurança (permissões por perfil e filial, validação e
+segredos), qualidade (duplicação, código morto e mudanças localizadas) e
+migrations.
+
+### 4.1 Achados confirmados
+
+Cada linha abaixo foi conferida no código ou com um comando.
+
+| Severidade | Área | Arquivo:linha | Problema | Sugestão |
+|---|---|---|---|---|
+| Média | CI/processo | `main` do repositório (`gh api repos/AntonioRogerr/dsai-ap2-EstiloMarcado/branches/main --jq .protected` → `false`; 0 rulesets) | A `main` não tem proteção. 30 commits entraram sem PR, e dois deles (`afcf357` e `67c4f73`) quebraram o CI na `main` | Criar o ruleset descrito em `deploy/CI_CD.md` §4: exigir PR e os seis checks (issue #7) |
+| Média | Deploy | `scripts/deploy/producao.sh:45` | O backup antes do deploy é só o `pg_dump`. As fotos do catálogo ficam no volume `fotos_catalogo` (`docker-compose.prod.yml:101`) e não entram no backup. Depois de um restore, as fotos podem faltar ou ficar órfãs | Copiar o volume das fotos (`tar`) junto com o dump e documentar a restauração conjunta |
+| Média | Backend (fidelidade) | `src/backend/src/main/java/br/ufpa/dsai/estilomarcado/fidelidade/PontosDoAtendimentoService.java:58` | O cálculo passa `variacaoId = null` porque a reserva não grava a variação escolhida. Um bônus por variação pode ser publicado (V102), mas nunca credita. O bônus por categoria usa a categoria atual do serviço, não a do dia da reserva | Gravar variação e categoria na reserva (previsto para a vitrine, #14). Até lá, avisar na tela de regras que o bônus por variação ainda não vale |
+| Baixa | Backend (fidelidade) | `src/backend/src/main/java/br/ufpa/dsai/estilomarcado/fidelidade/carteira/Movimento.java:34` | O estorno sempre retira o valor inteiro do crédito, mesmo quando os pontos dele já expiraram. Atendimento corrigido para falta depois da expiração deixa saldo negativo por pontos que o cliente nunca pôde usar. É o comportamento da SPEC da carteira | Estornar só o que resta do lote do próprio crédito mais o que foi gasto, ou deixar a regra explícita para a equipe |
+| Baixa | Migrations | `V102__regras_de_fidelidade.sql:50`, `V103__bonus_por_categoria.sql:5` | `variacao_id` e `categoria_id` não têm chave estrangeira, porque numa base nova essas migrations rodam antes da V200 e da V201. A integridade fica só na aplicação | Migration nova com `FOREIGN KEY ... NOT VALID` seguida de `VALIDATE CONSTRAINT` |
+| Baixa | Migrations/config | `src/backend/src/main/resources/application.yml:17` | `spring.flyway.out-of-order: true`. Produção aplicou V200–V204 antes de V100–V104, e uma base nova aplica na ordem numérica. Hoje as migrations são independentes, mas uma futura que dependa da ordem pode divergir entre os ambientes | Numerar as próximas migrations acima de V204 e desligar o `out-of-order` |
+| Baixa | Frontend | `.github/workflows/ci.yml:185` | `npm audit` mostra 4 vulnerabilidades altas e 16 moderadas. O CI barra só as críticas | Rodar `npm audit fix` e revisar os alertas do Dependabot (`.github/dependabot.yml` já existe) |
+| Baixa | Deploy | `deploy/env.production.example:13`, `:30-31` | O exemplo traz `FRONTEND_URL` com o domínio da AP1 e `MCP_ISSUER`/`MCP_AUDIENCE` com valores de desenvolvimento. O compose sobrescreve esses dois, mas o exemplo engana quem instala | Usar o domínio da AP2 e remover as duas linhas do MCP |
+| Baixa | Deploy | `scripts/deploy/comando_ssh.sh` | Código morto: o instalador (`instalar_acesso_restrito.sh`) usa `acesso_ssh.py` como comando forçado, e nada referencia `comando_ssh.sh` | Remover o arquivo |
+| Baixa | Deploy (docs) | `deploy/CI_CD.md:84-87` | O documento público traz o caminho do clone, o usuário e o local da chave privada no servidor de produção | Mover esses dados para a documentação interna do servidor |
+| Baixa | Backend (fidelidade) | `src/backend/src/main/java/br/ufpa/dsai/estilomarcado/fidelidade/carteira/ReprocessamentoDePontos.java:21` | O reprocessamento só olha registros dos últimos 7 dias. Se o servidor ficar parado mais tempo depois de uma falha no crédito, esses atendimentos ficam sem pontos | Expor a janela em configuração ou criar um reprocessamento manual por período |
+
+### 4.2 A confirmar
+
+Estes pontos não foram verificados até o fim e ficam como hipóteses:
+
+- **Tarefas agendadas com mais de uma instância.** Há 6 métodos
+  `@Scheduled` e nenhum lock distribuído (ShedLock ou advisory lock). A
+  expiração e o reprocessamento da carteira travam a linha e são
+  idempotentes. As outras tarefas não foram conferidas para execução
+  paralela. Hoje a produção roda uma instância só.
+- **Código antigo sobre schema novo no rollback.** Voltar o backend a um
+  commit anterior deixa no banco migrations que o código antigo não
+  conhece. A configuração padrão do Flyway ignora migrations "futuras", e as
+  colunas novas aceitam nulo, mas isso não foi testado.
+- **Dados pessoais nos logs de sessão.** O gitleaks não acha segredos em
+  `prompts/sessoes/`, mas os JSONL não foram revisados em busca de nomes,
+  e-mails ou dados de clientes.
+- **Cobertura total do período.** Só a cobertura por PR foi medida (seção
+  3.10).
+
+### 4.3 Avaliação por área
+
+**Backend.** Ninguém reescreveu módulo: cada funcionalidade entrou num
+pacote próprio (`catalogo/condicao`, `catalogo/foto`, `fidelidade`,
+`fidelidade/carteira`, `relatorio`) com mudanças pequenas nos serviços
+existentes. A reserva continua gravando o snapshot (`servicoNome`,
+`precoAcordado`, `duracaoMinutos`), agora com o preço e a duração do
+profissional escolhido. A carteira roda depois do commit do registro de
+comparecimento, numa transação própria, e por isso não interfere na agenda.
+
+**Proteção contra sobreposição.** Continua no banco: a restrição
+`ex_atendimento_ocupacao` (V12) e o `EXCLUDE ... WHERE (ativa)` de
+`agenda_ocupacao` (V17). A V100 mantém atendimentos com resultado
+(`REALIZADO` ou `NAO_COMPARECEU`) ocupando a agenda, para que uma correção
+nunca colida com outra reserva. A duração por profissional (V204) entra pela
+duração gravada no atendimento, que o gatilho copia para a ocupação.
+Conferido com `ConcorrenciaDasCondicoesTest`, `ReservasSimultaneasTest`,
+`DisputaPelaAgendaTest` e `ConcorrenciaDaCarteiraTest`.
+
+**Segurança.** `SegurancaConfig` só abriu rotas `GET` públicas: catálogo,
+variações, fotos, versão e resumo público da fidelidade. Nessas rotas o
+serviço esconde o que está inativo (`FotoVariacaoService.visivelAoPublico`,
+`VariacaoServicoService.listarPublicas`). As outras rotas conferem perfil e
+filial no serviço, e há testes de matriz de acesso para cada módulo
+(`regressao/Permissoes*Test`, `PermissoesDaCarteiraTest`,
+`PermissoesDoProgramaTest`, `PermissoesDeComparecimentoTest`). O upload de
+foto valida o tipo pelos bytes iniciais, o tamanho (2 MB) e as dimensões, e
+regrava a imagem sem EXIF. O nginx e o Spring limitam a requisição a 3 MB.
+
+**Migrations.** São dez, todas aditivas. Só a V100 troca uma restrição
+existente (`ck_atendimento_status`). Há CHECKs para cada combinação válida
+de campos, e as tabelas novas têm índices parciais.
+
+**Frontend.** As telas novas usam funções de apresentação puras
+(`*-apresentacao.ts`, `fidelidade-carteiras.ts`, `relatorio-comparecimento.ts`)
+testadas com `node --test`. As rotas novas usam os guards que já existiam
+(`equipeGuard`, `administradorGuard`).
+
+**CI e deploy.** O deploy só publica commits da `main` com CI verde. A
+chave SSH do Actions só pode chamar `deploy <SHA>`, e o servidor confere se
+o SHA ainda é o topo da `main`. Antes das migrations, o deploy faz o backup
+do banco; depois, confere o commit publicado em `/api/versao`.
+
+### 4.4 Pontos fortes
+
+- Toda funcionalidade tem uma SPEC datada em `SPEC/`, commitada antes do
+  código.
+- Concorrência tratada no banco (restrições, travas de linha, índices
+  únicos parciais) e testada com disputas reais em PostgreSQL
+  (`regressao.Largada`).
+- A idempotência da carteira vem do estado do atendimento, não do evento:
+  evento repetido, fora de ordem ou reprocessado chega sempre ao mesmo
+  resultado.
+- Os testes de regressão do núcleo de agenda (#28) entraram antes das
+  mudanças na agenda.
+- Duplicação abaixo de 5% no código novo, com o limite verificado no CI.
+
+### 4.5 Testes que pegam a regressão
+
+Para três mudanças importantes, a regra foi desfeita numa worktree
+temporária fora do repositório, criada a partir da `main`. Depois, só a
+classe de teste da mudança rodou, primeiro sem a alteração e depois com ela.
+A worktree foi apagada no fim (`git worktree remove --force` e `git worktree
+prune`; `git worktree list` mostra só o clone principal).
+
+```bash
+git worktree add --detach <pasta-temporaria> main
+mvn -q -f <pasta-temporaria>/src/backend/pom.xml test -Dtest=<Classe> -Djacoco.skip=true
+```
+
+| Mudança (issue) | O que foi revertido | Classe de teste | Na `main` | Com a reversão |
+|---|---|---|---|---|
+| Duração por profissional (#13) | `CondicoesEfetivas.combinar` volta a usar só a duração do serviço | `CondicoesDoAtendimentoTest` | 7/7 passam | **3 falham** (`cadaCampoDoProfissionalSobrepoeSoOProprioCampo`, `paraBuscaAsCondicoesDoParServicoProfissional`, `porProfissionalResolveTodosNumaConsultaSo`: esperado 60/45, obtido 30) |
+| Pendência de registro de comparecimento (#8/#9) | `Atendimento.pendenteDeRegistro` deixa de exigir que o início já tenha passado | `AtendimentoComparecimentoTest` | 12/12 passam | **1 falha** (`pendenteDeRegistroSoQuandoEmAbertoEDepoisDoInicio`) |
+| Consumo dos lotes de pontos (#17) | `LoteDePontos.consumir` deixa de limitar o consumo ao que resta no lote | `LotesEMovimentosTest` | 10/10 passam | **2 falham** (`loteConsomeAteORestanteENuncaFicaNegativo`: esperado 20, obtido 50; `consumoPercorreOsLotesNaOrdemEDevolveOQueFaltou`: esperado 0, obtido −7) |
+
+Nos três casos, o teste falha quando a regra é desfeita.
+
+Foram escolhidas classes que rodam sem Docker. Os testes com Testcontainers
+(PostgreSQL real) rodam no CI e não foram repetidos localmente (seção 7).
