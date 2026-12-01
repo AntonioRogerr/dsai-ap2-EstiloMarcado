@@ -103,7 +103,7 @@ export function textoDoSaldo(saldo: number): string {
 export function validadeDoCampo(texto: string): { dias: number | null } | { erro: string } {
   const limpo = texto.trim();
   if (limpo === '') { return { dias: null }; }
-  const dias = Number(limpo);
+  const dias = /^\d+$/.test(limpo) ? Number(limpo) : NaN;
   if (!Number.isInteger(dias) || dias < VALIDADE_MINIMA || dias > VALIDADE_MAXIMA) {
     return { erro: `Informe de ${VALIDADE_MINIMA} a ${VALIDADE_MAXIMA} dias, ou deixe vazio para os pontos não vencerem.` };
   }
