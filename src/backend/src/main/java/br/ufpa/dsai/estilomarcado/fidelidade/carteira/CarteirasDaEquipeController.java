@@ -21,10 +21,22 @@ public class CarteirasDaEquipeController {
 
     private final CarteirasDaEquipeService carteiras;
     private final PainelDePontosService painel;
+    private final PontosAVencerService aVencer;
 
-    public CarteirasDaEquipeController(CarteirasDaEquipeService carteiras, PainelDePontosService painel) {
+    public CarteirasDaEquipeController(CarteirasDaEquipeService carteiras, PainelDePontosService painel,
+                                       PontosAVencerService aVencer) {
         this.carteiras = carteiras;
         this.painel = painel;
+        this.aVencer = aVencer;
+    }
+
+    /** Clientes com pontos que vencem nos proximos {@code dias} dias (padrao 30). */
+    @GetMapping("/vencimentos")
+    public PontosAVencerService.Pagina vencimentos(@PathVariable Long estabelecimentoId,
+                                                   @RequestParam(required = false) Integer dias,
+                                                   @RequestParam(required = false) Integer pagina,
+                                                   @RequestParam(required = false) Integer tamanho) {
+        return aVencer.listar(estabelecimentoId, dias, pagina, tamanho);
     }
 
     /** Movimento do periodo (datas locais, ate 92 dias) e a situacao de agora das carteiras. */
