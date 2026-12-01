@@ -413,3 +413,250 @@ Nos três casos, o teste falha quando a regra é desfeita.
 
 Foram escolhidas classes que rodam sem Docker. Os testes com Testcontainers
 (PostgreSQL real) rodam no CI e não foram repetidos localmente (seção 7).
+
+## 5. Custo de uso
+
+Fonte: os arquivos `prompts/sessoes/2026-11-*.tokens.json`. Há 14 arquivos,
+mas vários são cópias cumulativas da mesma conversa (mesmo campo
+`origem`). Para cada origem, contei só o arquivo com o maior
+`total_tokens`, o que dá **9 conversas**. O dia é o do nome do arquivo
+escolhido. Todas usaram o modelo `claude-opus-5-5`.
+
+```bash
+python - <<'PY'
+import json, glob, os
+maior = {}
+for a in glob.glob("prompts/sessoes/2026-11-*.tokens.json"):
+    d = json.load(open(a, encoding="utf-8")); d["arq"] = os.path.basename(a)
+    if d["origem"] not in maior or d["total_tokens"] > maior[d["origem"]]["total_tokens"]:
+        maior[d["origem"]] = d
+# soma input, output, cache_creation, cache_read e total por d["arq"][:10]
+PY
+```
+
+### 5.1 Tokens por dia
+
+| Dia | Conversas | Entrada | Saída | Escrita de cache | Leitura de cache | Total |
+|---|---:|---:|---:|---:|---:|---:|
+| 27/11 | 1 | 350 | 140.240 | 251.381 | 29.284.750 | 29.676.721 |
+| 28/11 | 2 | 680 | 339.355 | 668.920 | 92.224.844 | 93.233.799 |
+| 29/11 | 3 | 1.676 | 802.564 | 2.975.749 | 265.304.154 | 269.084.143 |
+| 30/11 | 3 | 1.066 | 776.440 | 1.625.605 | 142.421.898 | 144.825.009 |
+| **Total** | **9** | **3.772** | **2.058.599** | **5.521.655** | **529.235.646** | **536.819.672** |
+
+Por pessoa (autor do commit que adicionou o arquivo): Antonio Roger,
+323.221.956 tokens em 7 conversas; Polyana Moraes, 213.597.716 em 2. Uma
+das conversas da Polyana atravessou vários dias: o arquivo escolhido, de
+29/11, também traz o trabalho de 28/11.
+
+### 5.2 Valor em US$
+
+Preço oficial do Claude Opus 5.5 na API da Anthropic, por milhão de tokens:
+US$ 4,00 de entrada, US$ 20,00 de saída e US$ 0,20 de leitura de cache. A
+escrita de cache custa 1,25× a entrada com TTL de 5 minutos (US$ 5,00) ou
+2× com TTL de 1 hora (US$ 8,00). Os arquivos não separam a escrita de cache
+por TTL, então o valor aparece como faixa.
+
+| Dia | Entrada | Saída | Escrita de cache (5 min – 1 h) | Leitura de cache | Total (US$) |
+|---|---:|---:|---:|---:|---:|
+| 27/11 | 0,00 | 2,80 | 1,26 – 2,01 | 5,86 | 9,92 – 10,67 |
+| 28/11 | 0,00 | 6,79 | 3,34 – 5,35 | 18,44 | 28,58 – 30,59 |
+| 29/11 | 0,01 | 16,05 | 14,88 – 23,81 | 53,06 | 84,00 – 92,92 |
+| 30/11 | 0,00 | 15,53 | 8,13 – 13,00 | 28,48 | 52,15 – 57,02 |
+| **Total** | **0,02** | **41,17** | **27,61 – 44,17** | **105,85** | **174,64 – 191,21** |
+
+É o valor equivalente em preço de API. Se as sessões foram cobradas por um
+plano de assinatura do Claude Code, o gasto real é o do plano.
+
+## 6. Notas de passagem para os autores da AP1
+
+### 6.1 O que mudou
+
+**Funcionalidades**
+
+- **Comparecimento:** a equipe registra `REALIZADO` ou `NAO_COMPARECEU`
+  depois do início do atendimento e pode corrigir o registro dentro de um
+  prazo (`app.comparecimento.prazo-correcao`, padrão 48 h). O painel não
+  trata mais agendamento passado como realizado. Atendimentos sem registro
+  aparecem como pendentes.
+- **Relatório de comparecimento:** taxas por profissional, serviço,
+  categoria e período, faltas recorrentes, retorno de quem faltou e CSV.
+- **Catálogo:** categorias, variações (opções de corte) com fotos e
+  miniaturas, e preço, duração e intervalo próprios por profissional. A
+  descoberta pública e o catálogo mostram a faixa de preço.
+- **Fidelidade:** regras versionadas por estabelecimento (pontos por
+  atendimento, por faixa de valor e bônus por serviço, variação ou
+  categoria), simulação, impacto e comparação de versões. Há também a
+  carteira de pontos: crédito ao comparecimento, estorno quando o registro
+  vira falta, validade e expiração, ajuste manual, painel, pontos a vencer e
+  CSV.
+- **Versão:** `/api/versao` e o rodapé mostram o commit publicado.
+
+**Endpoints novos**
+
+| Módulo | Rotas |
+|---|---|
+| Versão | `GET /api/versao` (pública) |
+| Comparecimento | `POST`/`PATCH /api/agendamentos/{id}/comparecimento`, `GET /api/agendamentos/{id}/comparecimento/historico`, `POST /api/unidades/{id}/comparecimentos`, `GET /api/unidades/{id}/comparecimentos/pendentes[/dia-anterior|/atrasados]`, `GET /api/painel/comparecimentos/pendentes[...]` |
+| Relatório | `GET /api/unidades/{id}/relatorios/comparecimento`, `/faltas-recorrentes`, `/clientes/{id}/faltas`, `/retorno`, `/exportacao` |
+| Catálogo | `GET /api/unidades/{id}/catalogo` (público); `/api/unidades/{id}/categorias` e `/api/categorias/{id}[/ativar|/desativar]`; `/api/servicos/{id}/variacoes` (GET público) e `/api/variacoes/{id}[...]`; `/api/variacoes/{id}/fotos` e `/api/fotos/{id}[/capa|/conteudo|/miniatura]` (GETs públicos); `GET /api/servicos/{id}/condicoes`, `PUT`/`DELETE /api/servicos/{id}/profissionais/{pid}/condicoes` |
+| Fidelidade (regras) | `/api/estabelecimentos/{id}/fidelidade/regras[...]`, `/impacto`, `/simulacao`, `/publica` (pública); `GET /api/agendamentos/{id}/pontos-previstos` |
+| Fidelidade (carteira) | `/api/fidelidade/carteiras[/{estabelecimentoId}/extrato]` (cliente); `/api/estabelecimentos/{id}/fidelidade/carteiras[...]`, `/ajustes`, `/validade`, `/painel`, `/vencimentos`, `/lancamentos.csv`, `/carteiras/{clienteId}/extrato.csv` (equipe); `GET /api/agendamentos/{id}/pontos` |
+
+**Telas novas**
+
+- `/equipe/relatorios/comparecimento` (equipe).
+- `/administracao/fidelidade` (administrador): regras, simulador, impacto,
+  validade, painel de pontos, carteiras e extrato, pontos a vencer.
+- Na agenda e no painel: as ações de registro de comparecimento e a lista de
+  pendentes. No histórico do agendamento: a situação dos pontos.
+
+**Migrations novas** (todas aditivas): V100 (comparecimento), V101 (índices
+do relatório), V102 e V103 (regras de fidelidade e bônus por categoria),
+V104 (carteira de pontos), V200 e V201 (categorias e variações), V202 e V203
+(fotos e miniaturas), V204 (condições por profissional).
+
+**Configuração e variáveis de ambiente**
+
+| Item | Onde | Observação |
+|---|---|---|
+| `spring.flyway.out-of-order: true` | `application.yml` | Migrations V1xx e V2xx chegaram fora da ordem (seção 4.1) |
+| Upload: `max-file-size 2MB`, `max-request-size 3MB` | `application.yml` | nginx da AP2 com `client_max_body_size 3m` |
+| Grupo de readiness com o banco | `application.yml` | Healthcheck do compose usa `/actuator/health/readiness` |
+| `APP_FOTOS_DIRETORIO` e volume `fotos_catalogo` | `docker-compose.prod.yml` | Padrão local: `${java.io.tmpdir}/estilo-marcado-fotos` |
+| `GIT_SHA` (build arg) | `docker-compose.prod.yml`, `Dockerfile` | Preenchido pelo deploy |
+| `FRONTEND_BIND` (8083) e `MCP_BIND` (8084) | `deploy/env.production.example` | Portas próprias da AP2, sem conflito com a AP1 |
+| `app.fidelidade.expiracao.cron` | propriedade | Padrão `0 15 3 * * *` |
+| `app.fidelidade.reprocessamento.intervalo-ms` e `atraso-inicial-ms` | propriedade | Padrões 1 h e 5 min |
+
+O projeto do compose passou a se chamar `estilo-marcado-ap2-prod`, e os
+containers e as imagens ganharam o sufixo `ap2`. Numa instalação da AP1,
+manter o nome antigo evita criar um volume de banco novo e vazio
+(`deploy/CI_CD.md` §1).
+
+**CI e deploy automático.** `.github/workflows/ci.yml` roda seis jobs:
+`backend` (Testcontainers e JaCoCo), `frontend` (build, testes e LCOV),
+`mcp`, `duplicacao` (jscpd, até 5% no código novo), `seguranca` (gitleaks e
+`npm audit` para críticas) e `cobertura-diff` (70% das linhas novas). Quando
+o CI passa num push na `main`, `.github/workflows/deploy.yml` conecta por
+SSH com uma chave restrita (`scripts/deploy/acesso_ssh.py` e
+`executar_restrito.py`, instalados por `instalar_acesso_restrito.sh`) e roda
+`scripts/deploy/producao.sh`. Esse script compila as imagens, faz o
+`pg_dump`, sobe os containers e, por fim, `verificar_versao.py` confere o
+commit em `/api/versao`.
+
+### 6.2 Rollback
+
+O deploy não faz rollback automático (`deploy/CI_CD.md`, "Comportamento em
+falhas"). Os caminhos abaixo saem dos arquivos de `scripts/deploy`, `deploy/`
+e `.github/workflows`.
+
+**Voltar o código a um commit anterior.** O servidor só publica o SHA que é o
+topo da `main` (`producao.sh` responde `DEPLOY_RESULT=skipped` para qualquer
+outro). O caminho normal é um revert revisado:
+
+```bash
+git revert <sha-do-merge-ou-commits>   # numa branch, com PR para a main
+# merge -> CI -> "Deploy producao" publica e confere /api/versao
+```
+
+Em emergência, o usuário que opera a aplicação pode publicar um commit
+antigo manualmente no clone de produção:
+
+```bash
+cd <clone-de-producao>
+git fetch origin && git checkout --detach <sha-anterior>
+export GIT_SHA=<sha-anterior>
+docker compose --env-file deploy/.env.production -f docker-compose.prod.yml build backend frontend mcp
+docker compose --env-file deploy/.env.production -f docker-compose.prod.yml up -d --no-build --wait
+```
+
+O próximo deploy automático volta a publicar a `main`. Por isso, desligue o
+deploy automático antes (abaixo) ou faça o revert logo depois.
+
+**Migrations Flyway só avançam.** Nenhuma migration tem script de desfazer.
+Voltar o código não desfaz o schema: tabelas e colunas novas continuam no
+banco. Rodar código antigo sobre o schema novo está na lista "a confirmar"
+(seção 4.2). Para desfazer o schema, restaure o backup.
+
+**Restaurar o backup do `pg_dump`.** Cada deploy grava
+`deploy/backups/pre-deploy-<data>-<sha12>.sql.gz` (`producao.sh:42-45`),
+um dump em SQL puro, sem `--clean`. Para restaurar:
+
+```bash
+c="docker compose --env-file deploy/.env.production -f docker-compose.prod.yml"
+$c stop backend mcp frontend
+$c exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+gunzip -c deploy/backups/pre-deploy-<data>-<sha12>.sql.gz \
+  | $c exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+# depois, publique o código do mesmo commit do backup (passo anterior) e suba os serviços
+```
+
+Dois cuidados:
+
+- O backup não inclui as fotos (volume `fotos_catalogo`, seção 4.1).
+- Restaurar um backup anterior a uma migration e subir o código novo faz o
+  Flyway aplicá-la de novo.
+
+**Desligar o deploy automático.** Escolha um dos caminhos:
+
+- `gh workflow disable "Deploy producao"`, ou **Actions → Deploy producao →
+  Disable workflow**. Para religar: `gh workflow enable "Deploy producao"`.
+- Remover um dos secrets do environment `production` (`DEPLOY_HOST`,
+  `DEPLOY_USER`, `DEPLOY_SSH_KEY` ou `DEPLOY_KNOWN_HOSTS`). O workflow
+  termina com o aviso "Deploy não executado" (`deploy.yml`, passo "Conferir
+  configuracao de producao").
+- No servidor, como root, apagar a chave em
+  `/var/lib/deploy-estilo-ap2/.ssh/authorized_keys`, criada por
+  `instalar_acesso_restrito.sh`.
+
+### 6.3 Custo em tokens
+
+536,8 milhões de tokens em 9 conversas, 98,6% deles lidos do cache. Em preço
+de API do Claude Opus 5.5, isso equivale a US$ 174,64 a 191,21 (seção 5).
+
+### 6.4 Pendências e riscos
+
+- **16 issues abertas** (seção 2.3). As mais próximas de sair são a vitrine
+  de opções (#14), que grava a variação na reserva e destrava o bônus por
+  variação, e as recompensas (#18), que usam o débito já pronto na carteira.
+- **`main` sem proteção** (seção 4.1): enquanto não houver ruleset, um push
+  direto pode quebrar o CI e ainda assim chegar à `main`.
+- **Backup sem as fotos** e sem retenção ou cópia externa. O workflow não
+  apaga os dumps antigos.
+- **Bônus por variação** publicável, mas sem efeito até a reserva gravar a
+  variação.
+- **Estorno depois da expiração** deixa saldo negativo (seção 4.1).
+- **Migrations fora de ordem** entre produção e bases novas.
+- **4 vulnerabilidades altas** no frontend.
+- **Meta de linhas:** 29,5 mil de 100 mil.
+
+## 7. Limitações
+
+- **Testes com banco:** os testes com Testcontainers não rodaram localmente,
+  porque a máquina não tem Docker. O resultado deles vem do CI (job
+  `backend` verde no último commit). Os testes de reversão usaram só classes
+  sem banco.
+- **Amostra de reversão:** a disciplina pede 5 testes; este relatório
+  reverteu 3 mudanças.
+- **Cobertura:** a cobertura do diff foi medida por PR no CI. A cobertura
+  total do período não foi calculada.
+- **`cloc`:** não estava instalado. Usei o pacote npm `cloc@2.4.0-cloc`,
+  que traz o `cloc` 2.04.
+- **`jscpd`:** no Windows, com o `.jscpd.json`, ele só gerou o relatório com
+  as pastas na linha de comando.
+- **Custo:**
+  - Os arquivos de tokens não separam a escrita de cache por TTL, por isso o
+    valor em US$ é uma faixa.
+  - Não sei se as sessões foram cobradas por API ou por plano.
+  - O dia vem do nome do arquivo, e uma conversa pode cobrir mais de um dia.
+  - A sessão em que este relatório foi escrito continua depois dele. O
+    arquivo dela, salvo no mesmo PR, terá mais tokens do que os contados
+    aqui.
+- **PRs:** a associação entre commit e PR vem da API do GitHub. Um commit
+  empurrado direto na `main` antes do merge do PR aparece como "sem PR".
+- **Produção:** foi verificada uma vez, em 30/11 à noite. Não medi a
+  disponibilidade ao longo do período.
+- **Revisão de código:** foi feita por leitura dirigida e por comandos, não
+  linha a linha nos 424 arquivos. O que não foi conferido está em "a
+  confirmar".
