@@ -1,8 +1,14 @@
 package br.ufpa.dsai.estilomarcado.fidelidade.carteira;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,12 +28,35 @@ public class CarteirasDaEquipeController {
     private final CarteirasDaEquipeService carteiras;
     private final PainelDePontosService painel;
     private final PontosAVencerService aVencer;
+    private final ExportacaoDeLancamentos exportacao;
 
     public CarteirasDaEquipeController(CarteirasDaEquipeService carteiras, PainelDePontosService painel,
-                                       PontosAVencerService aVencer) {
+                                       PontosAVencerService aVencer, ExportacaoDeLancamentos exportacao) {
         this.carteiras = carteiras;
         this.painel = painel;
         this.aVencer = aVencer;
+        this.exportacao = exportacao;
+    }
+
+    @GetMapping("/carteiras/{clienteId}/extrato.csv")
+    public ResponseEntity<byte[]> extratoCsv(@PathVariable Long estabelecimentoId, @PathVariable Long clienteId) {
+        return csv(exportacao.extratoDoCliente(estabelecimentoId, clienteId));
+    }
+
+    @GetMapping("/lancamentos.csv")
+    public ResponseEntity<byte[]> lancamentosCsv(@PathVariable Long estabelecimentoId,
+                                                 @RequestParam(required = false) LocalDate de,
+                                                 @RequestParam(required = false) LocalDate ate) {
+        return csv(exportacao.lancamentosDoPeriodo(estabelecimentoId, de, ate));
+    }
+
+    private static ResponseEntity<byte[]> csv(ExportacaoDeLancamentos.Arquivo arquivo) {
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(arquivo.nome()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(arquivo.conteudo().getBytes(StandardCharsets.UTF_8));
     }
 
     /** Clientes com pontos que vencem nos proximos {@code dias} dias (padrao 30). */
