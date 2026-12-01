@@ -606,9 +606,8 @@ Dois cuidados:
   `DEPLOY_USER`, `DEPLOY_SSH_KEY` ou `DEPLOY_KNOWN_HOSTS`). O workflow
   termina com o aviso "Deploy não executado" (`deploy.yml`, passo "Conferir
   configuracao de producao").
-- No servidor, como root, apagar a chave em
-  `/var/lib/deploy-estilo-ap2/.ssh/authorized_keys`, criada por
-  `instalar_acesso_restrito.sh`.
+- No servidor, como root, apagar a chave do Actions no `authorized_keys` do
+  usuário de deploy, criado por `instalar_acesso_restrito.sh`.
 
 ### 6.3 Custo em tokens
 
