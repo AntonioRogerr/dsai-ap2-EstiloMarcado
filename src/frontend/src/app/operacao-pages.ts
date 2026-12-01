@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, catchError, forkJoin, of, switchMap } from 'rxjs';
 import { AcoesComparecimentoComponent } from './acoes-comparecimento.component';
+import { PontosDoAtendimentoComponent } from './pontos-do-atendimento.component';
 import { Agendamento, AgendamentoApi } from './agendamento.service';
 import { AuthService } from './auth.service';
 import { classeSituacao, nomeSituacao } from './comparecimento-acoes';
@@ -583,7 +584,8 @@ export class NotificacoesComponent {
 }
 
 @Component({
-  selector: 'app-historico-agendamento', standalone: true, imports: [RouterLink, AcoesComparecimentoComponent],
+  selector: 'app-historico-agendamento', standalone: true,
+  imports: [RouterLink, AcoesComparecimentoComponent, PontosDoAtendimentoComponent],
   providers: [OperacaoApi], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<div class="page-stack"><header class="page-heading"><p class="eyebrow">Agendamento</p>
     <h1>Histórico #{{ id }}</h1><p>Criação, confirmação, cancelamento, reagendamento e comparecimento.</p></header>
@@ -594,6 +596,7 @@ export class NotificacoesComponent {
           <span [class]="'status-chip ' + classeSituacao(atual)">{{ nomeSituacao(atual) }}</span></p>
         @if (atual.observacao) { <p class="muted-copy">Observação: {{ atual.observacao }}</p> }
         <app-acoes-comparecimento [item]="atual" [fuso]="atual.fusoHorario" (concluido)="carregar()" />
+        <app-pontos-do-atendimento [atendimentoId]="atual.id" [versao]="atual" />
       </section>
     }
     <section class="surface-panel"><h2>Linha do tempo</h2>
