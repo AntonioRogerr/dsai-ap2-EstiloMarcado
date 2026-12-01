@@ -5,7 +5,8 @@ const { carregarTs } = require('./carregar-ts.cjs');
 const {
   rotuloDoTipo, FILTROS_DO_EXTRATO, pontosDoLancamento, descricaoDoLancamento, vencimentoDoLancamento,
   textoDaValidade, avisoDeVencimento, textoDoSaldo, validadeDoCampo, ajusteVazio, errosDoAjuste, pedidoDoAjuste,
-  textoDaPagina, agruparPorDia, mensagemDoAjuste
+  textoDaPagina, agruparPorDia, mensagemDoAjuste, resumoDosVencimentos, PRAZOS_DE_VENCIMENTO, telefoneLegivel,
+  linhaDoVencimento
 } = carregarTs('src/app/fidelidade-carteiras.ts');
 
 const local = (...partes) => new Date(...partes).toISOString();
@@ -129,6 +130,32 @@ test('pedido do ajuste leva o motivo sem espaços nas pontas', () => {
 test('confirmação do ajuste com o saldo novo', () => {
   assert.equal(mensagemDoAjuste({ pontos: 15, saldoApos: 35 }), 'Ajuste lançado: +15 pontos. Saldo agora: 35 pontos.');
   assert.equal(mensagemDoAjuste({ pontos: -1, saldoApos: 0 }), 'Ajuste lançado: −1 ponto. Saldo agora: 0 pontos.');
+});
+
+test('resumo da lista de pontos a vencer', () => {
+  assert.equal(resumoDosVencimentos({ dias: 30, total: 0, pontos: 0 }),
+    'Nenhum cliente tem pontos vencendo nos próximos 30 dias.');
+  assert.equal(resumoDosVencimentos({ dias: 7, total: 1, pontos: 1 }), '1 ponto de 1 cliente vence nos próximos 7 dias.');
+  assert.equal(resumoDosVencimentos({ dias: 90, total: 1200, pontos: 35000 }),
+    '35.000 pontos de 1.200 clientes vencem nos próximos 90 dias.');
+});
+
+test('prazos oferecidos na lista', () => {
+  assert.deepEqual(PRAZOS_DE_VENCIMENTO, [7, 15, 30, 60, 90]);
+});
+
+test('telefone legível com e sem nono dígito', () => {
+  assert.equal(telefoneLegivel('91999990000'), '(91) 99999-0000');
+  assert.equal(telefoneLegivel('(91) 3222-1100'), '(91) 3222-1100');
+  assert.equal(telefoneLegivel('9132221100'), '(91) 3222-1100');
+  assert.equal(telefoneLegivel('+55 91 99999-0000'), '+55 91 99999-0000');
+  assert.equal(telefoneLegivel(null), null);
+  assert.equal(telefoneLegivel(''), null);
+});
+
+test('linha do cliente com pontos a vencer', () => {
+  assert.equal(linhaDoVencimento({ clienteId: 1, clienteNome: 'Lia', telefoneContato: null, pontos: 8,
+    primeiroVencimento: local(2026, 9, 11, 9, 0), saldo: 30 }), '8 pontos até 11/10/2026 às 09:00 · saldo 30 pontos');
 });
 
 test('texto da paginação', () => {

@@ -2,7 +2,8 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map, switchMap } from 'rxjs';
 import { ComparacaoDeVersoes, ImpactoDaProposta, PedidoDeSimulacao, ResultadoDaSimulacao } from './fidelidade-apresentacao';
-import { ItemDoExtrato, PaginaDeCarteiras, PaginaDoExtrato, TipoDeLancamento, ValidadeDosPontos } from './fidelidade-carteiras';
+import { ItemDoExtrato, PaginaDeCarteiras, PaginaDoExtrato, PontosAVencer, TipoDeLancamento,
+  ValidadeDosPontos } from './fidelidade-carteiras';
 import { PainelDePontos } from './fidelidade-painel';
 import { OpcaoDoCatalogo, PropostaDeRegra, VersaoDeRegra } from './fidelidade-regras';
 
@@ -68,6 +69,10 @@ export class FidelidadeRegrasApi {
           pedido: { tipo: 'CREDITO' | 'DEBITO'; pontos: number; motivo: string }): Observable<ItemDoExtrato> {
     return this.comCsrf(() => this.http.post<ItemDoExtrato>(
       `${this.base(estabelecimentoId)}/carteiras/${clienteId}/ajustes`, pedido));
+  }
+
+  vencimentos(estabelecimentoId: number, dias: number, pagina: number): Observable<PontosAVencer> {
+    return this.http.get<PontosAVencer>(`${this.base(estabelecimentoId)}/vencimentos`, { params: { dias, pagina } });
   }
 
   painel(estabelecimentoId: number, de: string, ate: string): Observable<PainelDePontos> {
