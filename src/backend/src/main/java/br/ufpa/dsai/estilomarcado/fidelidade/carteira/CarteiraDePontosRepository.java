@@ -44,6 +44,14 @@ public interface CarteiraDePontosRepository extends JpaRepository<CarteiraDePont
     @Query("select c from CarteiraDePontos c where c.id = :id")
     Optional<CarteiraDePontos> travarPorId(@Param("id") Long id);
 
+    /** Verdadeiro quando o cliente tem algum atendimento numa filial do estabelecimento. */
+    @Query("""
+            select count(a) > 0 from Atendimento a
+             where a.cliente.id = :clienteId and a.profissional.unidade.estabelecimento.id = :estabelecimentoId
+            """)
+    boolean clienteAtendidoNoEstabelecimento(@Param("clienteId") Long clienteId,
+                                             @Param("estabelecimentoId") Long estabelecimentoId);
+
     /** Carteiras do cliente, pelo nome do estabelecimento. */
     @Query("""
             select c from CarteiraDePontos c join fetch c.estabelecimento e
