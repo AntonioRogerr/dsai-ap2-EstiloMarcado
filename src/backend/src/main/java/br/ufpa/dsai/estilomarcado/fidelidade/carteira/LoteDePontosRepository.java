@@ -32,6 +32,9 @@ public interface LoteDePontosRepository extends JpaRepository<LoteDePontos, Long
             """)
     List<Long> vencidos(@Param("instante") Instant instante, Limit limite);
 
+    @Query("select l.carteira.id from LoteDePontos l where l.id = :id")
+    Optional<Long> carteiraDoLote(@Param("id") Long id);
+
     /** Pontos da carteira que vencem ate o instante. */
     @Query("""
             select coalesce(sum(l.restante), 0) from LoteDePontos l

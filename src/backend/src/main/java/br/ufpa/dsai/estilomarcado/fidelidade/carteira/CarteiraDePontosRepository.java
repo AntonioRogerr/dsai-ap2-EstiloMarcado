@@ -39,6 +39,11 @@ public interface CarteiraDePontosRepository extends JpaRepository<CarteiraDePont
     Optional<CarteiraDePontos> travar(@Param("clienteId") Long clienteId,
                                       @Param("estabelecimentoId") Long estabelecimentoId);
 
+    /** A carteira pelo id, com a linha travada ate o fim da transacao. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from CarteiraDePontos c where c.id = :id")
+    Optional<CarteiraDePontos> travarPorId(@Param("id") Long id);
+
     /** Carteiras do cliente, pelo nome do estabelecimento. */
     @Query("""
             select c from CarteiraDePontos c join fetch c.estabelecimento e
